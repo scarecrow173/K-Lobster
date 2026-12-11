@@ -15,6 +15,7 @@
 /.agents/skills/
 /.claude/skills/
 /.codex/skills/
+/.codex/config.toml
 /.mcp.json
 /.env
 /.env.*

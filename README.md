@@ -14,7 +14,7 @@ mise run assets:debug
 mise run check
 ```
 
-`setup` は Wally と APM の依存関係を導入します。APM は `apm.lock.yaml` に従って、外部スキル 9 個と `asset-pipeline` を配置します。セットアップ後、エージェントの新しいセッションを開くとスキルを使えます。
+`setup` は Wally の依存関係を導入し、APM のスキルと MCP 設定を配置します。使用するパッケージと MCP サーバーは [`apm.yml`](apm.yml) に定義し、解決結果を `apm.lock.yaml` に記録しています。セットアップ後はリポジトリのルートでエージェントを開き直してください。
 
 ## テストとビルド
 
@@ -32,19 +32,21 @@ mise run check
 
 クライアントとサーバーは `require(ReplicatedStorage.CoreUtils)` で同じライブラリを読み込みます。VS Code で補完を使うには [Luau Language Server](https://github.com/JohnnyMorganz/luau-lsp) を入れ、`mise run sourcemap` で Instance とソースの対応表を生成してください。Rojo の構成変更やアセット同期でモジュールが増えたら再生成します。
 
-## Roblox Studio MCP
+## MCP の設定
 
-最新版の Studio で Assistant を開き、`… → Manage MCP Servers → Enable Studio as MCP server` を有効にします。Quick connect に利用中のクライアントがあれば、そこで接続できます。
+`mise run setup` を実行すると、APM が Codex 用の `.codex/config.toml` と Claude Code 用の `.mcp.json` に `Roblox_Studio` と `blender` を登録します。Codex ではプロジェクトを信頼した上で `codex mcp list` を実行します。Claude Code で確認が表示されたらプロジェクトの MCP 設定を承認し、`/mcp` でサーバーを確認します。
 
-手動で設定する場合は、[MCP 設定例](.mcp.example.json) の `Roblox_Studio` エントリをクライアントに追加します。Windows では `%LOCALAPPDATA%\Roblox\mcp.bat` を同じフォルダから起動します。macOS では `command` に `/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP` を指定し、引数を空にします。
+### Roblox Studio
 
-クライアントを再起動し、Studio 側に緑の接続表示が出ることを確認します。複数のプレースを開いている場合は、`list_roblox_studios` で操作対象を確認してください。[Roblox 公式手順](https://create.roblox.com/docs/studio/mcp)
+最新版の Studio で Assistant を開き、`… → Manage MCP Servers → Enable Studio as MCP server` を有効にします。APM の `Roblox_Studio` 定義は Windows 用で、`%LOCALAPPDATA%\Roblox` にある `mcp.bat` を起動します。macOS では `/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP` を引数なしで起動するサーバーを、`Roblox_Studio_macOS` などの別名でクライアントに登録します。
 
-## Blender MCP
+クライアントを開き直し、Studio 側に緑の接続表示が出ることを確認します。複数のプレースを開いている場合は、`list_roblox_studios` で操作対象を確認してください。[Roblox 公式手順](https://create.roblox.com/docs/studio/mcp)
+
+### Blender
 
 1. Blender をインストールします。`mise exec -- uvx mcp-for-blender@2.5.0 install-addon` で付属のアドオンを配置します。
-2. Blender の Preferences → Add-ons で **MCP for Blender** を有効にします。3D Viewport のサイドバーを `N` で開き、BlenderMCP パネルから接続を開始します。既定は `localhost:9876` です。
-3. [MCP 設定例](.mcp.example.json) の `blender` エントリをクライアントに追加し、再起動します。GUI から `uvx` が見つからない場合は `mise which uvx` の結果を `command` に指定します。接続後、シーン情報を取得できれば準備完了です。
+2. Blender の Preferences → Add-ons で **MCP for Blender** を有効にします。3D Viewport のサイドバーを `N` で開き、BlenderMCP パネルから `localhost:9876` で接続を開始します。
+3. クライアントから Blender のシーン情報を取得します。クライアントが `uvx` を見つけられない場合は、`mise which uvx` が返す実行ファイルのフォルダを `PATH` に追加し、クライアントを開き直します。
 
 モデルの原盤は `assets/meshes/` に書き出し、Studio の 3D Importer で寸法と材質を確認します。[MCP for Blender の手順](https://github.com/ahujasid/mcp-for-blender)
 
