@@ -1,0 +1,15 @@
+# Set the actual Roblox user or group ID before running a Cloud sync.
+[creator]
+type = "user"
+id = 0
+
+[codegen]
+style = "nested"
+
+[inputs.UiAssets]
+path = "assets/ui/**/*.{svg,png}"
+output_path = "games/sandbox/src/shared/generated"
+
+[inputs.AudioAssets]
+path = "assets/audio/**/*.{wav,ogg}"
+output_path = "games/sandbox/src/shared/generated"

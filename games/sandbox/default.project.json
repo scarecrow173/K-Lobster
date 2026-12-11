@@ -1,0 +1,33 @@
+{
+  "name": "Sandbox",
+  "globIgnorePaths": ["**/*.spec.luau"],
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "CoreUtils": { "$path": "../../packages/core-utils/default.project.json" },
+      "Shared": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "SandboxServer": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "SandboxClient": { "$path": "src/client" }
+      }
+    },
+    "Workspace": {
+      "Floor": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Position": [0, -1, 0],
+          "Size": [64, 2, 64]
+        }
+      },
+      "SpawnLocation": {
+        "$className": "SpawnLocation",
+        "$properties": { "Anchored": true, "Position": [0, 0.5, 0] }
+      }
+    }
+  }
+}

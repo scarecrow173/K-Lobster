@@ -1,0 +1,9 @@
+[package]
+name = "scarecrow173/core-utils"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+private = true
+include = ["default.project.json", "src/init.luau", "wally.toml"]
+
+[dependencies]

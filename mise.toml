@@ -1,0 +1,66 @@
+[tools]
+"github:rojo-rbx/rojo" = "7.7.1"
+"github:UpliftGames/wally" = "0.3.2"
+stylua = "2.6.0"
+"github:Kampfkarren/selene" = { version = "0.33.0", asset_pattern = "selene-{{ version }}-*.zip" }
+"github:lune-org/lune" = "0.11.2"
+"github:jackTabsCode/asphalt" = "2.0.2"
+"github:microsoft/apm" = "0.33.0"
+node = "22.22.0"
+uv = "0.13.14"
+
+[tasks.setup]
+description = "Verify tools and install Wally and APM dependencies"
+run = [
+  "rojo --version",
+  "wally --version",
+  "stylua --version",
+  "selene --version",
+  "lune --version",
+  "asphalt --version",
+  "node --version",
+  "uv --version",
+  "uvx --version",
+  "apm --version",
+  "wally install --project-path games/sandbox",
+  "wally install --project-path packages/core-utils",
+  "apm install --frozen",
+]
+
+[tasks."assets:debug"]
+description = "Verify asset conversion and code generation in an isolated directory"
+run = "node scripts/assets-debug.mjs"
+
+[tasks."assets:studio"]
+run = "asphalt sync studio"
+
+[tasks."assets:cloud"]
+run = "asphalt sync cloud"
+
+[tasks.format]
+run = "stylua games packages scripts"
+
+[tasks."format:check"]
+run = "stylua --check games packages scripts"
+
+[tasks.lint]
+run = "selene games packages scripts"
+
+[tasks.test]
+run = "lune run scripts/test.luau"
+
+[tasks.build]
+run = [
+  "node -e \"require('node:fs').mkdirSync('build', { recursive: true })\"",
+  "rojo build games/sandbox/default.project.json --output build/sandbox.rbxl",
+]
+
+[tasks.serve]
+run = "rojo serve games/sandbox/default.project.json"
+
+[tasks.sourcemap]
+run = "rojo sourcemap games/sandbox/default.project.json --absolute --include-non-scripts --output sourcemap.json"
+
+[tasks.check]
+description = "Run formatting, linting, unit tests and the sandbox build"
+depends = ["format:check", "lint", "test", "build"]

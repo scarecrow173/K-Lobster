@@ -1,0 +1,23 @@
+/build/
+/sourcemap.json
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+.asphalt-debug/
+/games/sandbox/src/shared/generated/*
+!/games/sandbox/src/shared/generated/.gitkeep
+/games/*/Packages/
+/games/*/DevPackages/
+/games/*/ServerPackages/
+/packages/*/Packages/
+/packages/*/DevPackages/
+/packages/*/ServerPackages/
+/.agents/skills/
+/.claude/skills/
+/.codex/skills/
+/.mcp.json
+/.env
+/.env.*
+!/.env.example
+# APM dependencies
+apm_modules/

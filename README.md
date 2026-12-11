@@ -1,0 +1,69 @@
+# K-Lobster
+
+Roblox ゲームの開発用モノレポです。`games/sandbox/` は Studio 同期を試せる小さなプレースで、`packages/core-utils/` はゲーム間で共有する Luau ライブラリです。画像や効果音の原盤は `assets/` に置きます。
+
+## 初回セットアップ
+
+Git と [mise](https://mise.jdx.dev/getting-started.html) を入れ、リポジトリのルートで実行します。
+
+```sh
+mise trust
+mise install
+mise run setup
+mise run assets:debug
+mise run check
+```
+
+`setup` は Wally と APM の依存関係を導入します。APM は `apm.lock.yaml` に従って、外部スキル 9 個と `asset-pipeline` を配置します。セットアップ後、エージェントの新しいセッションを開くとスキルを使えます。
+
+## テストとビルド
+
+`mise run test` は `games/` と `packages/` 配下の `*.spec.luau` を探して実行します。新しい spec は `function(test)` を返し、`test("テスト名", function() ... end)` でテストを登録してください。Roblox 固有の API を使う処理は Studio のプレイテストで確認します。
+
+`mise run check` は整形チェック、Selene、Lune、Rojo ビルドを実行します。生成した `build/sandbox.rbxl` は Studio で開けます。GitHub Actions も Pull Request と `main` への push で同じタスクを実行します。
+
+各コマンドは [開発ガイド](AGENTS.md) にまとめています。
+
+## Studio で編集・プレイする
+
+1. `mise exec -- rojo plugin install` で Rojo プラグインを導入します。
+2. `mise run serve` を実行し、Studio でプレースを開きます。Rojo プラグインから `localhost:34872` に接続します。
+3. Play を押すと、クライアントの Output に `Sandbox ready (50%)` が出ます。サーバーは `ReplicatedStorage` の `SandboxProgress` 属性に `0.5` を設定します。
+
+クライアントとサーバーは `require(ReplicatedStorage.CoreUtils)` で同じライブラリを読み込みます。VS Code で補完を使うには [Luau Language Server](https://github.com/JohnnyMorganz/luau-lsp) を入れ、`mise run sourcemap` で Instance とソースの対応表を生成してください。Rojo の構成変更やアセット同期でモジュールが増えたら再生成します。
+
+## Roblox Studio MCP
+
+最新版の Studio で Assistant を開き、`… → Manage MCP Servers → Enable Studio as MCP server` を有効にします。Quick connect に利用中のクライアントがあれば、そこで接続できます。
+
+手動で設定する場合は、[MCP 設定例](.mcp.example.json) の `Roblox_Studio` エントリをクライアントに追加します。Windows では `%LOCALAPPDATA%\Roblox\mcp.bat` を同じフォルダから起動します。macOS では `command` に `/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP` を指定し、引数を空にします。
+
+クライアントを再起動し、Studio 側に緑の接続表示が出ることを確認します。複数のプレースを開いている場合は、`list_roblox_studios` で操作対象を確認してください。[Roblox 公式手順](https://create.roblox.com/docs/studio/mcp)
+
+## Blender MCP
+
+1. Blender をインストールします。`mise exec -- uvx mcp-for-blender@2.5.0 install-addon` で付属のアドオンを配置します。
+2. Blender の Preferences → Add-ons で **MCP for Blender** を有効にします。3D Viewport のサイドバーを `N` で開き、BlenderMCP パネルから接続を開始します。既定は `localhost:9876` です。
+3. [MCP 設定例](.mcp.example.json) の `blender` エントリをクライアントに追加し、再起動します。GUI から `uvx` が見つからない場合は `mise which uvx` の結果を `command` に指定します。接続後、シーン情報を取得できれば準備完了です。
+
+モデルの原盤は `assets/meshes/` に書き出し、Studio の 3D Importer で寸法と材質を確認します。[MCP for Blender の手順](https://github.com/ahujasid/mcp-for-blender)
+
+## アセットの同期
+
+- `assets/ui/` のアイコンは `currentColor` の SVG で保存します。Asphalt が白い PNG に変換するので、Roblox では `ImageColor3` で着色できます。
+- `assets/audio/` には `lumina-sfx` で制作した WAV を置きます。試聴用の `sandbox-tab.wav` は Lumina SFX v1.5.0 の `settings-tab-walnut-detent` から生成しました。レシピ内の録音は FillSoko の [Light Switch ON / OFF](https://freesound.org/people/FillSoko/sounds/257958/)（CC0-1.0）です。[Lumina SFX のライセンス](https://github.com/LuminaBench/lumina-sfx/blob/v1.5.0/LICENSE)
+- ゲーム固有の素材は `games/<game>/assets/` にまとめ、配信する素材を `asphalt.toml` の入力に追加します。
+
+`mise run assets:debug` は `build/assets-debug-*/` に作業コピーを作ります。`debug` ターゲットが出力したファイルの PNG シグネチャを検証し、隔離した Studio 用の `content` ディレクトリで生成した Luau 参照が同じ PNG を指すことを確認します。API キーと Studio 本体は不要です。
+
+Studio で素材を使うには `mise run assets:studio` を実行します。Rojo が `games/sandbox/src/shared/generated/` の生成モジュールを同期します。たとえば `ImageLabel` には次のように画像を指定できます。
+
+```luau
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UiAssets = require(ReplicatedStorage.Shared.generated.UiAssets)
+local image = Instance.new("ImageLabel")
+image.Image = UiAssets["sandbox-marker.svg"]
+image.ImageColor3 = Color3.fromRGB(40, 180, 190)
+```
+
+公開する前に `asphalt.toml` の `creator` を実際の Roblox アカウントまたはグループに設定します。`asset:read` と `asset:write` を許可したキーを環境変数 `ASPHALT_API_KEY` に設定し、`mise run assets:cloud` を実行してください。生成した `asphalt.lock.toml` をコミットし、そのまま `mise run build` を実行すると Cloud の参照がプレースに入ります。[Asphalt 2.0.2](https://github.com/jackTabsCode/asphalt/tree/v2.0.2)

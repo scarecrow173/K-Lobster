@@ -1,0 +1,2 @@
+std = "roblox"
+exclude = ["**/generated/**", "games/*/{Packages,DevPackages,ServerPackages}/**", "packages/*/{Packages,DevPackages,ServerPackages}/**"]

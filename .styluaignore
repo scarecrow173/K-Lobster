@@ -1,0 +1,7 @@
+**/generated/**
+games/*/Packages/**
+games/*/DevPackages/**
+games/*/ServerPackages/**
+packages/*/Packages/**
+packages/*/DevPackages/**
+packages/*/ServerPackages/**

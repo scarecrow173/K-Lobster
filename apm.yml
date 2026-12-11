@@ -1,0 +1,16 @@
+name: k-lobster
+version: 0.1.0
+description: Roblox monorepo development and asset production
+includes: auto
+targets: [agent-skills, claude]
+dependencies:
+  apm:
+    - LuminaBench/lumina-sfx#v1.5.0
+    - blader/humanizer#v4.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-studio-workflow#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/create-game-assets#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/game-ui-ux#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/game-feel#v2.0.0
+    - anthropics/skills/skills/theme-factory#c82f95bc9d46711013adb11f692bcd915f559ce0
+    - anthropics/skills/skills/canvas-design#c82f95bc9d46711013adb11f692bcd915f559ce0
+    - anthropics/skills/skills/frontend-design#c82f95bc9d46711013adb11f692bcd915f559ce0
