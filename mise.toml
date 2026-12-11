@@ -2,7 +2,7 @@
 "github:rojo-rbx/rojo" = "7.7.1"
 "github:UpliftGames/wally" = "0.3.2"
 stylua = "2.6.0"
-"github:Kampfkarren/selene" = { version = "0.33.0", asset_pattern = "selene-{{ version }}-*.zip" }
+"github:Kampfkarren/selene" = { version = "0.33.0", matching_regex = "^selene-[0-9]" }
 "github:lune-org/lune" = "0.11.2"
 "github:jackTabsCode/asphalt" = "2.0.2"
 "github:microsoft/apm" = "0.33.0"
