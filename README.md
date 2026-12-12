@@ -1,6 +1,8 @@
+![K-Lobster](assets/branding/k-lobster.svg)
+
 # K-Lobster
 
-Roblox ゲームの開発用モノレポです。`games/sandbox/` は Studio 同期を試せる小さなプレースで、`packages/core-utils/` はゲーム間で共有する Luau ライブラリです。画像や効果音の原盤は `assets/` に置きます。
+Roblox ゲームの開発用モノレポです。`games/sandbox/` は Studio 同期を試せる小さなプレースで、`packages/core-utils/` はゲーム間で共有する Luau ライブラリです。
 
 ## 初回セットアップ
 
@@ -51,6 +53,8 @@ mise run check
 モデルの原盤は `assets/meshes/` に書き出し、Studio の 3D Importer で寸法と材質を確認します。[MCP for Blender の手順](https://github.com/ahujasid/mcp-for-blender)
 
 ## アセットの同期
+
+リポジトリのロゴは `assets/branding/` に置きます。README などの文書から直接参照します。Asphalt の同期対象は `asphalt.toml` に登録したゲーム用素材です。
 
 - `assets/ui/` のアイコンは `currentColor` の SVG で保存します。Asphalt が白い PNG に変換するので、Roblox では `ImageColor3` で着色できます。
 - `assets/audio/` には `lumina-sfx` で制作した WAV を置きます。試聴用の `sandbox-tab.wav` は Lumina SFX v1.5.0 の `settings-tab-walnut-detent` から生成しました。レシピ内の録音は FillSoko の [Light Switch ON / OFF](https://freesound.org/people/FillSoko/sounds/257958/)（CC0-1.0）です。[Lumina SFX のライセンス](https://github.com/LuminaBench/lumina-sfx/blob/v1.5.0/LICENSE)

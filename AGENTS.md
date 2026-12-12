@@ -4,7 +4,8 @@
 
 - `games/<game>/src/{client,server,shared}/` にゲームのコードを置く。Rojo 管理下のスクリプトはファイル側で編集する。
 - `packages/<package>/` に共有ライブラリを置く。Sandbox の `CoreUtils` は共通の Rojo プロジェクトをマウントする。内部ライブラリの Wally 公開は不要。
-- `assets/{ui,audio,meshes}/` に共有原盤を置く。ゲーム固有の原盤は `games/<game>/assets/` に置き、配信する素材はルート `asphalt.toml` の入力に登録する。
+- `assets/{ui,audio,meshes}/` にゲームで使う共有原盤を置く。ゲーム固有の原盤は `games/<game>/assets/` に置き、配信する素材はルート `asphalt.toml` の入力に登録する。
+- `assets/branding/` はリポジトリのロゴ置き場。README などの文書から直接参照し、Asphalt の同期対象から外す。
 - `.apm/skills/` はプロジェクトが管理するスキル。外部スキルは `apm.yml` で選び、`apm.lock.yaml` で固定する。`.agents/skills/` は展開先。
 
 ## Luau とテスト

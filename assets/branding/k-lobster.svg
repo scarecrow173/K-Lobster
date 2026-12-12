@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="300" viewBox="0 0 1024 300" role="img" aria-labelledby="title description">
+  <title id="title">K-Lobster</title>
+  <desc id="description">A coral lobster with a K cut into its shell, beside the K-Lobster wordmark. Roblox development monorepo.</desc>
+  <defs>
+    <linearGradient id="water" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#102335"/>
+      <stop offset="1" stop-color="#09121F"/>
+    </linearGradient>
+    <linearGradient id="shell" x1="0" y1="18" x2="0" y2="177" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF9F76"/>
+      <stop offset="0.48" stop-color="#FF795F"/>
+      <stop offset="1" stop-color="#F45055"/>
+    </linearGradient>
+    <mask id="shell-cut" x="0" y="0" width="192" height="192" maskUnits="userSpaceOnUse">
+      <path fill="#FFF" d="M0 0h192v192H0z"/>
+      <path fill="#000" d="M84 82h8v16l13-16h10l-15 19 16 19h-11l-13-16v16h-8z"/>
+    </mask>
+    <g id="left-claw">
+      <path d="M61 92 49 79C34 76 22 67 19 53 16 43 18 32 24 23c2 12 8 20 18 25l3-15c12 6 19 15 19 25 0 8-3 14-8 18l12 13z"/>
+      <path d="m67 94 12 6-5 9-14-10z"/>
+    </g>
+  </defs>
+
+  <rect width="1024" height="300" rx="24" fill="url(#water)"/>
+  <rect x="1" y="1" width="1022" height="298" rx="23" fill="none" stroke="#263C4D" stroke-width="2"/>
+  <g fill="none" stroke="#487282" opacity=".22">
+    <path d="m731 1-87 86m124-86-121 120M1023 215l-84 84m84-120L903 299"/>
+    <path d="M40 64V40h24m896 220h24v-24" stroke-width="2"/>
+  </g>
+
+  <g transform="translate(65 36) scale(1.19)">
+    <circle cx="96" cy="97" r="93" fill="#0A1725" stroke="#314B5B" stroke-width="1.3"/>
+    <path d="M22 111a76 76 0 0 0 36 51m112-51a76 76 0 0 1-36 51" fill="none" stroke="#365565" stroke-width="1.3"/>
+    <g fill="none" stroke="#FF9F76" stroke-linecap="round">
+      <path d="M88 75C87 59 81 47 69 37m35 38c1-16 7-28 19-38" stroke-width="4"/>
+      <path d="m77 103-25 6-13 10m43-7-25 12-9 12m38-16-20 16-6 11m55-44 25 6 13 10m-43-7 25 12 9 12m-38-16 20 16 6 11" stroke-width="5" opacity=".87"/>
+    </g>
+    <g fill="url(#shell)">
+      <use href="#left-claw"/>
+      <use href="#left-claw" transform="translate(192 0) scale(-1 1)"/>
+      <path mask="url(#shell-cut)" d="M96 67c-15 0-27 12-27 27v12c0 15 11 24 27 24s27-9 27-24V94c0-15-12-27-27-27z"/>
+      <path d="M78 128c10 6 26 6 36 0l-4 11c-9 5-19 5-28 0zm6 15c8 4 16 4 24 0l-4 10c-5 3-11 3-16 0z"/>
+      <path d="M86 155c-10 0-17 5-22 12 9 4 18 4 26-5zm20 0c10 0 17 5 22 12-9 4-18 4-26-5zm-10 3c-5 5-7 11-7 17 5 4 9 4 14 0 0-6-2-12-7-17z"/>
+    </g>
+  </g>
+
+  <g transform="translate(352 93)" fill="none" stroke-width="10" stroke-linejoin="round" stroke-linecap="square">
+    <path stroke="#FF8669" d="M0 0v66M0 36 39 0M13 24l28 42"/>
+    <path stroke="#FF8669" stroke-width="6" d="M64 35h23"/>
+    <path stroke="#F8F3E8" d="M113 0v66h36m25-51 11-15h25l10 15v37l-10 14h-25l-11-14zm72 51V0h30l11 11v11l-10 10h-31m31 0 12 12v11l-11 11h-32m69 0h35l10-11v-11l-10-11h-25l-10-11V11l10-11h35m24 0h47m-23.5 0v66m47-66h38m-38 0v66h38m-38-34h32m31 34V0h29l12 12v13l-12 11h-29m25 0 19 30"/>
+  </g>
+
+  <path d="M348 204h29" stroke="#FF8669" stroke-width="2"/>
+  <text x="394" y="209" fill="#ADC4CE" font-size="15" font-weight="600" letter-spacing="2.2" font-family="system-ui, 'Segoe UI', sans-serif">ROBLOX DEVELOPMENT MONOREPO</text>
+</svg>
