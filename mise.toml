@@ -50,13 +50,14 @@ run = "stylua --check games packages scripts"
 run = "selene games packages scripts"
 
 [tasks.test]
-run = "lune run scripts/test.luau"
+run = ["lune run scripts/test.luau", "node --test scripts/validate.test.mjs"]
+
+[tasks.validate]
+description = "Validate phase manifests, sources, tests and game assets"
+run = "lune run scripts/validate.luau"
 
 [tasks.build]
-run = [
-  "node -e \"require('node:fs').mkdirSync('build', { recursive: true })\"",
-  "rojo build games/sandbox/default.project.json --output build/sandbox.rbxl",
-]
+run = "lune run scripts/build.luau"
 
 [tasks.serve]
 run = "rojo serve games/sandbox/default.project.json"
@@ -65,5 +66,5 @@ run = "rojo serve games/sandbox/default.project.json"
 run = "rojo sourcemap games/sandbox/default.project.json --absolute --include-non-scripts --output sourcemap.json"
 
 [tasks.check]
-description = "Run formatting, linting, unit tests and the sandbox build"
-depends = ["format:check", "lint", "test", "build"]
+description = "Check formatting, lint, phase rules, tests and all game builds"
+depends = ["format:check", "lint", "validate", "test", "build"]

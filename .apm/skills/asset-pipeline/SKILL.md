@@ -5,6 +5,8 @@ description: K-Lobster で効果音、UI アイコン、3D モデルを制作し
 
 # Roblox アセット制作
 
+着手前に対象ゲームの `phase.toml` と `docs/lifecycle.md` を確認する。Phase 1 では本番素材の制作と Cloud 同期を行わない。Phase 4 以降は各フェーズの凍結範囲を守る。ルートの同期設定は複数の素材をまとめて扱うため、実行前に対象外の素材が含まれていないか確認する。
+
 1. 用途、サイズ、名前、既存の配色や音量を確認する。共有原盤は `assets/`、ゲーム固有の原盤は `games/<game>/assets/` に置く。
 2. UI アイコンは `viewBox` と `fill="currentColor"` を持つ SVG として `assets/ui/` に保存する。Asphalt が白い PNG に変換するので、表示色は Roblox の `ImageColor3` で指定する。
 3. 効果音は `lumina-sfx` で制作し、WAV を `assets/audio/` に書き出す。実際に使う音量で試聴し、レシピや素材の出典を記録する。

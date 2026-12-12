@@ -1,26 +1,16 @@
 --!strict
 
-local fs = require("@lune/fs")
+local files = require("./files")
 local process = require("@lune/process")
 
 local specs = {}
-local ignored = { Packages = true, DevPackages = true, ServerPackages = true, generated = true }
-
-local function discover(directory: string)
-	for _, entry in fs.readDir(directory) do
-		local path = `{directory}/{entry}`
-		if fs.isDir(path) then
-			if not ignored[entry] and entry:sub(1, 1) ~= "." then
-				discover(path)
-			end
-		elseif entry:match("%.spec%.luau$") then
+for _, root in { "games", "packages" } do
+	files.walk(root, function(path, name)
+		if files.isSpec(name) then
 			table.insert(specs, path)
 		end
-	end
+	end, true)
 end
-
-discover("games")
-discover("packages")
 table.sort(specs)
 
 local passed = 0

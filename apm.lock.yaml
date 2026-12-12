@@ -48976,7 +48976,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:91d19c356545b4640ce66e7e401bd13797853fbf1374f8e1f8ec4466b7a0266c
+  content_hash: sha256:8bee1ecc61ad9bab0f414a97c8efb47cf48a10e48156c709b6d4885fcb19eaf1
 - kind: project-relative
   target: claude
   value: .claude/skills/canvas-design
@@ -82315,6 +82315,33 @@ deployments:
   content_hash: sha256:cfb7ba1cc2c73feca48121653582af7106b85abc4274213453c6f5ed64d0d72f
 - kind: project-relative
   target: claude
+  value: .claude/skills/phase-gate
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/phase-gate/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:c41657d875d9095159c9926be821719b181989b41522b80ba0a611ad7663b75e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/phase-gate/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:e616a8af3af16031261003c52c955d487645e4b15d86c61431b7429dbb89ed95
+- kind: project-relative
+  target: claude
   value: .claude/skills/roblox-studio-workflow
   runtime: null
   scope: project
@@ -82537,7 +82564,34 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:91d19c356545b4640ce66e7e401bd13797853fbf1374f8e1f8ec4466b7a0266c
+  content_hash: sha256:8bee1ecc61ad9bab0f414a97c8efb47cf48a10e48156c709b6d4885fcb19eaf1
+- kind: project-relative
+  target: legacy
+  value: .agents/skills/phase-gate
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: legacy
+  value: .agents/skills/phase-gate/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:c41657d875d9095159c9926be821719b181989b41522b80ba0a611ad7663b75e
+- kind: project-relative
+  target: legacy
+  value: .agents/skills/phase-gate/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:e616a8af3af16031261003c52c955d487645e4b15d86c61431b7429dbb89ed95
 - kind: uri
   target: mcp
   value: Roblox_Studio
@@ -82609,8 +82663,18 @@ mcp_target_servers:
 local_deployed_files:
 - .agents/skills/asset-pipeline
 - .agents/skills/asset-pipeline/SKILL.md
+- .agents/skills/phase-gate
+- .agents/skills/phase-gate/SKILL.md
+- .agents/skills/phase-gate/agents/openai.yaml
 - .claude/skills/asset-pipeline
 - .claude/skills/asset-pipeline/SKILL.md
+- .claude/skills/phase-gate
+- .claude/skills/phase-gate/SKILL.md
+- .claude/skills/phase-gate/agents/openai.yaml
 local_deployed_file_hashes:
-  .agents/skills/asset-pipeline/SKILL.md: sha256:91d19c356545b4640ce66e7e401bd13797853fbf1374f8e1f8ec4466b7a0266c
-  .claude/skills/asset-pipeline/SKILL.md: sha256:91d19c356545b4640ce66e7e401bd13797853fbf1374f8e1f8ec4466b7a0266c
+  .agents/skills/asset-pipeline/SKILL.md: sha256:8bee1ecc61ad9bab0f414a97c8efb47cf48a10e48156c709b6d4885fcb19eaf1
+  .agents/skills/phase-gate/SKILL.md: sha256:c41657d875d9095159c9926be821719b181989b41522b80ba0a611ad7663b75e
+  .agents/skills/phase-gate/agents/openai.yaml: sha256:e616a8af3af16031261003c52c955d487645e4b15d86c61431b7429dbb89ed95
+  .claude/skills/asset-pipeline/SKILL.md: sha256:8bee1ecc61ad9bab0f414a97c8efb47cf48a10e48156c709b6d4885fcb19eaf1
+  .claude/skills/phase-gate/SKILL.md: sha256:c41657d875d9095159c9926be821719b181989b41522b80ba0a611ad7663b75e
+  .claude/skills/phase-gate/agents/openai.yaml: sha256:e616a8af3af16031261003c52c955d487645e4b15d86c61431b7429dbb89ed95

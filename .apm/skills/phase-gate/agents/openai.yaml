@@ -1,0 +1,4 @@
+interface:
+  display_name: "K-Lobster フェーズ審査"
+  short_description: "ゲームごとに移行条件と承認記録を確認し、次の開発フェーズへ進める"
+  default_prompt: "Use $phase-gate to review the current game and its exit criteria."

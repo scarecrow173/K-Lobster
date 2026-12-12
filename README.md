@@ -18,11 +18,15 @@ mise run check
 
 `setup` は Wally の依存関係を導入し、APM のスキルと MCP 設定を配置します。使用するパッケージと MCP サーバーは [`apm.yml`](apm.yml) に定義し、解決結果を `apm.lock.yaml` に記録しています。セットアップ後はリポジトリのルートでエージェントを開き直してください。
 
+## 開発フェーズ
+
+作業前に対象ゲームの `phase.toml` を確認します。[Sandbox の宣言](games/sandbox/phase.toml) と [各フェーズでできること・移行条件](docs/lifecycle.md) を参照してください。エージェントに「sandbox を Phase 2 に進めたい」と依頼すると、`phase-gate` が条件を一つずつ確認します。
+
 ## テストとビルド
 
-`mise run test` は `games/` と `packages/` 配下の `*.spec.luau` を探して実行します。新しい spec は `function(test)` を返し、`test("テスト名", function() ... end)` でテストを登録してください。Roblox 固有の API を使う処理は Studio のプレイテストで確認します。
+`mise run test` は `games/` と `packages/` 配下の `*.spec.luau` を実行し、一時ディレクトリでフェーズ検査の動作も確かめます。新しい spec は `function(test)` を返し、`test("テスト名", function() ... end)` でテストを登録してください。Roblox 固有の API を使う処理は Studio のプレイテストで確認します。
 
-`mise run check` は整形チェック、Selene、Lune、Rojo ビルドを実行します。生成した `build/sandbox.rbxl` は Studio で開けます。GitHub Actions も Pull Request と `main` への push で同じタスクを実行します。
+`mise run validate` でフェーズごとの規約を検査できます。`mise run check` はこの検査に加えて、整形チェック、Selene、単体テスト、全ゲームの Rojo ビルドを実行します。生成した `build/sandbox.rbxl` は Studio で開けます。GitHub Actions も Pull Request と `main` への push で同じタスクを実行します。
 
 各コマンドは [開発ガイド](AGENTS.md) にまとめています。
 
@@ -73,6 +77,8 @@ image.ImageColor3 = Color3.fromRGB(40, 180, 190)
 ```
 
 ### Open Cloud に同期する
+
+Phase 1 では Cloud に同期しません。公開前に `asphalt.toml` の入力を確認し、Sandbox の仮素材はアップロード対象から外してください。
 
 `asphalt.toml` の `creator` に、アップロード先の Roblox アカウントまたはグループを設定します。`asset:read` と `asset:write` を許可した Open Cloud API キーは、リポジトリのルートにある `.env` に `ASPHALT_API_KEY=<取得したキー>` の形式で設定します。`.env` がない場合は [`.env.example`](.env.example) をコピーしてください。mise は `assets:cloud` の実行時にこのファイルを読み込みます。
 

@@ -1,5 +1,11 @@
 # K-Lobster 開発ガイド
 
+## 最優先ルール
+
+作業前に必ず対象ゲームの `games/<game>/phase.toml` と [開発フェーズ](docs/lifecycle.md) を読み、現在の禁止事項を守る。共有部分を変更する場合は影響を受ける全ゲームを確認する。宣言がない場合や依頼が制約に反する場合は、実装に入る前に対象と進め方を確認する。
+
+Phase 1 では本番素材の制作、Cloud 同期、`packages/` の変更を禁止する。Phase 4 では新機能と新規コンテンツ、Phase 5 ではリファクタリングや演出・仕様の変更を禁止する。移行には `phase-gate` を使う。検査を通すためにフェーズを変更しない。
+
 ## ディレクトリと責務
 
 - `games/<game>/src/{client,server,shared}/` にゲームのコードを置く。Rojo 管理下のスクリプトはファイル側で編集する。
@@ -31,9 +37,10 @@
 | `assets:studio` / `assets:cloud` | Studio ローカル / Open Cloud にアセットを同期 |
 | `format` / `format:check` | Luau の整形 / 整形チェック |
 | `lint` | Selene で静的解析 |
-| `test` | Lune でユニットテスト |
-| `build` | `build/sandbox.rbxl` を生成 |
+| `test` | Lune の単体テストとフェーズ検査の回帰テストを実行 |
+| `validate` | 各ゲームのフェーズ宣言と、その段階で必要なソース・テスト・素材を検査 |
+| `build` | 各ゲームの `build/<game>.rbxl` を生成 |
 | `serve` / `sourcemap` | Rojo 同期サーバーを起動 / エディタ用の対応表を生成 |
-| `check` | 整形チェック、lint、テスト、ビルドをまとめて実行 |
+| `check` | 整形チェック、lint、validate、テスト、ビルドをまとめて実行 |
 
 作業を完了する前に `mise run check` を実行する。
