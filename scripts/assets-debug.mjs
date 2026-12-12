@@ -10,6 +10,9 @@ function verify() {
   project = mkdtempSync(join(build, "assets-debug-"));
   copyFileSync("asphalt.toml", join(project, "asphalt.toml"));
   cpSync("assets", join(project, "assets"), { recursive: true });
+  // Pipeline probes are fixtures, not game content: overlay them onto the
+  // isolated asset tree so the production input globs are exercised verbatim.
+  cpSync("scripts/fixtures/assets", join(project, "assets"), { recursive: true });
   for (const game of readdirSync("games", { withFileTypes: true })) {
     if (!game.isDirectory()) continue;
     const gameAssets = join("games", game.name, "assets");
@@ -50,6 +53,6 @@ function verify() {
 try {
   verify();
 } catch (error) {
-  console.error(`[ASPHALT_DEBUG] ${project}\n  Reason : ${error.message}\n  Expect : PNG and matching Studio reference\n  Fix    : Check assets/ui/sandbox_marker.svg and the UiAssets input, then rerun mise run assets:debug.`);
+  console.error(`[ASPHALT_DEBUG] ${project}\n  Reason : ${error.message}\n  Expect : PNG and matching Studio reference\n  Fix    : Check scripts/fixtures/assets/ui/sandbox_marker.svg and the UiAssets input, then rerun mise run assets:debug.`);
   process.exitCode = 1;
 }
