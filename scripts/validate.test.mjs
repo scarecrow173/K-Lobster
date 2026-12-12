@@ -20,7 +20,18 @@ test("validate game phases, built places, shared assets and event references", (
     if (result.error) throw result.error;
     assert.equal(result.status, status, result.stdout + result.stderr);
     for (const text of messages) assert.ok(result.stderr.includes(text), result.stderr);
-    if (status) assert.match(result.stderr, /Reason : .+\n  Expect : .+\n  Fix    : .+/);
+    if (status) {
+      const lines = result.stderr.trimEnd().split(/\r?\n/);
+      const summary = lines.pop();
+      assert.match(summary, /^[1-9]\d* violation\(s\)$/);
+      assert.equal(lines.length, Number.parseInt(summary, 10) * 4, result.stderr);
+      for (let i = 0; i < lines.length; i += 4) {
+        assert.match(lines[i], /^\[[A-Z0-9_]+\] \S/);
+        assert.match(lines[i + 1], /^  Reason : \S/);
+        assert.match(lines[i + 2], /^  Expect : \S/);
+        assert.match(lines[i + 3], /^  Fix    : \S/);
+      }
+    }
   }
   const validate = (...expected) => run("lune", ["run", "scripts/validate.luau"], ...expected);
   const phase = (id) => `current_phase = "${id}"\nexit_gate = "pending"\nevidence = ""\n`;
