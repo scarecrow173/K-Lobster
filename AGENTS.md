@@ -27,5 +27,5 @@
 ## Where Non-Executable Context Lives
 
 - 外部ツールの画面操作は [README.md](README.md)、段階ごとの判断は [ライフサイクル](docs/lifecycle.md) に残す。
-- 遊びの狙い、手触り、絵や音の方向性はゲームごとの [VISION.md](games/sandbox/VISION.md) に書く。
+- 遊びの狙い、手触り、絵や音の方向性はゲームごとの `games/<game>/VISION.md` に書く。
 - 重要な設計判断の理由と見送った案は [docs/decisions/](docs/decisions/) に残す。
