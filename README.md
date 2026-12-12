@@ -4,7 +4,13 @@
 
 Roblox で遊びのアイデアを試し、手応えのあるものをゲームに育てるためのモノレポです。[Sandbox](games/sandbox/VISION.md) は同期や素材の動作を試す小さなプレースです。
 
-ゲームごとに試作から公開までの段階を分けています。コードや素材の不整合は自動検査に任せ、次の段階に進むかは実際に遊んで判断します。[開発方針](AGENTS.md) · [段階を分ける理由](docs/decisions/stage-gates.md) · [タスク](mise.toml)
+## 開発に参加する
+
+[開発ライフサイクル](docs/lifecycle.md) では、`phase.toml` の読み方と、試作から公開後の運用まで各段階で何を確かめるかを説明しています。Sandbox から始めるなら、[現在の段階](games/sandbox/phase.toml) と [目指す手触り](games/sandbox/VISION.md) をあわせて見てください。
+
+ゲーム同士で共通の処理は共有ライブラリにまとめています。たとえば [Sandbox の Rojo プロジェクト](games/sandbox/default.project.json) は [CoreUtils](packages/core-utils/src/init.luau) をプレースに組み込み、クライアントとサーバーが同じ計算を使えるようにしています。
+
+[開発方針](AGENTS.md) · [設計判断](docs/decisions/) · [タスク](mise.toml) · [検査の入口](scripts/validate.luau)
 
 ## 初めて Sandbox を開くとき（Windows）
 
@@ -19,7 +25,9 @@ mise exec -- rojo plugin install
 mise run serve
 ```
 
-ターミナルを開いたまま、Studio で `build/sandbox.rbxl` を開きます。Plugins の Rojo でターミナルに表示された接続先を選び、同期する変更を確認します。接続先が Sandbox なら Play を押し、Output で起動を確認します。
+ターミナルを開いたまま、Studio で `build/sandbox.rbxl` を開きます。Plugins の Rojo でターミナルに表示された接続先を選び、同期する変更を確認します。接続先が Sandbox なら Play を押し、Output のクライアント側に `Sandbox ready` と進捗が出ることを確認します。
+
+Rojo で同期するスクリプトは、Studio 上で編集すると次の同期で変更が失われることがあります。ファイル側で編集し、Studio ではプレイ中の見え方や挙動を確かめます。VS Code で [Luau Language Server](https://github.com/JohnnyMorganz/luau-lsp) を使う場合は、モジュールを追加した後に補完が効かなければ `mise run sourcemap` で Studio 上の配置との対応を更新します。
 
 ## エージェントから操作する
 
@@ -42,9 +50,17 @@ mise exec -- uvx $blender.args[0] install-addon
 2. 3D Viewport で `N` を押し、サイドバーの **MCP for Blender → Connect to MCP server** を選びます。
 3. エージェントに「今のシーンのオブジェクト名を教えて」と依頼し、Outliner の表示と照らし合わせます。
 
+## 素材を手元で試す
+
+画像や音は、原盤を Asphalt で変換し、ゲームから生成された参照を使います。変換だけを試すなら `mise run assets:debug`、手元の Studio で使うなら `mise run assets:studio` を実行します。同期だけでは画面に表示されたり音が鳴ったりしないので、素材を使う場面をプレイして確認してください。
+
+Blender のモデルは Studio の 3D Importer でプレビューし、キャラクターと並べたときの大きさや向きを確かめます。
+
+同じ `assets/` にある [ブランドロゴ](assets/branding/) は README から直接表示するためのものです。ゲームへの配信には使いません。
+
 ## Open Cloud の API キーを設定する
 
-Studio 内で素材を試すだけならキーは不要です。アップロード先が決まったら、次の手順で準備します。
+手元での確認にはキーは不要です。Cloud 同期では [Asphalt の設定](asphalt.toml) に含まれるほかの素材もアップロードの対象になります。公開を依頼されたときは、Sandbox の仮素材などが混ざっていないか、所有者とあわせて確認してください。
 
 1. [Creator Dashboard](https://create.roblox.com/dashboard) で所有者を選び、**API Keys → Create API Key** を開きます。Assets の読み書きに必要な権限を選び、キーを作成してコピーします。[Roblox のキー設定ガイド](https://create.roblox.com/docs/cloud/auth/api-keys)
 2. ルートに `.env` がなければ [`.env.example`](.env.example) をコピーします。`ASPHALT_API_KEY` の行頭の `#` を外し、`=` の後ろにキーを貼り付けます。キーはチャットやコミットに含めないでください。
