@@ -1,46 +1,27 @@
-# K-Lobster 開発ガイド
+# K-Lobster
 
-## 最優先ルール
+## Core Policy
 
-作業前に必ず対象ゲームの `games/<game>/phase.toml` と [開発フェーズ](docs/lifecycle.md) を読み、現在の禁止事項を守る。共有部分を変更する場合は影響を受ける全ゲームを確認する。宣言がない場合や依頼が制約に反する場合は、実装に入る前に対象と進め方を確認する。
+- **Executable Truth Only**　仕様の正本はコード、型、テストと制作物。文書やスキルに手順や規格を転記しない。
+- **Everything as Validated Data**　新しい制約は [検査コード](scripts/validators/) と失敗を再現するテストにする。注意書きで済ませない。
+- **Diagnostics as Documentation**　違反箇所と直し方を、その場で判断できる診断にする。
+- **Phase-Gated Enforcement**　試作は短く回す。共有物は他のゲームにも影響するため、常に検査する。
 
-Phase 1 では本番素材の制作、Cloud 同期、`packages/` の変更を禁止する。Phase 4 では新機能と新規コンテンツ、Phase 5 ではリファクタリングや演出・仕様の変更を禁止する。移行には `phase-gate` を使う。検査を通すためにフェーズを変更しない。
+## Stage-Gate Rules
 
-## ディレクトリと責務
+作業前に対象ゲームの `phase.toml` を確認する。移行の判断は人に委ねる。検査を通すためにフェーズを変えない。
 
-- `games/<game>/src/{client,server,shared}/` にゲームのコードを置く。Rojo 管理下のスクリプトはファイル側で編集する。
-- `packages/<package>/` に共有ライブラリを置く。Sandbox の `CoreUtils` は共通の Rojo プロジェクトをマウントする。内部ライブラリの Wally 公開は不要。
-- `assets/{ui,audio,meshes}/` にゲームで使う共有原盤を置く。ゲーム固有の原盤は `games/<game>/assets/` に置き、配信する素材はルート `asphalt.toml` の入力に登録する。
-- `assets/branding/` はリポジトリのロゴ置き場。README などの文書から直接参照し、Asphalt の同期対象から外す。
-- `.apm/skills/` はプロジェクトが管理するスキル。外部スキルは `apm.yml` で選び、`apm.lock.yaml` で固定する。`.agents/skills/` は展開先。
+1. 試作で遊びの核を探る。本番素材の制作、Cloud 同期、共有パッケージの変更は禁止。
+2. 代表例で設計と検査を実証する。承認前に量産しない。
+3. 規約を満たしながら機能とコンテンツを揃える。検査は無効にしない。
+4. 操作感と使いやすさを磨く。新機能や新規コンテンツは追加しない。
+5. 重大な不具合と低リスクの修正に絞る。仕様変更、演出調整、リファクタリングは禁止。
+6. 公開後の品質を守る。移行の承認を公開の許可とみなさない。
 
-## Luau とテスト
+## Single Entrypoint
 
-- 手書きの `.luau` は `--!strict` で始める。モジュールの公開関数には引数と戻り値の型を書く。
-- Roblox サービスに依存する処理はゲーム側に置く。純粋ロジックは Lune で読み込めるモジュールにする。
-- `*.spec.luau` は `function(test)` を返し、`test("説明", function() ... end)` でテストを登録する。失敗時に状況が分かる assertion メッセージを書く。ゲーム内には spec をマウントしない。
-- Roblox の描画、入力、ネットワーク、アセット再生は Studio のプレイテストで確認する。
+完了前に `mise run check` を実行する。失敗したら診断の対象と期待値を確認し、原因を直して再実行する。
 
-## アセットと文章
+## Where "Why" Lives
 
-- `asset-pipeline` の手順に従う。UI アイコンは原則 `currentColor` の SVG で作成し、Asphalt で PNG に変換して同期する。表示色は `ImageColor3` で指定する。
-- 効果音は `lumina-sfx` で制作し、共有 WAV は `assets/audio/` に置く。使用する音量で試聴する。
-- ユーザー向けテキストと README は `humanizer` の観点で推敲する。重複を省き、プレイヤーや作業者に必要な情報を残す。
-- Asphalt の生成モジュールは直接編集しない。公開用の `asphalt.lock.toml` は Git に含める。
-
-## mise タスク
-
-| タスク | 操作 |
-| --- | --- |
-| `setup` | CLI のバージョン確認と Wally・APM の依存関係の導入 |
-| `assets:debug` | PNG 変換と Luau 参照生成を隔離ディレクトリで検証 |
-| `assets:studio` / `assets:cloud` | Studio ローカル / Open Cloud にアセットを同期 |
-| `format` / `format:check` | Luau の整形 / 整形チェック |
-| `lint` | Selene で静的解析 |
-| `test` | Lune の単体テストとフェーズ検査の回帰テストを実行 |
-| `validate` | 各ゲームのフェーズ宣言と、その段階で必要なソース・テスト・素材を検査 |
-| `build` | 各ゲームの `build/<game>.rbxl` を生成 |
-| `serve` / `sourcemap` | Rojo 同期サーバーを起動 / エディタ用の対応表を生成 |
-| `check` | 整形チェック、lint、validate、テスト、ビルドをまとめて実行 |
-
-作業を完了する前に `mise run check` を実行する。
+遊びの狙いは `games/<game>/VISION.md` に、後で判断を見直す理由や見送った案は `docs/decisions/` に短く残す。

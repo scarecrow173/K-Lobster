@@ -1,60 +1,87 @@
 import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 
-const validator = fileURLToPath(new URL("./validate.luau", import.meta.url));
-
-test("phase rules apply per game and tighten shared checks", (t) => {
+test("validate game phases, built places, shared assets and event references", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "k-lobster-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-
-  function write(path, content) {
+  cpSync("scripts", join(cwd, "scripts"), { recursive: true });
+  mkdirSync(join(cwd, "build"));
+  const write = (path, content) => {
     const file = join(cwd, path);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, content);
-  }
-
-  function validate(status, ...messages) {
-    const result = spawnSync("lune", ["run", validator], { cwd, encoding: "utf8" });
+  };
+  function run(cmd, args, status = 0, ...messages) {
+    const result = spawnSync(cmd, args, { cwd, encoding: "utf8" });
     if (result.error) throw result.error;
     assert.equal(result.status, status, result.stdout + result.stderr);
-    for (const message of messages) {
-      assert.ok(result.stdout.includes(message), result.stdout);
-    }
+    for (const text of messages) assert.ok(result.stderr.includes(text), result.stderr);
+    if (status) assert.match(result.stderr, /Reason : .+\n  Expect : .+\n  Fix    : .+/);
+  }
+  const validate = (...expected) => run("lune", ["run", "scripts/validate.luau"], ...expected);
+  const phase = (id) => `current_phase = "${id}"\nexit_gate = "pending"\nevidence = ""\n`;
+  function build(name, tags = []) {
+    const project = `games/${name}/default.project.json`;
+    write(project, JSON.stringify({ name, tree: {
+      $className: "DataModel", Workspace: { Door: { $className: "Part", $properties: { Tags: tags } } },
+    } }));
+    run("rojo", ["build", project, "-o", `build/${name}.rbxl`]);
   }
 
-  const phase = (id) => `current_phase = "${id}"\nexit_gate = "pending"\nevidence = ""\n`;
+  write("asphalt.toml", '[inputs.Ui]\npath="assets/ui/**/*.svg"\noutput_path="generated"\n');
+  write("packages/core/src/init.spec.luau", "--!strict\n");
   write("games/prototype/src/main.luau", "return 1");
-  validate(1, "games/prototype/phase.toml");
+  build("prototype", ["InteractableGimmick"]);
+  validate(1, "[PHASE_FILE] games/prototype/phase.toml");
   write("games/prototype/phase.toml", phase("unknown"));
-  validate(1, "unknown current_phase");
+  validate(1, "[PHASE_ID]");
   write("games/prototype/phase.toml", phase("phase1_greybox").replace("pending", "approved"));
-  validate(1, "provide evidence");
+  validate(1, "[PHASE_EVIDENCE]");
   write("games/prototype/phase.toml", phase("phase1_greybox"));
-  write("assets/ui/Bad_Name.svg", "");
-  validate(0);
+  write("assets/ui/Bad_Name.svg", "<svg><image/></svg>");
+  validate(1, "[ASSET_NAME]", "[SVG_VIEWBOX]", "[SVG_IMAGE]");
+  rmSync(join(cwd, "assets/ui/Bad_Name.svg"));
+  write("assets/ui/icon_1.svg", '<svg viewBox="0 0 4 4"/>');
+  write("assets/branding/logo.svg", '<svg viewBox="0 0 4 4"/>');
+  write("assets/meshes/triangle.obj", "v 0 0 0\n");
+  validate(1, "[MESH_FORMAT]");
+  write("assets/meshes/triangle.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+  validate();
 
+  build("live", ["InteractableGimmick"]);
   write("games/live/phase.toml", phase("phase2_architecture"));
   write("games/live/src/main.luau", "--!strictly\nreturn 1");
-  write("packages/core/src/init.spec.luau", "--!strict\n");
-  validate(1, "games/live: missing", "main.luau: expected --!strict",
-    "Bad_Name.svg: empty asset", "Bad_Name.svg: use lowercase");
-
-  rmSync(join(cwd, "assets/ui/Bad_Name.svg"));
-  write("assets/branding/Ignore_Me.svg", "");
-  write("assets/ui/icon-1.svg", "<svg/>");
+  validate(1, "[TEST_REQUIRED] games/live", "[LUAU_STRICT]", "[GIMMICK_ATTRIBUTE] build/live.rbxl::Workspace.Door");
+  build("live");
   write("games/live/src/generated/assets.luau", "return {}");
   write("games/live/src/main.luau", "--!strict\r\nreturn 1");
   write("games/live/tests/main.spec.luau", "--!strict\n");
-  validate(0);
+  write("games/live/intro.event.json", '{"steps":[{"duration":-1,"asset":"assets/branding/logo.svg"}]}');
+  validate(1, "[EVENT_DURATION]", "[EVENT_ASSET]");
+  write("games/live/intro.event.json", '{"steps":[{"duration":0,"asset":"assets/ui/icon_1.svg"}]}');
+  validate();
 
+  // Mono float32, one frame, with a padded odd-length metadata chunk before fmt.
+  const wav = Buffer.from(
+    "5249464632000000574156454a554e4b010000000000" +
+    "666d7420100000000300010080bb000000ee020004002000" +
+    "646174610400000000000000", "hex");
+  write("assets/audio/bad.wav", wav);
+  validate(1, "[ASPHALT_INPUT]");
+  write("asphalt.toml", '[inputs.Media]\npath="assets/{ui,audio}/**/*.{svg,wav}"\noutput_path="generated"\n');
+  validate();
+  wav.writeUInt32LE(22050, 34);
+  wav.writeUInt32LE(22050 * 4, 38);
+  write("assets/audio/bad.wav", wav);
+  validate(1, "[WAV_RATE]");
+  rmSync(join(cwd, "assets/audio/bad.wav"));
   write("games/live/assets/audio/click.wav", "");
   for (const id of ["phase3_production", "phase4_polish", "phase5_qa", "phase6_liveops"]) {
     write("games/live/phase.toml", phase(id));
-    validate(1, "click.wav: empty asset");
+    validate(1, "[ASSET_EMPTY] games/live/assets/audio/click.wav");
   }
 });

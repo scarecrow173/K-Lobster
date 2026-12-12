@@ -52,7 +52,12 @@ run = "selene games packages scripts"
 [tasks.test]
 run = ["lune run scripts/test.luau", "node --test scripts/validate.test.mjs"]
 
+[tasks.phase]
+description = "Audit a game or advance an approved gate: mise run phase -- sandbox [--advance]"
+run = "lune run scripts/phase.luau"
+
 [tasks.validate]
+depends = ["build"]
 description = "Validate phase manifests, sources, tests and game assets"
 run = "lune run scripts/validate.luau"
 
@@ -67,4 +72,4 @@ run = "rojo sourcemap games/sandbox/default.project.json --absolute --include-no
 
 [tasks.check]
 description = "Check formatting, lint, phase rules, tests and all game builds"
-depends = ["format:check", "lint", "validate", "test", "build"]
+run = [{ task = "format:check" }, { task = "lint" }, { task = "test" }, { task = "validate" }]

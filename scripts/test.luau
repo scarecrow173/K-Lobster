@@ -3,8 +3,9 @@
 local files = require("./files")
 local process = require("@lune/process")
 
+local report = require("./validators/reporter").new()
 local specs = {}
-for _, root in { "games", "packages" } do
+for _, root in { "games", "packages", "scripts" } do
 	files.walk(root, function(path, name)
 		if files.isSpec(name) then
 			table.insert(specs, path)
@@ -18,7 +19,13 @@ local failed = 0
 
 local function reportFailure(name: string, reason: unknown)
 	failed += 1
-	print(`FAIL {name}\n{tostring(reason)}`)
+	report(
+		"UNIT_TEST",
+		name,
+		tostring(reason),
+		"Suite loads, registers tests and passes",
+		"Check the failing assertion and correct the behavior or the test fixture."
+	)
 end
 
 for _, path in specs do

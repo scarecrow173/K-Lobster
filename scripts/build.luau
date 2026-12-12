@@ -8,7 +8,10 @@ if not fs.isDir("build") then
 	fs.writeDir("build")
 end
 local games = files.directories("games")
-assert(#games > 0, "no games found")
+local report, finish = require("./validators/reporter").new()
+if #games == 0 then
+	report("GAME_MISSING", "games", "No projects", "At least one game", "Restore games/<game>/default.project.json.")
+end
 for _, name in games do
 	local result = process.exec(
 		"rojo",
@@ -16,6 +19,13 @@ for _, name in games do
 		{ stdio = "inherit" }
 	)
 	if not result.ok then
-		process.exit(1)
+		report(
+			"ROJO_BUILD",
+			`games/{name}/default.project.json`,
+			"Rojo build failed",
+			"A buildable place",
+			"Correct the project paths and Rojo errors above."
+		)
 	end
 end
+finish()
