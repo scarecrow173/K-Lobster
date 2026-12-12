@@ -20,5 +20,6 @@
 /.env
 /.env.*
 !/.env.example
+/mise.local.toml
 # APM dependencies
 apm_modules/

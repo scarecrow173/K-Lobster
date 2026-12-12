@@ -37,6 +37,9 @@ run = "asphalt sync studio"
 [tasks."assets:cloud"]
 run = "asphalt sync cloud"
 
+[tasks."assets:cloud".env]
+_.file = { path = ".env", redact = true }
+
 [tasks.format]
 run = "stylua games packages scripts"
 

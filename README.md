@@ -68,4 +68,10 @@ image.Image = UiAssets["sandbox-marker.svg"]
 image.ImageColor3 = Color3.fromRGB(40, 180, 190)
 ```
 
-公開する前に `asphalt.toml` の `creator` を実際の Roblox アカウントまたはグループに設定します。`asset:read` と `asset:write` を許可したキーを環境変数 `ASPHALT_API_KEY` に設定し、`mise run assets:cloud` を実行してください。生成した `asphalt.lock.toml` をコミットし、そのまま `mise run build` を実行すると Cloud の参照がプレースに入ります。[Asphalt 2.0.2](https://github.com/jackTabsCode/asphalt/tree/v2.0.2)
+### Open Cloud に同期する
+
+`asphalt.toml` の `creator` に、アップロード先の Roblox アカウントまたはグループを設定します。`asset:read` と `asset:write` を許可した Open Cloud API キーは、リポジトリのルートにある `.env` に `ASPHALT_API_KEY=<取得したキー>` の形式で設定します。`.env` がない場合は [`.env.example`](.env.example) をコピーしてください。mise は `assets:cloud` の実行時にこのファイルを読み込みます。
+
+`mise.local.toml` を使う場合は、同ファイルの `[env]` に `ASPHALT_API_KEY = { value = "<取得したキー>", redact = true }` を追加します。`.env` と `mise.local.toml` はどちらも Git の除外対象です。
+
+設定後、`mise run assets:cloud` を実行します。生成した `asphalt.lock.toml` をコミットし、続けて `mise run build` を実行すると Cloud の参照がプレースに入ります。[Asphalt 2.0.2](https://github.com/jackTabsCode/asphalt/tree/v2.0.2)
