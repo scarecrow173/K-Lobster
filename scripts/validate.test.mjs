@@ -45,7 +45,7 @@ test("validate game phases, built places, shared assets and event references", (
   }
 
   write("asphalt.toml", '[inputs.Ui]\npath="assets/ui/**/*.svg"\noutput_path="generated"\n[inputs.Vfx]\npath="assets/vfx/**/*.svg"\noutput_path="generated"\n');
-  write("assets/vfx/vfx_spark.svg", '<svg viewBox="0 0 4 4"/>');
+  write("assets/vfx/pipeline_probe_spark.svg", '<svg viewBox="0 0 4 4"/>');
   write("packages/core/src/init.spec.luau", "--!strict\n");
   write("games/prototype/src/main.luau", "return 1");
   build("prototype", ["InteractableGimmick"]);

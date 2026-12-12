@@ -15,7 +15,7 @@ end
 
 local function preset()
 	return {
-		textureAssetKey = "assets/vfx/vfx_spark.svg",
+		textureAssetKey = "assets/vfx/pipeline_probe_spark.svg",
 		rate = 12,
 		burstCount = 20,
 		lifetime = { min = 0.2, max = 1 },
@@ -38,7 +38,7 @@ end
 return function(test: Test)
 	test("accepts a preset within the mobile particle budget", function()
 		local messages, report = capture()
-		vfx.validate("test.vfx.luau", "spark", preset(), { ["assets/vfx/vfx_spark.svg"] = true }, {}, report)
+		vfx.validate("test.vfx.luau", "spark", preset(), { ["assets/vfx/pipeline_probe_spark.svg"] = true }, {}, report)
 		assert(#messages == 0, table.concat(messages, "\n"))
 	end)
 
@@ -49,7 +49,7 @@ return function(test: Test)
 		data.lifetime.max = 10.1
 		data.textureAssetKey = "assets/vfx/missing.svg"
 		local messages, report = capture()
-		vfx.validate("test.vfx.luau", "spark", data, { ["assets/vfx/vfx_spark.svg"] = true }, {}, report)
+		vfx.validate("test.vfx.luau", "spark", data, { ["assets/vfx/pipeline_probe_spark.svg"] = true }, {}, report)
 		assert(#messages == 4, `expected 4 violations, got {#messages}`)
 		assert(messages[1]:find("[VFX_RATE]", 1, true), messages[1])
 		assert(messages[2]:find("[VFX_BURST]", 1, true), messages[2])

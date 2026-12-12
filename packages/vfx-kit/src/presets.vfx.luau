@@ -8,7 +8,7 @@ local ember = { red = 1, green = 0.2, blue = 0.03 }
 
 local presets: { [string]: VfxKit.VfxPreset } = {
 	spark_flash = {
-		textureAssetKey = "assets/vfx/vfx_spark.svg",
+		textureAssetKey = "assets/vfx/pipeline_probe_spark.svg",
 		rate = 0,
 		burstCount = 24,
 		lifetime = { min = 0.18, max = 0.42 },
@@ -30,7 +30,7 @@ local presets: { [string]: VfxKit.VfxPreset } = {
 		lightEmission = 0.8,
 	},
 	ember_loop = {
-		textureAssetKey = "assets/vfx/vfx_spark.svg",
+		textureAssetKey = "assets/vfx/pipeline_probe_spark.svg",
 		rate = 18,
 		burstCount = 0,
 		lifetime = { min = 0.8, max = 1.6 },

@@ -84,4 +84,4 @@ Blender のモデルは Studio の 3D Importer でプレビューし、キャラ
 
 ## クレジット
 
-[pipeline_click.wav](assets/audio/pipeline_click.wav) は [Lumina SFX v1.5.0](https://github.com/LuminaBench/lumina-sfx/blob/v1.5.0/LICENSE) の `settings-tab-walnut-detent` による試聴用の音です。原音は FillSoko の [Light Switch ON / OFF](https://freesound.org/people/FillSoko/sounds/257958/)（CC0-1.0）です。
+[pipeline_probe_click.wav](assets/audio/pipeline_probe_click.wav) は [Lumina SFX v1.5.0](https://github.com/LuminaBench/lumina-sfx/blob/v1.5.0/LICENSE) の `settings-tab-walnut-detent` による試聴用の音です。原音は FillSoko の [Light Switch ON / OFF](https://freesound.org/people/FillSoko/sounds/257958/)（CC0-1.0）です。
