@@ -17,6 +17,13 @@
 
 完了前に `mise run check` を実行する。失敗したら診断の対象と期待値を確認し、原因を直して再実行する。
 
+## Shared Production Foundations
+
+- アニメーション生成は Studio MCP の `generate_animation`、モーションは Wally の `FractalitySpring`、BGM は `audio-studio-mcp` を使う。
+- 最新の Luau / Wally / Blink の仕様は Context7 MCP で確認する。
+- 通信は `games/<game>/network/*.blink` を編集し、`mise run net:gen` で生成する。
+- 宣言的パーティクルは `packages/vfx-kit` を使う。
+
 ## Where Non-Executable Context Lives
 
 - 外部ツールの画面操作は [README.md](README.md)、段階ごとの判断は [ライフサイクル](docs/lifecycle.md) に残す。

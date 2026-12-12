@@ -3,6 +3,11 @@
 registry = "test"
 
 [[package]]
+name = "egomoose/fractality-spring"
+version = "0.2.0"
+dependencies = []
+
+[[package]]
 name = "scarecrow173/sandbox"
 version = "0.1.0"
-dependencies = []
+dependencies = [["FractalitySpring", "egomoose/fractality-spring@0.2.0"]]

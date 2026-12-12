@@ -1,29 +1,41 @@
 [tools]
 "github:rojo-rbx/rojo" = "7.7.1"
 "github:UpliftGames/wally" = "0.3.2"
+"github:JohnnyMorganz/wally-package-types" = { version = "1.7.0", matching_regex = "wally-package-types-win64" }
 stylua = "2.6.0"
 "github:Kampfkarren/selene" = { version = "0.33.0", matching_regex = "^selene-[0-9]" }
 "github:lune-org/lune" = "0.11.2"
+"github:1Axen/blink" = { version = "0.18.9", matching_regex = "^blink-windows-x86_64" }
 "github:jackTabsCode/asphalt" = "2.0.2"
 "github:microsoft/apm" = "0.33.0"
 node = "22.22.0"
 uv = "0.13.14"
 
+[tasks."wally:install"]
+description = "Install Wally dependencies and regenerate package types"
+run = [
+  "wally install --project-path games/sandbox",
+  "wally install --project-path packages/core-utils",
+  "wally install --project-path packages/vfx-kit",
+  "cd games/sandbox && rojo sourcemap default.project.json --output ../../sourcemap.json && wally-package-types --sourcemap ../../sourcemap.json Packages",
+]
+
 [tasks.setup]
 description = "Verify tools and install Wally and APM dependencies"
+depends = ["wally:install"]
 run = [
   "rojo --version",
   "wally --version",
+  "wally-package-types --version",
   "stylua --version",
   "selene --version",
   "lune --version",
+  "blink --version",
   "asphalt --version",
   "node --version",
   "uv --version",
   "uvx --version",
   "apm --version",
-  "wally install --project-path games/sandbox",
-  "wally install --project-path packages/core-utils",
   "apm install --frozen",
 ]
 
@@ -39,6 +51,10 @@ run = "asphalt sync cloud"
 
 [tasks."assets:cloud".env]
 _.file = { path = ".env", redact = true }
+
+[tasks."net:gen"]
+description = "Generate typed networking modules from Blink schemas"
+run = "lune run scripts/netgen.luau"
 
 [tasks.format]
 run = "stylua games packages scripts"
@@ -62,6 +78,7 @@ description = "Validate phase manifests, sources, tests and game assets"
 run = "lune run scripts/validate.luau"
 
 [tasks.build]
+depends = ["net:gen", "wally:install"]
 run = "lune run scripts/build.luau"
 
 [tasks.serve]
@@ -71,5 +88,12 @@ run = "rojo serve games/sandbox/default.project.json"
 run = "rojo sourcemap games/sandbox/default.project.json --absolute --include-non-scripts --output sourcemap.json"
 
 [tasks.check]
-description = "Check formatting, lint, phase rules, tests and all game builds"
-run = [{ task = "format:check" }, { task = "lint" }, { task = "test" }, { task = "validate" }]
+description = "Generate networking, then check formatting, lint, tests, builds and validation"
+run = [
+  { task = "net:gen" },
+  { task = "format:check" },
+  { task = "lint" },
+  { task = "test" },
+  { task = "build" },
+  { task = "validate" },
+]

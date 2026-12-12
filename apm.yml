@@ -7,10 +7,25 @@ dependencies:
   apm:
     - LuminaBench/lumina-sfx#v1.5.0
     - blader/humanizer#v4.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/router#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/workflows/prototype-fast#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-luau#v2.0.0
     - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-studio-workflow#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-datastores#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy#v2.0.0
     - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/create-game-assets#v2.0.0
-    - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/game-ui-ux#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/audio-design#v2.0.0
     - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/game-feel#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/camera-systems#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/input-systems#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/level-design#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/physics-tuning#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/performance-optimization#v2.0.0
+    - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/game-ui-ux#v2.0.0
     - anthropics/skills/skills/theme-factory#c82f95bc9d46711013adb11f692bcd915f559ce0
     - anthropics/skills/skills/canvas-design#c82f95bc9d46711013adb11f692bcd915f559ce0
     - anthropics/skills/skills/frontend-design#c82f95bc9d46711013adb11f692bcd915f559ce0
@@ -30,3 +45,12 @@ dependencies:
       env:
         BLENDER_HOST: localhost
         BLENDER_PORT: '9876'
+    - name: context7
+      registry: false
+      transport: streamable-http
+      url: https://mcp.context7.com/mcp
+    - name: audio-studio
+      registry: false
+      transport: stdio
+      command: uvx
+      args: ['--python', '3.11', '--torch-backend', 'cu126', '--from', 'audio-studio-mcp==1.3.1', 'audio-studio-mcp']

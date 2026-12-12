@@ -1,0 +1,18 @@
+option ServerOutput = "../src/shared/generated/SandboxNetworkServer.luau"
+option ClientOutput = "../src/shared/generated/SandboxNetworkClient.luau"
+option RemoteScope = "SANDBOX"
+option WriteValidations = true
+
+event SubmitProgress {
+	From: Client,
+	Type: Reliable,
+	Call: ManyAsync,
+	Data: u8
+}
+
+event ProgressUpdated {
+	From: Server,
+	Type: Reliable,
+	Call: ManyAsync,
+	Data: f64
+}

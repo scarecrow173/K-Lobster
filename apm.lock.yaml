@@ -575,6 +575,84 @@ dependencies:
   content_hash: sha256:d623f76f1cba514b60c8a1dbe73744ccff46db6b06dfed86e995ddc5b0774403
   declared_license: MIT
 - repo_url: gamedev-skills/awesome-gamedev-agent-skills
+  name: router
+  host: github.com
+  resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
+  resolved_ref: v2.0.0
+  version: unknown
+  virtual_path: router
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/router
+  - .agents/skills/router/SKILL.md
+  - .agents/skills/router/agents/openai.yaml
+  - .agents/skills/router/references/custom-engines.md
+  - .agents/skills/router/references/engine-detection.md
+  - .agents/skills/router/references/routing-table.md
+  - .claude/skills/router
+  - .claude/skills/router/SKILL.md
+  - .claude/skills/router/agents/openai.yaml
+  - .claude/skills/router/references/custom-engines.md
+  - .claude/skills/router/references/engine-detection.md
+  - .claude/skills/router/references/routing-table.md
+  deployed_file_hashes:
+    .agents/skills/router/SKILL.md: sha256:6b2002d7c2b729c052dd993c8cc755c7c3f79e960a47347ab27b214bb92f9c3c
+    .agents/skills/router/agents/openai.yaml: sha256:1304cad1da9611f8cf73ffb122bf7628b0fd6f0cce5a9f9072cd3fbdbe9ce128
+    .agents/skills/router/references/custom-engines.md: sha256:0880a19b3e150e064751af2890573a47652dffcd7586809c2135d14f47dc151a
+    .agents/skills/router/references/engine-detection.md: sha256:914b3fa795eca0df8842b632e3ee09aabc9c6a81884ece29ac6a67f4907f5f68
+    .agents/skills/router/references/routing-table.md: sha256:2306d9635a0b3c6ccb22e983c9e2d239cdb2cc2320c1802ebe3563e9eb18e201
+    .claude/skills/router/SKILL.md: sha256:6b2002d7c2b729c052dd993c8cc755c7c3f79e960a47347ab27b214bb92f9c3c
+    .claude/skills/router/agents/openai.yaml: sha256:1304cad1da9611f8cf73ffb122bf7628b0fd6f0cce5a9f9072cd3fbdbe9ce128
+    .claude/skills/router/references/custom-engines.md: sha256:0880a19b3e150e064751af2890573a47652dffcd7586809c2135d14f47dc151a
+    .claude/skills/router/references/engine-detection.md: sha256:914b3fa795eca0df8842b632e3ee09aabc9c6a81884ece29ac6a67f4907f5f68
+    .claude/skills/router/references/routing-table.md: sha256:2306d9635a0b3c6ccb22e983c9e2d239cdb2cc2320c1802ebe3563e9eb18e201
+  content_hash: sha256:a74a3c9e9dcb1ce9cf7010b9ad7fd7b19e37938c9d8fca16d0a2ac46eac90b6d
+- repo_url: gamedev-skills/awesome-gamedev-agent-skills
+  name: audio-design
+  host: github.com
+  resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
+  resolved_ref: v2.0.0
+  version: unknown
+  virtual_path: skills/disciplines/audio-design
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/audio-design
+  - .agents/skills/audio-design/SKILL.md
+  - .agents/skills/audio-design/references/adaptive-music.md
+  - .claude/skills/audio-design
+  - .claude/skills/audio-design/SKILL.md
+  - .claude/skills/audio-design/references/adaptive-music.md
+  deployed_file_hashes:
+    .agents/skills/audio-design/SKILL.md: sha256:ad31e41ac14d10a4dfa89403dc96632fcda21bd1710017210846afcd7b52fd5d
+    .agents/skills/audio-design/references/adaptive-music.md: sha256:009352dde03611e1b633558b5b5268d3785ca1416211376b7fda3717c137a27d
+    .claude/skills/audio-design/SKILL.md: sha256:ad31e41ac14d10a4dfa89403dc96632fcda21bd1710017210846afcd7b52fd5d
+    .claude/skills/audio-design/references/adaptive-music.md: sha256:009352dde03611e1b633558b5b5268d3785ca1416211376b7fda3717c137a27d
+  content_hash: sha256:cf868a8ca3b4511ffa99723813f0d0a7ed2da9c73b93ffec6e9bae669a6552dc
+- repo_url: gamedev-skills/awesome-gamedev-agent-skills
+  name: camera-systems
+  host: github.com
+  resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
+  resolved_ref: v2.0.0
+  version: unknown
+  virtual_path: skills/disciplines/camera-systems
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/camera-systems
+  - .agents/skills/camera-systems/SKILL.md
+  - .agents/skills/camera-systems/references/follow-and-framing.md
+  - .claude/skills/camera-systems
+  - .claude/skills/camera-systems/SKILL.md
+  - .claude/skills/camera-systems/references/follow-and-framing.md
+  deployed_file_hashes:
+    .agents/skills/camera-systems/SKILL.md: sha256:a240892c3a049e19f3fb011c1648896d35fc2bf907906c5f6fcffa1fd37f5f3c
+    .agents/skills/camera-systems/references/follow-and-framing.md: sha256:d4eae82aeda34969ba1465db9da2bc412eae4e3161418bde7a439fac3c049dae
+    .claude/skills/camera-systems/SKILL.md: sha256:a240892c3a049e19f3fb011c1648896d35fc2bf907906c5f6fcffa1fd37f5f3c
+    .claude/skills/camera-systems/references/follow-and-framing.md: sha256:d4eae82aeda34969ba1465db9da2bc412eae4e3161418bde7a439fac3c049dae
+  content_hash: sha256:ac0e0768253862dd36026486e6d7983a9cf1c4edf1b1587a7525cb4cbd88e575
+- repo_url: gamedev-skills/awesome-gamedev-agent-skills
   name: create-game-assets
   host: github.com
   resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
@@ -677,6 +755,258 @@ dependencies:
     .claude/skills/game-ui-ux/references/layout-and-flow.md: sha256:2adc76f28f305e44afd90667e25e65b129b21433966e9b0fbedc48dd7ab1af4f
   content_hash: sha256:849e566e2c6c7e2349dfeae6fb522cb6aa27bb7d3de8c7198a2323cc8f428847
 - repo_url: gamedev-skills/awesome-gamedev-agent-skills
+  name: input-systems
+  host: github.com
+  resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
+  resolved_ref: v2.0.0
+  version: unknown
+  virtual_path: skills/disciplines/input-systems
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/input-systems
+  - .agents/skills/input-systems/SKILL.md
+  - .agents/skills/input-systems/references/buffering-and-accessibility.md
+  - .claude/skills/input-systems
+  - .claude/skills/input-systems/SKILL.md
+  - .claude/skills/input-systems/references/buffering-and-accessibility.md
+  deployed_file_hashes:
+    .agents/skills/input-systems/SKILL.md: sha256:3fccea4c4d81061538d5844b918f1193ceb5e753d4e4b2fa8ef53a853742c949
+    .agents/skills/input-systems/references/buffering-and-accessibility.md: sha256:0bf447427d7c05fa1fb702fce4d866df4cecc8e1643d6bfeeb1e27b7648372ea
+    .claude/skills/input-systems/SKILL.md: sha256:3fccea4c4d81061538d5844b918f1193ceb5e753d4e4b2fa8ef53a853742c949
+    .claude/skills/input-systems/references/buffering-and-accessibility.md: sha256:0bf447427d7c05fa1fb702fce4d866df4cecc8e1643d6bfeeb1e27b7648372ea
+  content_hash: sha256:0ab196f61514479645b184b80de49b6da29c707a712a3aa5ab2371e59583eb58
+- repo_url: gamedev-skills/awesome-gamedev-agent-skills
+  name: level-design
+  host: github.com
+  resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
+  resolved_ref: v2.0.0
+  version: unknown
+  virtual_path: skills/disciplines/level-design
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/level-design
+  - .agents/skills/level-design/SKILL.md
+  - .agents/skills/level-design/references/pacing-and-flow.md
+  - .claude/skills/level-design
+  - .claude/skills/level-design/SKILL.md
+  - .claude/skills/level-design/references/pacing-and-flow.md
+  deployed_file_hashes:
+    .agents/skills/level-design/SKILL.md: sha256:aa5d7a8f97987e12b7127460735da9ec73141452068c15801965057006ba8bec
+    .agents/skills/level-design/references/pacing-and-flow.md: sha256:5f3aa345ac8c165530598e540dcfa89cb9b8cdfe3c0622dc548c336cce71347c
+    .claude/skills/level-design/SKILL.md: sha256:aa5d7a8f97987e12b7127460735da9ec73141452068c15801965057006ba8bec
+    .claude/skills/level-design/references/pacing-and-flow.md: sha256:5f3aa345ac8c165530598e540dcfa89cb9b8cdfe3c0622dc548c336cce71347c
+  content_hash: sha256:cbcc84a08e945b269910058693d2a3b88d10fc310308dc519535e773979c9106
+- repo_url: gamedev-skills/awesome-gamedev-agent-skills
+  name: performance-optimization
+  host: github.com
+  resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
+  resolved_ref: v2.0.0
+  version: unknown
+  virtual_path: skills/disciplines/performance-optimization
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/performance-optimization
+  - .agents/skills/performance-optimization/SKILL.md
+  - .agents/skills/performance-optimization/references/profiling-and-budgets.md
+  - .claude/skills/performance-optimization
+  - .claude/skills/performance-optimization/SKILL.md
+  - .claude/skills/performance-optimization/references/profiling-and-budgets.md
+  deployed_file_hashes:
+    .agents/skills/performance-optimization/SKILL.md: sha256:61538ac2e3ef68aca3194aec7eb9f54510762e86ac81ff1a4451e9fead31a3be
+    .agents/skills/performance-optimization/references/profiling-and-budgets.md: sha256:010ab745097b48f14b0843ef95b2745895c154c1829e923764caee822b9c0a65
+    .claude/skills/performance-optimization/SKILL.md: sha256:61538ac2e3ef68aca3194aec7eb9f54510762e86ac81ff1a4451e9fead31a3be
+    .claude/skills/performance-optimization/references/profiling-and-budgets.md: sha256:010ab745097b48f14b0843ef95b2745895c154c1829e923764caee822b9c0a65
+  content_hash: sha256:56184bc73925e772d3c4e9ce1c43b2b495d2d92f2c9a66663d4bc58597605dcd
+- repo_url: gamedev-skills/awesome-gamedev-agent-skills
+  name: physics-tuning
+  host: github.com
+  resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
+  resolved_ref: v2.0.0
+  version: unknown
+  virtual_path: skills/disciplines/physics-tuning
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/physics-tuning
+  - .agents/skills/physics-tuning/SKILL.md
+  - .agents/skills/physics-tuning/references/timestep-and-ccd.md
+  - .claude/skills/physics-tuning
+  - .claude/skills/physics-tuning/SKILL.md
+  - .claude/skills/physics-tuning/references/timestep-and-ccd.md
+  deployed_file_hashes:
+    .agents/skills/physics-tuning/SKILL.md: sha256:0a1731f5752670547e10e0fa894cf6d383a07c2a691d4ee62e7155092b35ab27
+    .agents/skills/physics-tuning/references/timestep-and-ccd.md: sha256:4e253fb1255bd11ddced12b3dc6aff3cca9e35cb417dd5350895c37c33d90fd7
+    .claude/skills/physics-tuning/SKILL.md: sha256:0a1731f5752670547e10e0fa894cf6d383a07c2a691d4ee62e7155092b35ab27
+    .claude/skills/physics-tuning/references/timestep-and-ccd.md: sha256:4e253fb1255bd11ddced12b3dc6aff3cca9e35cb417dd5350895c37c33d90fd7
+  content_hash: sha256:240a1f7a7e3b16c304fc4ab64dfd8db23aaba630512a120dbaccbaf5dcefc9a0
+- repo_url: gamedev-skills/awesome-gamedev-agent-skills
+  name: roblox-characters
+  host: github.com
+  resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
+  resolved_ref: v2.0.0
+  version: unknown
+  virtual_path: skills/other-engines/roblox-characters
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/roblox-characters
+  - .agents/skills/roblox-characters/SKILL.md
+  - .agents/skills/roblox-characters/agents/openai.yaml
+  - .agents/skills/roblox-characters/references/lifecycle-and-animation.md
+  - .claude/skills/roblox-characters
+  - .claude/skills/roblox-characters/SKILL.md
+  - .claude/skills/roblox-characters/agents/openai.yaml
+  - .claude/skills/roblox-characters/references/lifecycle-and-animation.md
+  deployed_file_hashes:
+    .agents/skills/roblox-characters/SKILL.md: sha256:73040c7901eabfa21f2c6afac193386e3305b83c6a1cc8787f9cf1c38fa0b279
+    .agents/skills/roblox-characters/agents/openai.yaml: sha256:d206f4538baeb195e01d29cc53ea712948e6820c3c6539f7f2e2cce6656b8885
+    .agents/skills/roblox-characters/references/lifecycle-and-animation.md: sha256:ecee2fe0dc55245ef94861d68852bbdb5c7de09eb2cb2c60e5e37295c3cfbed0
+    .claude/skills/roblox-characters/SKILL.md: sha256:73040c7901eabfa21f2c6afac193386e3305b83c6a1cc8787f9cf1c38fa0b279
+    .claude/skills/roblox-characters/agents/openai.yaml: sha256:d206f4538baeb195e01d29cc53ea712948e6820c3c6539f7f2e2cce6656b8885
+    .claude/skills/roblox-characters/references/lifecycle-and-animation.md: sha256:ecee2fe0dc55245ef94861d68852bbdb5c7de09eb2cb2c60e5e37295c3cfbed0
+  content_hash: sha256:07a7e29d6bff23af4202388d3c02cef173a8f427c0ae55c8792089381bedaced
+- repo_url: gamedev-skills/awesome-gamedev-agent-skills
+  name: roblox-datastores
+  host: github.com
+  resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
+  resolved_ref: v2.0.0
+  version: unknown
+  virtual_path: skills/other-engines/roblox-datastores
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/roblox-datastores
+  - .agents/skills/roblox-datastores/SKILL.md
+  - .agents/skills/roblox-datastores/references/sessions-and-limits.md
+  - .claude/skills/roblox-datastores
+  - .claude/skills/roblox-datastores/SKILL.md
+  - .claude/skills/roblox-datastores/references/sessions-and-limits.md
+  deployed_file_hashes:
+    .agents/skills/roblox-datastores/SKILL.md: sha256:6a5e3fdc64d37161b1664f23de47aae2f7ed8f51ab49214c38708b818d41bba7
+    .agents/skills/roblox-datastores/references/sessions-and-limits.md: sha256:cb60a5656cbe1ad5975c4ae1cc10ebf67c20afc766c41306a7bc5446ded4201e
+    .claude/skills/roblox-datastores/SKILL.md: sha256:6a5e3fdc64d37161b1664f23de47aae2f7ed8f51ab49214c38708b818d41bba7
+    .claude/skills/roblox-datastores/references/sessions-and-limits.md: sha256:cb60a5656cbe1ad5975c4ae1cc10ebf67c20afc766c41306a7bc5446ded4201e
+  content_hash: sha256:e7f9003c658cc7b01fac653102a9388161718d2eb8e44d1e1ad45800248f9acf
+- repo_url: gamedev-skills/awesome-gamedev-agent-skills
+  name: roblox-luau
+  host: github.com
+  resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
+  resolved_ref: v2.0.0
+  version: unknown
+  virtual_path: skills/other-engines/roblox-luau
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/roblox-luau
+  - .agents/skills/roblox-luau/SKILL.md
+  - .agents/skills/roblox-luau/references/client-server.md
+  - .claude/skills/roblox-luau
+  - .claude/skills/roblox-luau/SKILL.md
+  - .claude/skills/roblox-luau/references/client-server.md
+  deployed_file_hashes:
+    .agents/skills/roblox-luau/SKILL.md: sha256:20866b3481288d559ff03c6ab90254720126c8296c15bc815db14ba1fc6f8e41
+    .agents/skills/roblox-luau/references/client-server.md: sha256:9b7058aba25b0a1a80deb5d7b70416807e3911f4613bc53890cc311c04ebfe98
+    .claude/skills/roblox-luau/SKILL.md: sha256:20866b3481288d559ff03c6ab90254720126c8296c15bc815db14ba1fc6f8e41
+    .claude/skills/roblox-luau/references/client-server.md: sha256:9b7058aba25b0a1a80deb5d7b70416807e3911f4613bc53890cc311c04ebfe98
+  content_hash: sha256:93c69a4d66f631a14de56a1327ec0ed22491bc4b7f885ff5d52b88d4467b2b54
+- repo_url: gamedev-skills/awesome-gamedev-agent-skills
+  name: roblox-networking
+  host: github.com
+  resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
+  resolved_ref: v2.0.0
+  version: unknown
+  virtual_path: skills/other-engines/roblox-networking
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/roblox-networking
+  - .agents/skills/roblox-networking/SKILL.md
+  - .agents/skills/roblox-networking/agents/openai.yaml
+  - .agents/skills/roblox-networking/references/validation-and-testing.md
+  - .claude/skills/roblox-networking
+  - .claude/skills/roblox-networking/SKILL.md
+  - .claude/skills/roblox-networking/agents/openai.yaml
+  - .claude/skills/roblox-networking/references/validation-and-testing.md
+  deployed_file_hashes:
+    .agents/skills/roblox-networking/SKILL.md: sha256:75ec2f140221111d05e9a54c8eda5ce7f61f9bda0df4fc544fd90cd4670bf540
+    .agents/skills/roblox-networking/agents/openai.yaml: sha256:b3f530519ed19704b115584ded1842ca430fef1650fa873694c4d9cfc7e29401
+    .agents/skills/roblox-networking/references/validation-and-testing.md: sha256:4c4b3de8de48e95a6a3f692302c04dd7d4154e29c225eb585944afa5a88f22ac
+    .claude/skills/roblox-networking/SKILL.md: sha256:75ec2f140221111d05e9a54c8eda5ce7f61f9bda0df4fc544fd90cd4670bf540
+    .claude/skills/roblox-networking/agents/openai.yaml: sha256:b3f530519ed19704b115584ded1842ca430fef1650fa873694c4d9cfc7e29401
+    .claude/skills/roblox-networking/references/validation-and-testing.md: sha256:4c4b3de8de48e95a6a3f692302c04dd7d4154e29c225eb585944afa5a88f22ac
+  content_hash: sha256:4efcb52d999db99a32dd181f33d68a61c726742d2965e577831d46f77d6a16ce
+- repo_url: gamedev-skills/awesome-gamedev-agent-skills
+  name: roblox-physics
+  host: github.com
+  resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
+  resolved_ref: v2.0.0
+  version: unknown
+  virtual_path: skills/other-engines/roblox-physics
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/roblox-physics
+  - .agents/skills/roblox-physics/SKILL.md
+  - .agents/skills/roblox-physics/agents/openai.yaml
+  - .agents/skills/roblox-physics/references/queries-and-ownership.md
+  - .claude/skills/roblox-physics
+  - .claude/skills/roblox-physics/SKILL.md
+  - .claude/skills/roblox-physics/agents/openai.yaml
+  - .claude/skills/roblox-physics/references/queries-and-ownership.md
+  deployed_file_hashes:
+    .agents/skills/roblox-physics/SKILL.md: sha256:b6342800d52c3e9336507c6776cddebb4ae7cebce49f0ec0440046c4aefbf285
+    .agents/skills/roblox-physics/agents/openai.yaml: sha256:55b06a72b4e88c5ec5a4c9d7c3a9684849b6362545d97c8703e79a22120500bf
+    .agents/skills/roblox-physics/references/queries-and-ownership.md: sha256:04c07117f22e7af7c74ee9b5150d9dbd41763b116753def52b2043a88493a459
+    .claude/skills/roblox-physics/SKILL.md: sha256:b6342800d52c3e9336507c6776cddebb4ae7cebce49f0ec0440046c4aefbf285
+    .claude/skills/roblox-physics/agents/openai.yaml: sha256:55b06a72b4e88c5ec5a4c9d7c3a9684849b6362545d97c8703e79a22120500bf
+    .claude/skills/roblox-physics/references/queries-and-ownership.md: sha256:04c07117f22e7af7c74ee9b5150d9dbd41763b116753def52b2043a88493a459
+  content_hash: sha256:67a78fcd61b6977d8e7d9da9eb4e60d043787dff32333630cfc48c3920ff246e
+- repo_url: gamedev-skills/awesome-gamedev-agent-skills
+  name: roblox-simulator-economy
+  host: github.com
+  resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
+  resolved_ref: v2.0.0
+  version: unknown
+  virtual_path: skills/other-engines/roblox-simulator-economy
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/roblox-simulator-economy
+  - .agents/skills/roblox-simulator-economy/SKILL.md
+  - .agents/skills/roblox-simulator-economy/agents/openai.yaml
+  - .agents/skills/roblox-simulator-economy/references/formulas.md
+  - .agents/skills/roblox-simulator-economy/references/server-patterns.md
+  - .agents/skills/roblox-simulator-economy/scripts/balance.luau
+  - .agents/skills/roblox-simulator-economy/scripts/economy_math.luau
+  - .agents/skills/roblox-simulator-economy/scripts/test_economy_math.luau
+  - .claude/skills/roblox-simulator-economy
+  - .claude/skills/roblox-simulator-economy/SKILL.md
+  - .claude/skills/roblox-simulator-economy/agents/openai.yaml
+  - .claude/skills/roblox-simulator-economy/references/formulas.md
+  - .claude/skills/roblox-simulator-economy/references/server-patterns.md
+  - .claude/skills/roblox-simulator-economy/scripts/balance.luau
+  - .claude/skills/roblox-simulator-economy/scripts/economy_math.luau
+  - .claude/skills/roblox-simulator-economy/scripts/test_economy_math.luau
+  deployed_file_hashes:
+    .agents/skills/roblox-simulator-economy/SKILL.md: sha256:9d34c4020feed1a74f680898b1bece550c5cbf5a44ab54f9e67aa30d6f952b22
+    .agents/skills/roblox-simulator-economy/agents/openai.yaml: sha256:c33b5eae57bb578820ae29208d61242c420bc475704da94c4dda023a69b33f48
+    .agents/skills/roblox-simulator-economy/references/formulas.md: sha256:735b39089d134d78cec1f77b32d219d6d1253afd0c5fedf2ac35219ceba46567
+    .agents/skills/roblox-simulator-economy/references/server-patterns.md: sha256:d7d9af87a23f90fbb8412f81b9365ef7cf994d27c206fbb96cfb033b4f87a02e
+    .agents/skills/roblox-simulator-economy/scripts/balance.luau: sha256:e8ec84664e9a168d23ff4d254eb8cf7b42360ced173e261a1cab377d5df53976
+    .agents/skills/roblox-simulator-economy/scripts/economy_math.luau: sha256:9e2dd83e1852a896b7bfd8d6d6d71f342afa860e924d30a54e6c253a4f1b50b8
+    .agents/skills/roblox-simulator-economy/scripts/test_economy_math.luau: sha256:0cec72e142254bd7737bdc29331fdaa12fa1f8bba218a194761ff1eea82af108
+    .claude/skills/roblox-simulator-economy/SKILL.md: sha256:9d34c4020feed1a74f680898b1bece550c5cbf5a44ab54f9e67aa30d6f952b22
+    .claude/skills/roblox-simulator-economy/agents/openai.yaml: sha256:c33b5eae57bb578820ae29208d61242c420bc475704da94c4dda023a69b33f48
+    .claude/skills/roblox-simulator-economy/references/formulas.md: sha256:735b39089d134d78cec1f77b32d219d6d1253afd0c5fedf2ac35219ceba46567
+    .claude/skills/roblox-simulator-economy/references/server-patterns.md: sha256:d7d9af87a23f90fbb8412f81b9365ef7cf994d27c206fbb96cfb033b4f87a02e
+    .claude/skills/roblox-simulator-economy/scripts/balance.luau: sha256:e8ec84664e9a168d23ff4d254eb8cf7b42360ced173e261a1cab377d5df53976
+    .claude/skills/roblox-simulator-economy/scripts/economy_math.luau: sha256:9e2dd83e1852a896b7bfd8d6d6d71f342afa860e924d30a54e6c253a4f1b50b8
+    .claude/skills/roblox-simulator-economy/scripts/test_economy_math.luau: sha256:0cec72e142254bd7737bdc29331fdaa12fa1f8bba218a194761ff1eea82af108
+  content_hash: sha256:8cbc90b885589f57fdcddc75df628146149025fe7e9ae0f3b157a249c6373213
+- repo_url: gamedev-skills/awesome-gamedev-agent-skills
   name: roblox-studio-workflow
   host: github.com
   resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
@@ -706,6 +1036,62 @@ dependencies:
     .claude/skills/roblox-studio-workflow/references/studio-mcp.md: sha256:e78f8c6c7dc0ddaae61e052f044fdd778e36fcc90824985217488670fcfdcbcf
     .claude/skills/roblox-studio-workflow/references/studio-verification.md: sha256:bc184b2457a680b8503f6faac4aa2b4e9f947e9cf59bb6cb2819f62ce4d8a745
   content_hash: sha256:c8f6ff0d43fde50fec577dfdb80cc12c2438c8230476a8168ca0e0f4177af252
+- repo_url: gamedev-skills/awesome-gamedev-agent-skills
+  name: roblox-ui
+  host: github.com
+  resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
+  resolved_ref: v2.0.0
+  version: unknown
+  virtual_path: skills/other-engines/roblox-ui
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/roblox-ui
+  - .agents/skills/roblox-ui/SKILL.md
+  - .agents/skills/roblox-ui/agents/openai.yaml
+  - .agents/skills/roblox-ui/assets/inventory-quality-test.model.json
+  - .agents/skills/roblox-ui/assets/inventory-quality-test.project.json
+  - .agents/skills/roblox-ui/references/input-navigation.md
+  - .agents/skills/roblox-ui/references/responsive-layout.md
+  - .claude/skills/roblox-ui
+  - .claude/skills/roblox-ui/SKILL.md
+  - .claude/skills/roblox-ui/agents/openai.yaml
+  - .claude/skills/roblox-ui/assets/inventory-quality-test.model.json
+  - .claude/skills/roblox-ui/assets/inventory-quality-test.project.json
+  - .claude/skills/roblox-ui/references/input-navigation.md
+  - .claude/skills/roblox-ui/references/responsive-layout.md
+  deployed_file_hashes:
+    .agents/skills/roblox-ui/SKILL.md: sha256:00c25dc1a2ba633e81289e3f1003203f14f6027f3f56fff39d3be564b69c0daf
+    .agents/skills/roblox-ui/agents/openai.yaml: sha256:4c67a26a3054126e21db6fb6f893135944a8ca0fac9d619506e867b989073ded
+    .agents/skills/roblox-ui/assets/inventory-quality-test.model.json: sha256:cf9b4953a17bf85709aff48ff0da8acfb3a4ed2760c79e30534878820fb06d38
+    .agents/skills/roblox-ui/assets/inventory-quality-test.project.json: sha256:ab2388eefb502d3e9e165aadc55aba09841940c757ad6d06048e4a8fcdfa0348
+    .agents/skills/roblox-ui/references/input-navigation.md: sha256:3e308425856ced1d37a1c6907fb30b325e3d4441202b1154809d347f07cc9a45
+    .agents/skills/roblox-ui/references/responsive-layout.md: sha256:e0616c2609ef51c446e836f0c5e2bb023c4249bb448b0a7dac13fb9d98b6419e
+    .claude/skills/roblox-ui/SKILL.md: sha256:00c25dc1a2ba633e81289e3f1003203f14f6027f3f56fff39d3be564b69c0daf
+    .claude/skills/roblox-ui/agents/openai.yaml: sha256:4c67a26a3054126e21db6fb6f893135944a8ca0fac9d619506e867b989073ded
+    .claude/skills/roblox-ui/assets/inventory-quality-test.model.json: sha256:cf9b4953a17bf85709aff48ff0da8acfb3a4ed2760c79e30534878820fb06d38
+    .claude/skills/roblox-ui/assets/inventory-quality-test.project.json: sha256:ab2388eefb502d3e9e165aadc55aba09841940c757ad6d06048e4a8fcdfa0348
+    .claude/skills/roblox-ui/references/input-navigation.md: sha256:3e308425856ced1d37a1c6907fb30b325e3d4441202b1154809d347f07cc9a45
+    .claude/skills/roblox-ui/references/responsive-layout.md: sha256:e0616c2609ef51c446e836f0c5e2bb023c4249bb448b0a7dac13fb9d98b6419e
+  content_hash: sha256:2a9532cce962d2d104373ace1fcd0e3b634eb112aec387fdc5994ef85c9106e1
+- repo_url: gamedev-skills/awesome-gamedev-agent-skills
+  name: prototype-fast
+  host: github.com
+  resolved_commit: 2ee85183666929223cc8b1bdb53da5e7d3fb4804
+  resolved_ref: v2.0.0
+  version: unknown
+  virtual_path: skills/workflows/prototype-fast
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/prototype-fast
+  - .agents/skills/prototype-fast/SKILL.md
+  - .claude/skills/prototype-fast
+  - .claude/skills/prototype-fast/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/prototype-fast/SKILL.md: sha256:7ec735cb0d87631ea482ea134caf7f5293918cf72a18b77b9e7d677d6aff3bb2
+    .claude/skills/prototype-fast/SKILL.md: sha256:7ec735cb0d87631ea482ea134caf7f5293918cf72a18b77b9e7d677d6aff3bb2
+  content_hash: sha256:d7fb1852dc737f96160a50ab1402d4146ff36a7467cf5933949ff51beb51fa87
 - repo_url: luminabench/lumina-sfx
   materialization_repo_url: LuminaBench/lumina-sfx
   name: lumina-sfx
@@ -15274,6 +15660,60 @@ deployments:
   content_hash: sha256:941bd99e52b2ba21449719bb7969607ac8117e3dc173d0c9dfe64fd274c65938
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/audio-design
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/audio-design
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/audio-design
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/audio-design/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/audio-design
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/audio-design
+  content_hash: sha256:ad31e41ac14d10a4dfa89403dc96632fcda21bd1710017210846afcd7b52fd5d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/audio-design/references/adaptive-music.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/audio-design
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/audio-design
+  content_hash: sha256:009352dde03611e1b633558b5b5268d3785ca1416211376b7fda3717c137a27d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/camera-systems
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/camera-systems
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/camera-systems
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/camera-systems/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/camera-systems
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/camera-systems
+  content_hash: sha256:a240892c3a049e19f3fb011c1648896d35fc2bf907906c5f6fcffa1fd37f5f3c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/camera-systems/references/follow-and-framing.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/camera-systems
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/camera-systems
+  content_hash: sha256:d4eae82aeda34969ba1465db9da2bc412eae4e3161418bde7a439fac3c049dae
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/canvas-design
   runtime: null
   scope: project
@@ -16426,6 +16866,33 @@ deployments:
   content_hash: sha256:941bd99e52b2ba21449719bb7969607ac8117e3dc173d0c9dfe64fd274c65938
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/input-systems
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/input-systems
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/input-systems
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/input-systems/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/input-systems
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/input-systems
+  content_hash: sha256:3fccea4c4d81061538d5844b918f1193ceb5e753d4e4b2fa8ef53a853742c949
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/input-systems/references/buffering-and-accessibility.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/input-systems
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/input-systems
+  content_hash: sha256:0bf447427d7c05fa1fb702fce4d866df4cecc8e1643d6bfeeb1e27b7648372ea
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/japanese-tech-writing
   runtime: null
   scope: project
@@ -16442,6 +16909,33 @@ deployments:
   - gist.github.com/k16shikano/fd287c3133457c4fd8f5601d34aa817d
   active_owner: gist.github.com/k16shikano/fd287c3133457c4fd8f5601d34aa817d
   content_hash: sha256:ad350e0e6f5630fd94d8ab98a6aee194053b0096fdc944c23e271d6dfa09ee68
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/level-design
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/level-design
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/level-design
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/level-design/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/level-design
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/level-design
+  content_hash: sha256:aa5d7a8f97987e12b7127460735da9ec73141452068c15801965057006ba8bec
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/level-design/references/pacing-and-flow.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/level-design
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/level-design
+  content_hash: sha256:5f3aa345ac8c165530598e540dcfa89cb9b8cdfe3c0622dc548c336cce71347c
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/lumina-sfx
@@ -48610,6 +49104,312 @@ deployments:
   content_hash: sha256:cfb7ba1cc2c73feca48121653582af7106b85abc4274213453c6f5ed64d0d72f
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/performance-optimization
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/performance-optimization
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/performance-optimization
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/performance-optimization/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/performance-optimization
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/performance-optimization
+  content_hash: sha256:61538ac2e3ef68aca3194aec7eb9f54510762e86ac81ff1a4451e9fead31a3be
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/performance-optimization/references/profiling-and-budgets.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/performance-optimization
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/performance-optimization
+  content_hash: sha256:010ab745097b48f14b0843ef95b2745895c154c1829e923764caee822b9c0a65
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/physics-tuning
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/physics-tuning
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/physics-tuning
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/physics-tuning/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/physics-tuning
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/physics-tuning
+  content_hash: sha256:0a1731f5752670547e10e0fa894cf6d383a07c2a691d4ee62e7155092b35ab27
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/physics-tuning/references/timestep-and-ccd.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/physics-tuning
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/physics-tuning
+  content_hash: sha256:4e253fb1255bd11ddced12b3dc6aff3cca9e35cb417dd5350895c37c33d90fd7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/prototype-fast
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/workflows/prototype-fast
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/workflows/prototype-fast
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/prototype-fast/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/workflows/prototype-fast
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/workflows/prototype-fast
+  content_hash: sha256:7ec735cb0d87631ea482ea134caf7f5293918cf72a18b77b9e7d677d6aff3bb2
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-characters
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-characters/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters
+  content_hash: sha256:73040c7901eabfa21f2c6afac193386e3305b83c6a1cc8787f9cf1c38fa0b279
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-characters/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters
+  content_hash: sha256:d206f4538baeb195e01d29cc53ea712948e6820c3c6539f7f2e2cce6656b8885
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-characters/references/lifecycle-and-animation.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters
+  content_hash: sha256:ecee2fe0dc55245ef94861d68852bbdb5c7de09eb2cb2c60e5e37295c3cfbed0
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-datastores
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-datastores
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-datastores
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-datastores/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-datastores
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-datastores
+  content_hash: sha256:6a5e3fdc64d37161b1664f23de47aae2f7ed8f51ab49214c38708b818d41bba7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-datastores/references/sessions-and-limits.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-datastores
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-datastores
+  content_hash: sha256:cb60a5656cbe1ad5975c4ae1cc10ebf67c20afc766c41306a7bc5446ded4201e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-luau
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-luau
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-luau
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-luau/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-luau
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-luau
+  content_hash: sha256:20866b3481288d559ff03c6ab90254720126c8296c15bc815db14ba1fc6f8e41
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-luau/references/client-server.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-luau
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-luau
+  content_hash: sha256:9b7058aba25b0a1a80deb5d7b70416807e3911f4613bc53890cc311c04ebfe98
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-networking
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-networking/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking
+  content_hash: sha256:75ec2f140221111d05e9a54c8eda5ce7f61f9bda0df4fc544fd90cd4670bf540
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-networking/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking
+  content_hash: sha256:b3f530519ed19704b115584ded1842ca430fef1650fa873694c4d9cfc7e29401
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-networking/references/validation-and-testing.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking
+  content_hash: sha256:4c4b3de8de48e95a6a3f692302c04dd7d4154e29c225eb585944afa5a88f22ac
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-physics
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-physics/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics
+  content_hash: sha256:b6342800d52c3e9336507c6776cddebb4ae7cebce49f0ec0440046c4aefbf285
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-physics/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics
+  content_hash: sha256:55b06a72b4e88c5ec5a4c9d7c3a9684849b6362545d97c8703e79a22120500bf
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-physics/references/queries-and-ownership.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics
+  content_hash: sha256:04c07117f22e7af7c74ee9b5150d9dbd41763b116753def52b2043a88493a459
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-simulator-economy
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-simulator-economy/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  content_hash: sha256:9d34c4020feed1a74f680898b1bece550c5cbf5a44ab54f9e67aa30d6f952b22
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-simulator-economy/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  content_hash: sha256:c33b5eae57bb578820ae29208d61242c420bc475704da94c4dda023a69b33f48
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-simulator-economy/references/formulas.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  content_hash: sha256:735b39089d134d78cec1f77b32d219d6d1253afd0c5fedf2ac35219ceba46567
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-simulator-economy/references/server-patterns.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  content_hash: sha256:d7d9af87a23f90fbb8412f81b9365ef7cf994d27c206fbb96cfb033b4f87a02e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-simulator-economy/scripts/balance.luau
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  content_hash: sha256:e8ec84664e9a168d23ff4d254eb8cf7b42360ced173e261a1cab377d5df53976
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-simulator-economy/scripts/economy_math.luau
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  content_hash: sha256:9e2dd83e1852a896b7bfd8d6d6d71f342afa860e924d30a54e6c253a4f1b50b8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-simulator-economy/scripts/test_economy_math.luau
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  content_hash: sha256:0cec72e142254bd7737bdc29331fdaa12fa1f8bba218a194761ff1eea82af108
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/roblox-studio-workflow
   runtime: null
   scope: project
@@ -48653,6 +49453,123 @@ deployments:
   - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-studio-workflow
   active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-studio-workflow
   content_hash: sha256:bc184b2457a680b8503f6faac4aa2b4e9f947e9cf59bb6cb2819f62ce4d8a745
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-ui
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-ui/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  content_hash: sha256:00c25dc1a2ba633e81289e3f1003203f14f6027f3f56fff39d3be564b69c0daf
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-ui/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  content_hash: sha256:4c67a26a3054126e21db6fb6f893135944a8ca0fac9d619506e867b989073ded
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-ui/assets/inventory-quality-test.model.json
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  content_hash: sha256:cf9b4953a17bf85709aff48ff0da8acfb3a4ed2760c79e30534878820fb06d38
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-ui/assets/inventory-quality-test.project.json
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  content_hash: sha256:ab2388eefb502d3e9e165aadc55aba09841940c757ad6d06048e4a8fcdfa0348
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-ui/references/input-navigation.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  content_hash: sha256:3e308425856ced1d37a1c6907fb30b325e3d4441202b1154809d347f07cc9a45
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/roblox-ui/references/responsive-layout.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  content_hash: sha256:e0616c2609ef51c446e836f0c5e2bb023c4249bb448b0a7dac13fb9d98b6419e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/router
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/router
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/router
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/router/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/router
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/router
+  content_hash: sha256:6b2002d7c2b729c052dd993c8cc755c7c3f79e960a47347ab27b214bb92f9c3c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/router/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/router
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/router
+  content_hash: sha256:1304cad1da9611f8cf73ffb122bf7628b0fd6f0cce5a9f9072cd3fbdbe9ce128
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/router/references/custom-engines.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/router
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/router
+  content_hash: sha256:0880a19b3e150e064751af2890573a47652dffcd7586809c2135d14f47dc151a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/router/references/engine-detection.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/router
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/router
+  content_hash: sha256:914b3fa795eca0df8842b632e3ee09aabc9c6a81884ece29ac6a67f4907f5f68
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/router/references/routing-table.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/router
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/router
+  content_hash: sha256:2306d9635a0b3c6ccb22e983c9e2d239cdb2cc2320c1802ebe3563e9eb18e201
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-pstack-devin
@@ -48977,6 +49894,60 @@ deployments:
   - .
   active_owner: .
   content_hash: sha256:e23a529482d1a34fd3cc3a42c410fe9ada77c0707b6e4fcd7e168f27aa27aa99
+- kind: project-relative
+  target: claude
+  value: .claude/skills/audio-design
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/audio-design
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/audio-design
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/audio-design/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/audio-design
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/audio-design
+  content_hash: sha256:ad31e41ac14d10a4dfa89403dc96632fcda21bd1710017210846afcd7b52fd5d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/audio-design/references/adaptive-music.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/audio-design
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/audio-design
+  content_hash: sha256:009352dde03611e1b633558b5b5268d3785ca1416211376b7fda3717c137a27d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/camera-systems
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/camera-systems
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/camera-systems
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/camera-systems/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/camera-systems
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/camera-systems
+  content_hash: sha256:a240892c3a049e19f3fb011c1648896d35fc2bf907906c5f6fcffa1fd37f5f3c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/camera-systems/references/follow-and-framing.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/camera-systems
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/camera-systems
+  content_hash: sha256:d4eae82aeda34969ba1465db9da2bc412eae4e3161418bde7a439fac3c049dae
 - kind: project-relative
   target: claude
   value: .claude/skills/canvas-design
@@ -50131,6 +51102,33 @@ deployments:
   content_hash: sha256:941bd99e52b2ba21449719bb7969607ac8117e3dc173d0c9dfe64fd274c65938
 - kind: project-relative
   target: claude
+  value: .claude/skills/input-systems
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/input-systems
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/input-systems
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/input-systems/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/input-systems
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/input-systems
+  content_hash: sha256:3fccea4c4d81061538d5844b918f1193ceb5e753d4e4b2fa8ef53a853742c949
+- kind: project-relative
+  target: claude
+  value: .claude/skills/input-systems/references/buffering-and-accessibility.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/input-systems
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/input-systems
+  content_hash: sha256:0bf447427d7c05fa1fb702fce4d866df4cecc8e1643d6bfeeb1e27b7648372ea
+- kind: project-relative
+  target: claude
   value: .claude/skills/japanese-tech-writing
   runtime: null
   scope: project
@@ -50147,6 +51145,33 @@ deployments:
   - gist.github.com/k16shikano/fd287c3133457c4fd8f5601d34aa817d
   active_owner: gist.github.com/k16shikano/fd287c3133457c4fd8f5601d34aa817d
   content_hash: sha256:ad350e0e6f5630fd94d8ab98a6aee194053b0096fdc944c23e271d6dfa09ee68
+- kind: project-relative
+  target: claude
+  value: .claude/skills/level-design
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/level-design
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/level-design
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/level-design/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/level-design
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/level-design
+  content_hash: sha256:aa5d7a8f97987e12b7127460735da9ec73141452068c15801965057006ba8bec
+- kind: project-relative
+  target: claude
+  value: .claude/skills/level-design/references/pacing-and-flow.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/level-design
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/level-design
+  content_hash: sha256:5f3aa345ac8c165530598e540dcfa89cb9b8cdfe3c0622dc548c336cce71347c
 - kind: project-relative
   target: claude
   value: .claude/skills/lumina-sfx
@@ -82315,6 +83340,33 @@ deployments:
   content_hash: sha256:cfb7ba1cc2c73feca48121653582af7106b85abc4274213453c6f5ed64d0d72f
 - kind: project-relative
   target: claude
+  value: .claude/skills/performance-optimization
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/performance-optimization
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/performance-optimization
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/performance-optimization/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/performance-optimization
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/performance-optimization
+  content_hash: sha256:61538ac2e3ef68aca3194aec7eb9f54510762e86ac81ff1a4451e9fead31a3be
+- kind: project-relative
+  target: claude
+  value: .claude/skills/performance-optimization/references/profiling-and-budgets.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/performance-optimization
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/performance-optimization
+  content_hash: sha256:010ab745097b48f14b0843ef95b2745895c154c1829e923764caee822b9c0a65
+- kind: project-relative
+  target: claude
   value: .claude/skills/phase-gate
   runtime: null
   scope: project
@@ -82340,6 +83392,285 @@ deployments:
   - .
   active_owner: .
   content_hash: sha256:e616a8af3af16031261003c52c955d487645e4b15d86c61431b7429dbb89ed95
+- kind: project-relative
+  target: claude
+  value: .claude/skills/physics-tuning
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/physics-tuning
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/physics-tuning
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/physics-tuning/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/physics-tuning
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/physics-tuning
+  content_hash: sha256:0a1731f5752670547e10e0fa894cf6d383a07c2a691d4ee62e7155092b35ab27
+- kind: project-relative
+  target: claude
+  value: .claude/skills/physics-tuning/references/timestep-and-ccd.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/physics-tuning
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/disciplines/physics-tuning
+  content_hash: sha256:4e253fb1255bd11ddced12b3dc6aff3cca9e35cb417dd5350895c37c33d90fd7
+- kind: project-relative
+  target: claude
+  value: .claude/skills/prototype-fast
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/workflows/prototype-fast
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/workflows/prototype-fast
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/prototype-fast/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/workflows/prototype-fast
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/workflows/prototype-fast
+  content_hash: sha256:7ec735cb0d87631ea482ea134caf7f5293918cf72a18b77b9e7d677d6aff3bb2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-characters
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-characters/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters
+  content_hash: sha256:73040c7901eabfa21f2c6afac193386e3305b83c6a1cc8787f9cf1c38fa0b279
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-characters/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters
+  content_hash: sha256:d206f4538baeb195e01d29cc53ea712948e6820c3c6539f7f2e2cce6656b8885
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-characters/references/lifecycle-and-animation.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-characters
+  content_hash: sha256:ecee2fe0dc55245ef94861d68852bbdb5c7de09eb2cb2c60e5e37295c3cfbed0
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-datastores
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-datastores
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-datastores
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-datastores/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-datastores
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-datastores
+  content_hash: sha256:6a5e3fdc64d37161b1664f23de47aae2f7ed8f51ab49214c38708b818d41bba7
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-datastores/references/sessions-and-limits.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-datastores
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-datastores
+  content_hash: sha256:cb60a5656cbe1ad5975c4ae1cc10ebf67c20afc766c41306a7bc5446ded4201e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-luau
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-luau
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-luau
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-luau/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-luau
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-luau
+  content_hash: sha256:20866b3481288d559ff03c6ab90254720126c8296c15bc815db14ba1fc6f8e41
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-luau/references/client-server.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-luau
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-luau
+  content_hash: sha256:9b7058aba25b0a1a80deb5d7b70416807e3911f4613bc53890cc311c04ebfe98
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-networking
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-networking/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking
+  content_hash: sha256:75ec2f140221111d05e9a54c8eda5ce7f61f9bda0df4fc544fd90cd4670bf540
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-networking/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking
+  content_hash: sha256:b3f530519ed19704b115584ded1842ca430fef1650fa873694c4d9cfc7e29401
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-networking/references/validation-and-testing.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-networking
+  content_hash: sha256:4c4b3de8de48e95a6a3f692302c04dd7d4154e29c225eb585944afa5a88f22ac
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-physics
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-physics/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics
+  content_hash: sha256:b6342800d52c3e9336507c6776cddebb4ae7cebce49f0ec0440046c4aefbf285
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-physics/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics
+  content_hash: sha256:55b06a72b4e88c5ec5a4c9d7c3a9684849b6362545d97c8703e79a22120500bf
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-physics/references/queries-and-ownership.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-physics
+  content_hash: sha256:04c07117f22e7af7c74ee9b5150d9dbd41763b116753def52b2043a88493a459
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-simulator-economy
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-simulator-economy/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  content_hash: sha256:9d34c4020feed1a74f680898b1bece550c5cbf5a44ab54f9e67aa30d6f952b22
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-simulator-economy/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  content_hash: sha256:c33b5eae57bb578820ae29208d61242c420bc475704da94c4dda023a69b33f48
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-simulator-economy/references/formulas.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  content_hash: sha256:735b39089d134d78cec1f77b32d219d6d1253afd0c5fedf2ac35219ceba46567
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-simulator-economy/references/server-patterns.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  content_hash: sha256:d7d9af87a23f90fbb8412f81b9365ef7cf994d27c206fbb96cfb033b4f87a02e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-simulator-economy/scripts/balance.luau
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  content_hash: sha256:e8ec84664e9a168d23ff4d254eb8cf7b42360ced173e261a1cab377d5df53976
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-simulator-economy/scripts/economy_math.luau
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  content_hash: sha256:9e2dd83e1852a896b7bfd8d6d6d71f342afa860e924d30a54e6c253a4f1b50b8
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-simulator-economy/scripts/test_economy_math.luau
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-simulator-economy
+  content_hash: sha256:0cec72e142254bd7737bdc29331fdaa12fa1f8bba218a194761ff1eea82af108
 - kind: project-relative
   target: claude
   value: .claude/skills/roblox-studio-workflow
@@ -82385,6 +83716,141 @@ deployments:
   - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-studio-workflow
   active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-studio-workflow
   content_hash: sha256:bc184b2457a680b8503f6faac4aa2b4e9f947e9cf59bb6cb2819f62ce4d8a745
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-ui
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-ui/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  content_hash: sha256:00c25dc1a2ba633e81289e3f1003203f14f6027f3f56fff39d3be564b69c0daf
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-ui/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  content_hash: sha256:4c67a26a3054126e21db6fb6f893135944a8ca0fac9d619506e867b989073ded
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-ui/assets/inventory-quality-test.model.json
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  content_hash: sha256:cf9b4953a17bf85709aff48ff0da8acfb3a4ed2760c79e30534878820fb06d38
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-ui/assets/inventory-quality-test.project.json
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  content_hash: sha256:ab2388eefb502d3e9e165aadc55aba09841940c757ad6d06048e4a8fcdfa0348
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-ui/references/input-navigation.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  content_hash: sha256:3e308425856ced1d37a1c6907fb30b325e3d4441202b1154809d347f07cc9a45
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-ui/references/responsive-layout.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-ui
+  content_hash: sha256:e0616c2609ef51c446e836f0c5e2bb023c4249bb448b0a7dac13fb9d98b6419e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-vfx
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roblox-vfx/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:2417d2fff16b53a0ddc929e1bd6055cff283962466d11705ef0629225af7d4d5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/router
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/router
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/router
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/router/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/router
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/router
+  content_hash: sha256:6b2002d7c2b729c052dd993c8cc755c7c3f79e960a47347ab27b214bb92f9c3c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/router/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/router
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/router
+  content_hash: sha256:1304cad1da9611f8cf73ffb122bf7628b0fd6f0cce5a9f9072cd3fbdbe9ce128
+- kind: project-relative
+  target: claude
+  value: .claude/skills/router/references/custom-engines.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/router
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/router
+  content_hash: sha256:0880a19b3e150e064751af2890573a47652dffcd7586809c2135d14f47dc151a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/router/references/engine-detection.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/router
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/router
+  content_hash: sha256:914b3fa795eca0df8842b632e3ee09aabc9c6a81884ece29ac6a67f4907f5f68
+- kind: project-relative
+  target: claude
+  value: .claude/skills/router/references/routing-table.md
+  runtime: null
+  scope: project
+  owners:
+  - gamedev-skills/awesome-gamedev-agent-skills/router
+  active_owner: gamedev-skills/awesome-gamedev-agent-skills/router
+  content_hash: sha256:2306d9635a0b3c6ccb22e983c9e2d239cdb2cc2320c1802ebe3563e9eb18e201
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-pstack-devin
@@ -82592,6 +84058,24 @@ deployments:
   - .
   active_owner: .
   content_hash: sha256:e616a8af3af16031261003c52c955d487645e4b15d86c61431b7429dbb89ed95
+- kind: project-relative
+  target: legacy
+  value: .agents/skills/roblox-vfx
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: legacy
+  value: .agents/skills/roblox-vfx/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:2417d2fff16b53a0ddc929e1bd6055cff283962466d11705ef0629225af7d4d5
 - kind: uri
   target: mcp
   value: Roblox_Studio
@@ -82603,7 +84087,25 @@ deployments:
   content_hash: null
 - kind: uri
   target: mcp
+  value: audio-studio
+  runtime: claude
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: uri
+  target: mcp
   value: blender
+  runtime: claude
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: uri
+  target: mcp
+  value: context7
   runtime: claude
   scope: project
   owners:
@@ -82621,7 +84123,25 @@ deployments:
   content_hash: null
 - kind: uri
   target: mcp
+  value: audio-studio
+  runtime: codex
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: uri
+  target: mcp
   value: blender
+  runtime: codex
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: uri
+  target: mcp
+  value: context7
   runtime: codex
   scope: project
   owners:
@@ -82630,7 +84150,9 @@ deployments:
   content_hash: null
 mcp_servers:
 - Roblox_Studio
+- audio-studio
 - blender
+- context7
 mcp_configs:
   Roblox_Studio:
     name: Roblox_Studio
@@ -82643,6 +84165,19 @@ mcp_configs:
     - cd /d !LOCALAPPDATA!\Roblox && mcp.bat
     registry: false
     command: cmd.exe
+  audio-studio:
+    name: audio-studio
+    transport: stdio
+    args:
+    - --python
+    - '3.11'
+    - --torch-backend
+    - cu126
+    - --from
+    - audio-studio-mcp==1.3.1
+    - audio-studio-mcp
+    registry: false
+    command: uvx
   blender:
     name: blender
     transport: stdio
@@ -82653,28 +84188,43 @@ mcp_configs:
     - mcp-for-blender@2.5.0
     registry: false
     command: uvx
+  context7:
+    name: context7
+    transport: streamable-http
+    registry: false
+    url: https://mcp.context7.com/mcp
 mcp_target_servers:
   claude:
   - Roblox_Studio
+  - audio-studio
   - blender
+  - context7
   codex:
   - Roblox_Studio
+  - audio-studio
   - blender
+  - context7
 local_deployed_files:
 - .agents/skills/asset-pipeline
 - .agents/skills/asset-pipeline/SKILL.md
 - .agents/skills/phase-gate
 - .agents/skills/phase-gate/SKILL.md
 - .agents/skills/phase-gate/agents/openai.yaml
+- .agents/skills/roblox-vfx
+- .agents/skills/roblox-vfx/SKILL.md
 - .claude/skills/asset-pipeline
 - .claude/skills/asset-pipeline/SKILL.md
 - .claude/skills/phase-gate
 - .claude/skills/phase-gate/SKILL.md
 - .claude/skills/phase-gate/agents/openai.yaml
+- .claude/skills/roblox-vfx
+- .claude/skills/roblox-vfx/SKILL.md
 local_deployed_file_hashes:
   .agents/skills/asset-pipeline/SKILL.md: sha256:e23a529482d1a34fd3cc3a42c410fe9ada77c0707b6e4fcd7e168f27aa27aa99
   .agents/skills/phase-gate/SKILL.md: sha256:b5607e4d5f8599a8bad5890ce408ae3cb5cc009f83f740f85112f43dc95f0709
   .agents/skills/phase-gate/agents/openai.yaml: sha256:e616a8af3af16031261003c52c955d487645e4b15d86c61431b7429dbb89ed95
+  .agents/skills/roblox-vfx/SKILL.md: sha256:2417d2fff16b53a0ddc929e1bd6055cff283962466d11705ef0629225af7d4d5
   .claude/skills/asset-pipeline/SKILL.md: sha256:e23a529482d1a34fd3cc3a42c410fe9ada77c0707b6e4fcd7e168f27aa27aa99
   .claude/skills/phase-gate/SKILL.md: sha256:b5607e4d5f8599a8bad5890ce408ae3cb5cc009f83f740f85112f43dc95f0709
   .claude/skills/phase-gate/agents/openai.yaml: sha256:e616a8af3af16031261003c52c955d487645e4b15d86c61431b7429dbb89ed95
+  .claude/skills/roblox-vfx/SKILL.md: sha256:2417d2fff16b53a0ddc929e1bd6055cff283962466d11705ef0629225af7d4d5

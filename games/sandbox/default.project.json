@@ -5,7 +5,9 @@
     "$className": "DataModel",
     "ReplicatedStorage": {
       "CoreUtils": { "$path": "../../packages/core-utils/default.project.json" },
-      "Shared": { "$path": "src/shared" }
+      "VfxKit": { "$path": "../../packages/vfx-kit/default.project.json" },
+      "Shared": { "$path": "src/shared" },
+      "Packages": { "$path": "Packages" }
     },
     "ServerScriptService": {
       "SandboxServer": { "$path": "src/server" }

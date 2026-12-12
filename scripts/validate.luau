@@ -3,18 +3,23 @@
 local files = require("./files")
 local phases = require("./phases")
 local assets = require("./validators/assets_regulation")
+local animation = require("./validators/animation_regulation")
 local models = require("./validators/datamodel_gimmicks")
 local events = require("./validators/event_schema")
 local source = require("./validators/luau_strict")
+local vfx = require("./validators/vfx_regulation")
 local report, finish = require("./validators/reporter").new()
 
 local function run()
 	local registered = assets.catalog(report)
 	local shared = assets.scan("assets", registered, report)
+	animation.scanTree("assets", report)
 	for _, name in files.directories("packages") do
 		local root = "packages/" .. name
 		source(root, report)
 		events.scan(root, shared, {}, report)
+		vfx.scan(root, shared, {}, report)
+		animation.scanTree(root, report)
 	end
 	source("scripts", report)
 	local games = files.directories("games")
@@ -35,10 +40,13 @@ local function run()
 		end
 		print(name, phases.stages[index].id)
 		models.scan(`build/{name}.rbxl`, index >= 2, report)
+		animation.scanFile(`build/{name}.rbxl`, report)
+		animation.scanTree(root .. "/assets", report)
 		if index >= 2 then
 			source(root, report)
 			local own = assets.scan(root .. "/assets", registered, report)
 			events.scan(root, shared, own, report)
+			vfx.scan(root, shared, own, report)
 		end
 	end
 end

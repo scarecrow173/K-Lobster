@@ -9,6 +9,7 @@ test("validate game phases, built places, shared assets and event references", (
   const cwd = mkdtempSync(join(tmpdir(), "k-lobster-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   cpSync("scripts", join(cwd, "scripts"), { recursive: true });
+  cpSync("packages/vfx-kit", join(cwd, "packages/vfx-kit"), { recursive: true });
   mkdirSync(join(cwd, "build"));
   const write = (path, content) => {
     const file = join(cwd, path);
@@ -43,7 +44,8 @@ test("validate game phases, built places, shared assets and event references", (
     run("rojo", ["build", project, "-o", `build/${name}.rbxl`]);
   }
 
-  write("asphalt.toml", '[inputs.Ui]\npath="assets/ui/**/*.svg"\noutput_path="generated"\n');
+  write("asphalt.toml", '[inputs.Ui]\npath="assets/ui/**/*.svg"\noutput_path="generated"\n[inputs.Vfx]\npath="assets/vfx/**/*.svg"\noutput_path="generated"\n');
+  write("assets/vfx/vfx_spark.svg", '<svg viewBox="0 0 4 4"/>');
   write("packages/core/src/init.spec.luau", "--!strict\n");
   write("games/prototype/src/main.luau", "return 1");
   build("prototype", ["InteractableGimmick"]);
@@ -83,7 +85,7 @@ test("validate game phases, built places, shared assets and event references", (
     "646174610400000000000000", "hex");
   write("assets/audio/bad.wav", wav);
   validate(1, "[ASPHALT_INPUT]");
-  write("asphalt.toml", '[inputs.Media]\npath="assets/{ui,audio}/**/*.{svg,wav}"\noutput_path="generated"\n');
+  write("asphalt.toml", '[inputs.Media]\npath="assets/{ui,audio,vfx}/**/*.{svg,wav}"\noutput_path="generated"\n');
   validate();
   wav.writeUInt32LE(22050, 34);
   wav.writeUInt32LE(22050 * 4, 38);

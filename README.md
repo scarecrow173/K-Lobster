@@ -33,6 +33,20 @@ Rojo で同期するスクリプトは、Studio 上で編集すると次の同�
 
 Rojo はファイルの変更を Studio に反映します。MCP ではエージェントが起動中のアプリを調べたり操作したりできます。初回セットアップ後は [接続設定](apm.yml) を確認してから、Codex または Claude Code でリポジトリを開き直します。接続状態は Codex CLI の `codex mcp list`、Claude Code の `/mcp` で確認できます。
 
+### Context7
+
+Luau、Wally、Blink の最新ドキュメントをエージェントが参照するための MCP です。Studio を起動していない状態でも使えます。`apm install` が接続設定を書き出すため、追加の手順はありません。レート制限を上げたい場合だけ、[Context7](https://context7.com) で API キーを作り、クライアント側の設定に追加します。
+
+### Audio Studio
+
+BGM と効果音をローカル生成する MCP です。Windows では NVIDIA GPU と ffmpeg が必要で、Stable Audio 3 の重みは Hugging Face のログインとライセンス承認が必要です。初回だけ、GPU の空きとディスク容量を確認してから次を実行します。
+
+```powershell
+uvx --python 3.11 --torch-backend cu126 --from audio-studio-mcp==1.3.1 audio-studio-mcp setup
+```
+
+モデルとキャッシュで約 14 GB のディスクを使います。ダウンロードが終わったらエージェントを開き直し、`assets/audio/bgm_*.wav` の生成と `mise run validate` のループ検査を依頼します。CI ではこの MCP を起動せず、既存の WAV とバリデータだけで検査します。
+
 ### Roblox Studio
 
 Assistant の **… → Manage MCP Servers** で **Enable Studio as MCP server** をオンにします。エージェントが接続すると緑の表示に接続数が出ます。複数のプレースを開いているときは、操作の前にエージェントにプレース名を確認してもらいます。[Studio の接続手順](https://create.roblox.com/docs/studio/mcp)

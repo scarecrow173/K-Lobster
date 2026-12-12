@@ -1,0 +1,5 @@
+{
+  "name": "VfxKit",
+  "globIgnorePaths": ["**/*.spec.luau"],
+  "tree": { "$path": "src" }
+}

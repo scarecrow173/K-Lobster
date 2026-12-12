@@ -6,3 +6,4 @@ realm = "shared"
 private = true
 
 [dependencies]
+FractalitySpring = "egomoose/fractality-spring@0.2.0"
