@@ -1,0 +1,184 @@
+--!strict
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+
+local ActionBus = require(ReplicatedStorage.ActionBus)
+local StudioAdapter = require(ReplicatedStorage.AgentBridge.StudioAdapter)
+local Network = require(ReplicatedStorage.Shared.generated.TandemNetworkClient)
+local Config = require(ReplicatedStorage.Shared.GameConfig)
+local WorldModule = require(script.Parent.World)
+local HudModule = require(script.Parent.Hud)
+
+local schema = {
+	Jump = "button",
+	Guard = "button",
+	PingLeft = "button",
+	PingCenter = "button",
+	PingRight = "button",
+	Left = "button",
+	Right = "button",
+	PingJump = "button",
+	PingGuard = "button",
+	Swap = "button",
+	Restart = "button",
+}
+local bus = ActionBus.new(schema, 173)
+
+local snapshot = {
+	elapsed = 0,
+	receivedAt = os.clock(),
+	lane = 0,
+	lives = Config.Lives,
+	coins = 0,
+	status = "Running",
+	role = "Spectator",
+	solo = true,
+	attack = "",
+	timeToImpact = 0,
+	lanePosition = 0,
+	jumpTimer = 0,
+	guardTimer = 0,
+	cooldownTimer = 0,
+	pingId = 0,
+	pingText = "",
+	score = 0,
+}
+
+StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+
+local function dispatchAction(name: string)
+	bus.dispatch("human", name, true)
+	bus.dispatch("human", name, false)
+end
+
+local hud = HudModule.new(dispatchAction)
+local world = WorldModule.new()
+local camera = workspace.CurrentCamera
+camera.CameraType = Enum.CameraType.Scriptable
+
+local pingSound = Instance.new("Sound")
+pingSound.Name = "TandemPingHigh"
+pingSound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+pingSound.PlaybackSpeed = 1.45
+pingSound.Volume = 0.55
+pingSound.Parent = SoundService
+local warningSound = Instance.new("Sound")
+warningSound.Name = "TandemPingLow"
+warningSound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+warningSound.PlaybackSpeed = 0.75
+warningSound.Volume = 0.7
+warningSound.Parent = SoundService
+
+for name in schema do
+	bus.subscribe(name, function(value, source)
+		if value == true and (source == "human" or source == "agent") then
+			Network.Input.Fire(name)
+		end
+	end)
+end
+
+local keybinds = {
+	Front = {
+		[Enum.KeyCode.Space] = "Jump",
+		[Enum.KeyCode.F] = "Guard",
+		[Enum.KeyCode.LeftShift] = "Guard",
+		[Enum.KeyCode.Q] = "PingLeft",
+		[Enum.KeyCode.W] = "PingCenter",
+		[Enum.KeyCode.E] = "PingRight",
+	},
+	Rear = {
+		[Enum.KeyCode.A] = "Left",
+		[Enum.KeyCode.Left] = "Left",
+		[Enum.KeyCode.D] = "Right",
+		[Enum.KeyCode.Right] = "Right",
+		[Enum.KeyCode.One] = "PingJump",
+		[Enum.KeyCode.Two] = "PingGuard",
+	},
+}
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if UserInputService:GetFocusedTextBox() ~= nil then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.Tab then
+		dispatchAction("Swap")
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.R then
+		dispatchAction("Restart")
+		return
+	end
+	if gameProcessed then
+		return
+	end
+	local roleBinds = keybinds[snapshot.role]
+	local action = if roleBinds then roleBinds[input.KeyCode] else nil
+	if action then
+		dispatchAction(action)
+	end
+end)
+
+local sentReady = false
+local lastPing = 0
+Network.Snapshot.On(
+	function(
+		elapsed,
+		laneWire,
+		lives,
+		coins,
+		status,
+		role,
+		solo,
+		attack,
+		timeToImpact,
+		lanePosition,
+		jumpTimer,
+		guardTimer,
+		cooldownTimer,
+		pingId,
+		pingText,
+		score
+	)
+		if not sentReady then
+			sentReady = true
+			Network.Input.Fire("Ready")
+		end
+		snapshot.elapsed = elapsed
+		snapshot.receivedAt = os.clock()
+		snapshot.lane = laneWire - 2
+		snapshot.lives = lives
+		snapshot.coins = coins
+		snapshot.status = status
+		snapshot.role = role
+		snapshot.solo = solo
+		snapshot.attack = attack
+		snapshot.timeToImpact = timeToImpact
+		snapshot.lanePosition = lanePosition
+		snapshot.jumpTimer = jumpTimer
+		snapshot.guardTimer = guardTimer
+		snapshot.cooldownTimer = cooldownTimer
+		snapshot.pingId = pingId
+		snapshot.pingText = pingText
+		snapshot.score = score
+		if pingId ~= lastPing then
+			lastPing = pingId
+			hud:showPing(pingId, pingText)
+			if pingId ~= 0 then
+				local sound = if pingText:find("ガード") then warningSound else pingSound
+				sound:Play()
+			end
+		end
+	end
+)
+
+local _, cleanupBridge = StudioAdapter.expose(bus)
+script.Destroying:Connect(cleanupBridge)
+
+RunService.RenderStepped:Connect(function(dt)
+	world:update(snapshot, dt, camera)
+	hud:update(snapshot)
+end)

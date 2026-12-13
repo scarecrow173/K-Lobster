@@ -3,8 +3,15 @@
   "globIgnorePaths": ["**/*.spec.luau"],
   "tree": {
     "$className": "DataModel",
+    "HttpService": {
+      "$className": "HttpService",
+      "$properties": { "HttpEnabled": true }
+    },
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" }
+      "ActionBus": { "$path": "../../packages/action-bus/default.project.json" },
+      "AgentBridge": { "$path": "../../packages/agent-bridge/default.project.json" },
+      "Shared": { "$path": "src/shared" },
+      "Packages": { "$path": "Packages" }
     },
     "ServerScriptService": {
       "TandemRailsServer": { "$path": "src/server" }
@@ -15,48 +22,9 @@
       }
     },
     "Workspace": {
-      "StartPlatform": {
-        "$className": "Part",
-        "$properties": {
-          "Anchored": true,
-          "Position": [0, -1, 0],
-          "Size": [32, 2, 20],
-          "Color": [0.18, 0.22, 0.28]
-        }
-      },
       "SpawnLocation": {
         "$className": "SpawnLocation",
-        "$properties": { "Anchored": true, "Position": [0, 0.5, 3] }
-      },
-      "Lanes": {
-        "$className": "Model",
-        "Left": {
-          "$className": "Part",
-          "$properties": {
-            "Anchored": true,
-            "Position": [-10, -0.5, -42],
-            "Size": [7, 1, 64],
-            "Color": [0.13, 0.73, 0.81]
-          }
-        },
-        "Center": {
-          "$className": "Part",
-          "$properties": {
-            "Anchored": true,
-            "Position": [0, -0.5, -42],
-            "Size": [7, 1, 64],
-            "Color": [1, 0.72, 0.19]
-          }
-        },
-        "Right": {
-          "$className": "Part",
-          "$properties": {
-            "Anchored": true,
-            "Position": [10, -0.5, -42],
-            "Size": [7, 1, 64],
-            "Color": [0.95, 0.32, 0.25]
-          }
-        }
+        "$properties": { "Anchored": true, "Position": [0, 0.5, 0] }
       }
     }
   }

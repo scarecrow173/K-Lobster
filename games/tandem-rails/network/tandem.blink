@@ -1,0 +1,18 @@
+option ServerOutput = "../src/shared/generated/TandemNetworkServer.luau"
+option ClientOutput = "../src/shared/generated/TandemNetworkClient.luau"
+option RemoteScope = "TANDEM_RAILS"
+option WriteValidations = true
+
+event Input {
+	From: Client,
+	Type: Reliable,
+	Call: ManyAsync,
+	Data: string
+}
+
+event Snapshot {
+	From: Server,
+	Type: Reliable,
+	Call: ManyAsync,
+	Data: (f64, u8, u8, u16, string, string, boolean, string, f64, f64, f64, f64, f64, u32, string, u32)
+}
