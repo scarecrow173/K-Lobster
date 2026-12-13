@@ -23,6 +23,8 @@
 - 最新の Luau / Wally / Blink の仕様は Context7 MCP で確認する。
 - 通信は `games/<game>/network/*.blink` を編集し、`mise run net:gen` で生成する。
 - 宣言的パーティクルは `packages/vfx-kit` を使う。
+- プレイヤー入力には `packages/action-bus` を使う。
+- Studio MCP のプレイテストでは、クライアントで `packages/agent-bridge` の `observe()` と `dispatch()` を `game.ReplicatedStorage.__K_LOBSTER_AGENT:Invoke(...)` から呼び、`screen_capture` で画面も確認する。
 
 ## Where Non-Executable Context Lives
 

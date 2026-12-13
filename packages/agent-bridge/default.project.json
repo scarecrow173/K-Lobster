@@ -1,0 +1,5 @@
+{
+  "name": "AgentBridge",
+  "globIgnorePaths": ["**/*.spec.luau"],
+  "tree": { "$path": "src" }
+}

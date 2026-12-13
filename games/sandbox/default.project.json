@@ -4,7 +4,10 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
+      "ActionBus": { "$path": "../../packages/action-bus/default.project.json" },
+      "AgentBridge": { "$path": "../../packages/agent-bridge/default.project.json" },
       "CoreUtils": { "$path": "../../packages/core-utils/default.project.json" },
+      "ReplayDirector": { "$path": "../../packages/replay-director/default.project.json" },
       "VfxKit": { "$path": "../../packages/vfx-kit/default.project.json" },
       "Shared": { "$path": "src/shared" },
       "Packages": { "$path": "Packages" }

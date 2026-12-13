@@ -1,0 +1,5 @@
+{
+  "name": "ActionBus",
+  "globIgnorePaths": ["**/*.spec.luau"],
+  "tree": { "$path": "src" }
+}

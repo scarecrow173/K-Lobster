@@ -1,0 +1,9 @@
+[package]
+name = "scarecrow173/action-bus"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+private = true
+include = ["default.project.json", "src/**/*.luau", "wally.toml"]
+
+[dependencies]

@@ -1,8 +1,134 @@
 --!strict
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local ActionBus = require(ReplicatedStorage.ActionBus)
 local CoreUtils = require(ReplicatedStorage.CoreUtils)
 local Config = require(ReplicatedStorage.Shared.Config)
+local HumanAdapter = require(ReplicatedStorage.ActionBus.HumanAdapter)
+local StudioAdapter = require(ReplicatedStorage.AgentBridge.StudioAdapter)
 
+local ACTION_SEED = 1337
+local MOVE_DEADZONE_SQUARED = 0.0001
+local RENDER_STEP_NAME = "SandboxActionBusMovement"
+
+local player = Players.LocalPlayer
 local progress = CoreUtils.progress(Config.completedSteps, Config.totalSteps)
+local bus = ActionBus.new({ Move = "axis", Jump = "button" }, ACTION_SEED)
+
+local function inputBinding(name: string, parent: Instance): InputBinding
+	local binding = Instance.new("InputBinding") :: InputBinding
+	binding.Name = name
+	binding.Parent = parent
+	return binding
+end
+
+local context = Instance.new("InputContext") :: InputContext
+context.Name = "SandboxPlayContext"
+context.Enabled = true
+context.Sink = false
+
+local moveAction = Instance.new("InputAction") :: InputAction
+moveAction.Name = "Move"
+moveAction.Type = Enum.InputActionType.Direction2D
+moveAction.Parent = context
+
+local wasd = inputBinding("WASD", moveAction)
+wasd.Up = Enum.KeyCode.W
+wasd.Down = Enum.KeyCode.S
+wasd.Left = Enum.KeyCode.A
+wasd.Right = Enum.KeyCode.D
+
+local thumbstick = inputBinding("Thumbstick", moveAction)
+thumbstick.KeyCode = Enum.KeyCode.Thumbstick1
+
+local jumpAction = Instance.new("InputAction") :: InputAction
+jumpAction.Name = "Jump"
+jumpAction.Type = Enum.InputActionType.Bool
+jumpAction.Parent = context
+
+local space = inputBinding("Space", jumpAction)
+space.KeyCode = Enum.KeyCode.Space
+
+local buttonA = inputBinding("ButtonA", jumpAction)
+buttonA.KeyCode = Enum.KeyCode.ButtonA
+
+context.Parent = ReplicatedStorage
+
+local unbindHuman = HumanAdapter.bind(context, bus)
+
+local move = Vector3.zero
+local jumpQueued = false
+
+local unsubscribeMove = bus.subscribe("Move", function(value, _)
+	if type(value) == "table" then
+		move = Vector3.new(value.x, 0, -value.y)
+	end
+end)
+
+local unsubscribeJump = bus.subscribe("Jump", function(value, _)
+	if value == true then
+		jumpQueued = true
+	end
+end)
+
+local function currentHumanoid()
+	local character = player.Character
+	if not character then
+		return nil
+	end
+	return character:FindFirstChildOfClass("Humanoid")
+end
+
+RunService:BindToRenderStep(RENDER_STEP_NAME, Enum.RenderPriority.Character.Value + 1, function(dt)
+	bus.step(dt)
+
+	local queuedJump = jumpQueued
+	jumpQueued = false
+
+	local humanoid = currentHumanoid()
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	if move.X * move.X + move.Z * move.Z > MOVE_DEADZONE_SQUARED then
+		humanoid:Move(move, true)
+	end
+	if queuedJump then
+		humanoid.Jump = true
+	end
+end)
+
+local bridge, destroyAgentBridge = StudioAdapter.expose(bus)
+bridge.registerProvider("player", function()
+	local humanoid = currentHumanoid()
+	local root = if humanoid then humanoid.RootPart else nil
+	return {
+		position = if root then { x = root.Position.X, y = root.Position.Y, z = root.Position.Z } else nil,
+		health = if humanoid then humanoid.Health else 0,
+		maxHealth = if humanoid then humanoid.MaxHealth else 0,
+		progress = progress,
+	}
+end)
+
+local destroyingConnection: RBXScriptConnection? = nil
+local cleanedUp = false
+local function cleanup()
+	if cleanedUp then
+		return
+	end
+	cleanedUp = true
+	if destroyingConnection then
+		destroyingConnection:Disconnect()
+	end
+	destroyAgentBridge()
+	unbindHuman()
+	unsubscribeMove()
+	unsubscribeJump()
+	RunService:UnbindFromRenderStep(RENDER_STEP_NAME)
+	context:Destroy()
+end
+destroyingConnection = script.Destroying:Connect(cleanup)
+
 print(`Sandbox ready ({progress * 100}%)`)

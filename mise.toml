@@ -17,6 +17,9 @@ run = [
   "wally install --project-path games/sandbox",
   "wally install --project-path packages/core-utils",
   "wally install --project-path packages/vfx-kit",
+  "wally install --project-path packages/action-bus",
+  "wally install --project-path packages/agent-bridge",
+  "wally install --project-path packages/replay-director",
   "cd games/sandbox && rojo sourcemap default.project.json --output ../../sourcemap.json && wally-package-types --sourcemap ../../sourcemap.json Packages",
 ]
 

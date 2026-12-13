@@ -1,0 +1,9 @@
+[package]
+name = "scarecrow173/agent-bridge"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+private = true
+include = ["default.project.json", "src/init.luau", "src/StudioAdapter.luau", "wally.toml"]
+
+[dependencies]

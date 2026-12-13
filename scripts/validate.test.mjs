@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-test("validate game phases, built places, shared assets and event references", (t) => {
+function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), "k-lobster-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   cpSync("scripts", join(cwd, "scripts"), { recursive: true });
@@ -33,6 +33,7 @@ test("validate game phases, built places, shared assets and event references", (
         assert.match(lines[i + 3], /^  Fix    : \S/);
       }
     }
+    return result;
   }
   const validate = (...expected) => run("lune", ["run", "scripts/validate.luau"], ...expected);
   const phase = (id) => `current_phase = "${id}"\nexit_gate = "pending"\nevidence = ""\n`;
@@ -43,6 +44,11 @@ test("validate game phases, built places, shared assets and event references", (
     } }));
     run("rojo", ["build", project, "-o", `build/${name}.rbxl`]);
   }
+  return { cwd, write, validate, phase, build };
+}
+
+test("validate game phases, built places, shared assets and event references", (t) => {
+  const { cwd, write, validate, phase, build } = fixture(t);
 
   write("asphalt.toml", '[inputs.Ui]\npath="assets/ui/**/*.svg"\noutput_path="generated"\n[inputs.Vfx]\npath="assets/vfx/**/*.svg"\noutput_path="generated"\n');
   write("assets/vfx/pipeline_probe_spark.svg", '<svg viewBox="0 0 4 4"/>');
@@ -97,4 +103,82 @@ test("validate game phases, built places, shared assets and event references", (
     write("games/live/phase.toml", phase(id));
     validate(1, "[ASSET_EMPTY] games/live/assets/audio/click.wav");
   }
+});
+
+test("input abstraction validation is phase gated and package enforced", (t) => {
+  const { write, validate, phase, build } = fixture(t);
+
+  write("asphalt.toml", '[inputs.Ui]\npath="assets/ui/**/*.svg"\noutput_path="generated"\n[inputs.Vfx]\npath="assets/vfx/**/*.svg"\noutput_path="generated"\n');
+  write("assets/vfx/pipeline_probe_spark.svg", '<svg viewBox="0 0 4 4"/>');
+  build("probe");
+  write("games/probe/phase.toml", phase("phase1_greybox"));
+  write("games/probe/tests/progress.spec.luau", "--!strict\n");
+  write("packages/input-user/src/init.spec.luau", "--!strict\n");
+  write("packages/input-user/src/init.luau", `--!strict
+-- game:GetService("UserInputService")
+--[[ ContextActionService.BindAction ]]
+local example = "UserInputService.InputBegan game:GetService('ContextActionService')"
+local longExample = [[UserInputService:GetMousePosition()]]
+local interpolated = \`UserInputService.InputBegan game:GetService("ContextActionService")\`
+local UserInputServiceMock = {}
+UserInputServiceMock.InputBegan = nil
+local ContextActionServiceMock = {}
+ContextActionServiceMock.BindAction = nil
+type ServiceFields = {
+	UserInputService: string,
+	ContextActionService: string,
+}
+return example .. longExample .. interpolated
+`);
+  write("packages/action-bus/src/init.spec.luau", "--!strict\n");
+  write("packages/action-bus/src/init.luau", `--!strict
+local input = game:GetService("UserInputService")
+return input
+`);
+  write("games/probe/src/main.luau", `--!strict
+local began = UserInputService . InputBegan
+ContextActionService : BindAction("Jump", function() end, false)
+local service = game:GetService([[ContextActionService]])
+return began
+`);
+
+  assert.equal(validate().stderr, "");
+
+  write("packages/input-user/src/init.luau", `--!strict
+local input = game : GetService ( "UserInputService" )
+return input
+`);
+  validate(
+    1,
+    "[ARCH_INPUT_01] packages/input-user/src/init.luau:2",
+    "Reason : 生の入力サービスが直接参照されているため、Auto Play / Agentic Play / Replay が動作しなくなります。",
+    "Expect : すべてのプレイヤー入力は `packages/action-bus` を経由して購読すること。",
+    "Fix    : 直接参照を削除し、`ActionBus` にアクションを定義して購読してください。",
+    "1 violation(s)",
+  );
+
+  write("packages/input-user/src/init.luau", `--!strict
+-- [example] a line comment that must not hide the rest of this file
+local parenthesized = game:GetService([[UserInputService]])
+local direct = game:GetService [[ContextActionService]]
+return parenthesized
+`);
+  validate(
+    1,
+    "[ARCH_INPUT_01] packages/input-user/src/init.luau:3",
+    "[ARCH_INPUT_01] packages/input-user/src/init.luau:4",
+    "2 violation(s)",
+  );
+
+  write("packages/input-user/src/init.luau", `--!strict
+return nil
+`);
+  write("games/probe/phase.toml", phase("phase2_architecture"));
+  validate(
+    1,
+    "[ARCH_INPUT_01] games/probe/src/main.luau:2",
+    "[ARCH_INPUT_01] games/probe/src/main.luau:3",
+    "[ARCH_INPUT_01] games/probe/src/main.luau:4",
+    "3 violation(s)",
+  );
 });

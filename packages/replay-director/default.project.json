@@ -1,0 +1,5 @@
+{
+  "name": "ReplayDirector",
+  "globIgnorePaths": ["**/*.spec.luau"],
+  "tree": { "$path": "src" }
+}
