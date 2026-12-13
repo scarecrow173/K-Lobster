@@ -22,12 +22,13 @@ mise install
 mise run setup
 mise run check
 mise exec -- rojo plugin install
-mise run serve
 ```
 
-ターミナルを開いたまま、Studio で `build/sandbox.rbxl` を開きます。Plugins の Rojo でターミナルに表示された接続先を選び、同期する変更を確認します。接続先が Sandbox なら Play を押し、Output のクライアント側に `Sandbox ready` と進捗が出ることを確認します。
+初回は Studio の Rojo プラグインで Settings > Automation > Auto Connect をオンにします。以降は `mise run studio:up sandbox` で Rojo の起動後に Sandbox が開きます。同期先を確認してから Play を押します。
 
-Rojo で同期するスクリプトは、Studio 上で編集すると次の同期で変更が失われることがあります。ファイル側で編集し、Studio ではプレイ中の見え方や挙動を確かめます。VS Code で [Luau Language Server](https://github.com/JohnnyMorganz/luau-lsp) を使う場合は、モジュールを追加した後に補完が効かなければ `mise run sourcemap` で Studio 上の配置との対応を更新します。
+新規ゲームは `mise run game:new obby-rush` で作成します。`mise run studio:status` で一覧を確認し、終了時は `mise run studio:down obby-rush` を使います。
+
+Rojo で同期するスクリプトは、Studio 上で編集すると次の同期で変更が失われることがあります。ファイル側で編集し、Studio ではプレイ中の見え方や挙動を確かめます。VS Code で [Luau Language Server](https://github.com/JohnnyMorganz/luau-lsp) を使う場合は、モジュールを追加した後に補完が効かなければ `mise run sourcemap sandbox` で Studio 上の配置との対応を更新します。
 
 ## エージェントから操作する
 

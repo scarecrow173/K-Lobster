@@ -14,15 +14,8 @@ ffmpeg = "9.1.0"
 
 [tasks."wally:install"]
 description = "Install Wally dependencies and regenerate package types"
-run = [
-  "wally install --project-path games/sandbox",
-  "wally install --project-path packages/core-utils",
-  "wally install --project-path packages/vfx-kit",
-  "wally install --project-path packages/action-bus",
-  "wally install --project-path packages/agent-bridge",
-  "wally install --project-path packages/replay-director",
-  "cd games/sandbox && rojo sourcemap default.project.json --output ../../sourcemap.json && wally-package-types --sourcemap ../../sourcemap.json Packages",
-]
+usage = 'arg "[game]" help="Game project"'
+run = 'lune run scripts/wally.luau "{{usage.game}}"'
 
 [tasks.setup]
 description = "Verify tools and install Wally and APM dependencies"
@@ -58,7 +51,8 @@ _.file = { path = ".env", redact = true }
 
 [tasks."net:gen"]
 description = "Generate typed networking modules from Blink schemas"
-run = "lune run scripts/netgen.luau"
+usage = 'arg "[game]" help="Game project"'
+run = 'lune run scripts/netgen.luau "{{usage.game}}"'
 
 [tasks.format]
 run = "stylua games packages scripts"
@@ -75,6 +69,22 @@ run = ["lune run scripts/test.luau", "node --test scripts/validate.test.mjs"]
 [tasks.phase]
 description = "Audit a game or advance an approved gate: mise run phase -- sandbox [--advance]"
 run = "lune run scripts/phase.luau"
+
+[tasks."game:new"]
+description = "Create a new game project scaffold"
+run = "lune run scripts/new_game.luau"
+
+[tasks."studio:up"]
+run = "uv run scripts/studio_launcher.py up"
+
+[tasks."studio:down"]
+run = "uv run scripts/studio_launcher.py down"
+
+[tasks."studio:status"]
+run = "uv run scripts/studio_launcher.py status"
+
+[tasks."studio:test"]
+run = "uv run scripts/studio_launcher.py --self-test"
 
 [tasks."capture:bridge"]
 run = "uv run scripts/obs_capture_bridge.py"
@@ -101,23 +111,31 @@ description = "Validate phase manifests, sources, tests and game assets"
 run = "lune run scripts/validate.luau"
 
 [tasks.build]
-depends = ["net:gen", "wally:install"]
-run = "lune run scripts/build.luau"
+usage = 'arg "[game]" help="Game project"'
+depends = [
+  { task = "net:gen", args = ["{{usage.game}}"] },
+  { task = "wally:install", args = ["{{usage.game}}"] },
+]
+run = 'lune run scripts/build.luau "{{usage.game}}"'
 
 [tasks.serve]
-run = "rojo serve games/sandbox/default.project.json"
+usage = 'arg "<game>" help="Game project"'
+run = 'lune run scripts/project.luau serve "{{usage.game}}"'
 
 [tasks.sourcemap]
-run = "rojo sourcemap games/sandbox/default.project.json --absolute --include-non-scripts --output sourcemap.json"
+usage = 'arg "<game>" help="Game project"'
+run = 'lune run scripts/project.luau sourcemap "{{usage.game}}"'
 
 [tasks.check]
 description = "Generate networking, then check formatting, lint, tests, builds and validation"
 run = [
   { task = "net:gen" },
+  { task = "wally:install" },
   { task = "format:check" },
   { task = "lint" },
   { task = "test" },
   { task = "capture:test" },
+  { task = "studio:test" },
   { task = "build" },
   { task = "validate" },
 ]

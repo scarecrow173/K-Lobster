@@ -6,6 +6,8 @@ local CaptureSessionService = require("./CaptureSessionService")
 
 type Test = (name: string, body: () -> ()) -> ()
 
+local GAME_ID = "other-project"
+
 local function decode(encoded: string): any
 	return serde.decode("json", encoded)
 end
@@ -78,6 +80,7 @@ local function createHarness(port: number?)
 		cancel = function(timer)
 			timer.cancelled = true
 		end,
+		gameId = GAME_ID,
 		port = port,
 	}
 	service = CaptureSessionService.new(config)
@@ -109,7 +112,7 @@ local function createHarness(port: number?)
 end
 
 return function(test: Test)
-	test("start and stop use the default loopback bridge and preserve one requestId", function()
+	test("start and stop use the configured game id, default loopback bridge and one requestId", function()
 		local harness = createHarness()
 		local player = { name = "owner" }
 
@@ -124,7 +127,7 @@ return function(test: Test)
 		assert(harness.requests[1].Timeout > 0, "start timeout must be positive")
 
 		local startBody = harness.decodeBody(harness.requests[1])
-		assert(startBody.game == "sandbox", "start body must hardcode game")
+		assert(startBody.game == GAME_ID, "start body must use the configured game id")
 		assert(startBody.sceneId == "pv_cut01", "start body must include sceneId")
 		assert(startBody.sceneName == "PV Scene", "start body must include sceneName")
 		assert(startBody.mode == "cinematic", "start body must default missing scene mode to cinematic")
@@ -143,7 +146,7 @@ return function(test: Test)
 		)
 
 		local stopBody = harness.decodeBody(harness.requests[2])
-		assert(stopBody.game == "sandbox", "stop body must hardcode game")
+		assert(stopBody.game == GAME_ID, "stop body must use the configured game id")
 		assert(stopBody.sceneId == "pv_cut01", "stop body must include sceneId")
 		assert(stopBody.sceneName == "PV Scene", "stop body must include sceneName")
 		assert(stopBody.requestId == startBody.requestId, "stop must reuse the start requestId")
@@ -159,6 +162,50 @@ return function(test: Test)
 		assert(started.ok == true, "scene-backed start should succeed")
 		local startBody = harness.decodeBody(harness.requests[1])
 		assert(startBody.mode == "debug", "start body must use the scene mode instead of the client-supplied mode")
+	end)
+
+	test("game id comes from server config rather than client input", function()
+		local harness = createHarness()
+		local handleAny: any = harness.service.handle
+
+		local started = decode(handleAny({ name = "owner" }, true, "pv_cut01", "client-override"))
+		assert(started.ok == true, "configured start should succeed")
+		local startBody = harness.decodeBody(harness.requests[1])
+		assert(startBody.game == GAME_ID, "start body must ignore any client-supplied game id")
+	end)
+
+	test("game id is required", function()
+		local harness = createHarness()
+		local configAny: any = {
+			encodeJson = function(value)
+				return serde.encode("json", value)
+			end,
+			decodeJson = function(encoded)
+				return serde.decode("json", encoded)
+			end,
+			requestAsync = function()
+				return { StatusCode = 200, StatusMessage = "OK", Body = "{}" }
+			end,
+			generateRequestId = function()
+				return "request"
+			end,
+			loadScene = function()
+				return harness.scene, nil
+			end,
+			durationOf = function()
+				return 4
+			end,
+			schedule = function()
+				return {}
+			end,
+			cancel = function() end,
+		}
+
+		local missingOk = pcall(CaptureSessionService.new, configAny)
+		assert(missingOk == false, "a missing game id must be rejected")
+		configAny.gameId = " "
+		local blankOk = pcall(CaptureSessionService.new, configAny)
+		assert(blankOk == false, "a blank game id must be rejected")
 	end)
 
 	test("unknown scenes fail before any HTTP request", function()

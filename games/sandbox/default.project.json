@@ -17,11 +17,13 @@
       "Packages": { "$path": "Packages" }
     },
     "ServerScriptService": {
-      "SandboxServer": { "$path": "src/server" }
+      "SandboxServer": { "$path": "src/server" },
+      "GameServerRuntime": { "$path": "../../packages/game-runtime/server" }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "SandboxClient": { "$path": "src/client" }
+        "SandboxClient": { "$path": "src/client" },
+        "GameClientRuntime": { "$path": "../../packages/game-runtime/client" }
       }
     },
     "Workspace": {

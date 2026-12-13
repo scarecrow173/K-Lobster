@@ -23,12 +23,12 @@ export type Config = {
 	durationOf: (scene: any) -> number,
 	schedule: (delaySeconds: number, callback: () -> ()) -> any,
 	cancel: (handle: any) -> (),
+	gameId: string,
 	port: number?,
 }
 
 local DEFAULT_BRIDGE_PORT = 18765
 local REQUEST_TIMEOUT_SECONDS = 10
-local GAME_ID = "sandbox"
 local CLEANUP_MARGIN_SECONDS = 5
 local STOP_RETRY_SECONDS = 5
 local MAX_SCENE_ID_LENGTH = 128
@@ -138,13 +138,16 @@ local function watchdogDelay(config: Config, scene: any): (number?, string?)
 end
 
 function CaptureSessionService.new(config: Config)
+	assert(nonempty(config.gameId), "CaptureSessionService.new requires a nonempty gameId")
+
+	local gameId = config.gameId
 	local port = config.port or DEFAULT_BRIDGE_PORT
 	local active: any = nil
 	local closing = false
 
 	local function requestBody(session: any): { [string]: any }
 		local body: { [string]: any } = {
-			game = GAME_ID,
+			game = gameId,
 			sceneId = session.sceneId,
 			requestId = session.requestId,
 		}
