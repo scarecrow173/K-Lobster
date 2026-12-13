@@ -18,7 +18,7 @@
 完了前に `mise run check` を実行する。失敗したら診断の対象と期待値を確認し、原因を直して再実行する。
 
 - 新しいゲームは手動でディレクトリを作らず、`mise run game:new <name>` で作成する。
-- 実機テストや撮影の前に `mise run studio:status` と Studio MCP の一覧を照合する。対象が開いていなければ `mise run studio:up <project>` を実行する。撮影時は `--with-capture` を付ける。接続後にプレース名を確認してから操作する。
+- Studio の起動・MCP 接続、実機テスト、画面確認、撮影の前に [studio-connect](.apm/skills/studio-connect/SKILL.md) を使う。
 
 ## Shared Production Foundations
 

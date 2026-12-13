@@ -9,7 +9,7 @@ description: K-Lobster でゲームの PV、プレイ動画、リプレイ映像
 
 ## 撮影前
 
-1. `roblox-studio-workflow` に従って開いているプレースと台本を照合する。別の Studio を自動で開かない。初回の OBS 設定は README の「OBS Studio」を参照する。
+1. [studio-connect](../studio-connect/SKILL.md) で撮影対象のプレースに接続し、`roblox-studio-workflow` に従って台本と照合する。初回の OBS 設定は README の「OBS Studio」を参照する。
 2. `mise run capture:bridge` を再利用するか起動する。Studio MCP の Edit で `game:GetService("HttpService").HttpEnabled` を読み、実際の値を `mise run capture:doctor -- --game sandbox --http-enabled true` に渡す。無効なら許可されたローカルテスト中だけ有効にし、元の値を控える。
 3. 対象のウィンドウと音声入力を確認する。別の録画中やドライランでは撮影しない。最小化されていたら手前に表示してよいか確認する。Play 開始後にも診断し、指定された画質を満たさない場合は撮影前に伝える。
 
