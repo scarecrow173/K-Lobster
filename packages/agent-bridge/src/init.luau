@@ -3,6 +3,7 @@
 export type JsonEncoder = (value: any) -> string
 export type Scheduler = (delaySeconds: number, callback: () -> ()) -> any
 export type Canceler = (handle: any) -> ()
+export type CaptureSceneHandler = (sceneId: string) -> any
 
 export type Config = {
 	isStudio: () -> boolean,
@@ -11,6 +12,7 @@ export type Config = {
 	now: (() -> number)?,
 	schedule: Scheduler?,
 	cancel: Canceler?,
+	captureScene: CaptureSceneHandler?,
 }
 
 local DEFAULT_MAX_DEPTH = 6
@@ -204,6 +206,32 @@ function AgentBridge.new(config: Config)
 		return dispatch("Move", neutralAxis())
 	end
 
+	local function captureFailure(message: string): { [string]: any }
+		return { ok = false, error = message }
+	end
+
+	local function captureScene(sceneId: any): any
+		if not enabled() then
+			return captureFailure("captureScene is only available in Studio")
+		end
+		if type(sceneId) ~= "string" or sceneId:match("%S") == nil then
+			return captureFailure("captureScene requires a nonempty sceneId")
+		end
+		local handler = config.captureScene
+		if type(handler) ~= "function" then
+			return captureFailure("captureScene is not registered")
+		end
+
+		local ok, result = pcall(handler, sceneId)
+		if not ok then
+			return captureFailure(tostring(result))
+		end
+		if type(result) ~= "table" then
+			return captureFailure("captureScene did not return a structured result")
+		end
+		return result
+	end
+
 	local function isEnabled(): boolean
 		return enabled()
 	end
@@ -226,6 +254,7 @@ function AgentBridge.new(config: Config)
 		dispatch = dispatch,
 		moveAxes = moveAxes,
 		stopAxes = stopAxes,
+		captureScene = captureScene,
 		destroy = destroy,
 	})
 end

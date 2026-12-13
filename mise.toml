@@ -75,6 +75,12 @@ run = ["lune run scripts/test.luau", "node --test scripts/validate.test.mjs"]
 description = "Audit a game or advance an approved gate: mise run phase -- sandbox [--advance]"
 run = "lune run scripts/phase.luau"
 
+[tasks."capture:bridge"]
+run = "uv run scripts/obs_capture_bridge.py"
+
+[tasks."capture:test"]
+run = "uv run scripts/obs_capture_bridge.py --self-test"
+
 [tasks.validate]
 depends = ["build"]
 description = "Validate phase manifests, sources, tests and game assets"
@@ -97,6 +103,7 @@ run = [
   { task = "format:check" },
   { task = "lint" },
   { task = "test" },
+  { task = "capture:test" },
   { task = "build" },
   { task = "validate" },
 ]

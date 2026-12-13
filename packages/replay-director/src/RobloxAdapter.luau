@@ -27,6 +27,7 @@ function RobloxAdapter.new(options: AdapterOptions?)
 	local settings = options or {}
 	local hudEnabled: { [LayerCollector]: boolean } = {}
 	local hudVisible: { [GuiObject]: boolean } = {}
+	local coreGuiEnabled: { [Enum.CoreGuiType]: boolean } = {}
 	return setmetatable({
 		_onError = settings.onError,
 		_onEvents = settings.onEvents,
@@ -38,6 +39,7 @@ function RobloxAdapter.new(options: AdapterOptions?)
 		_cameraBackup = nil,
 		_hudEnabled = hudEnabled,
 		_hudVisible = hudVisible,
+		_coreGuiEnabled = coreGuiEnabled,
 		_captureToken = 0,
 		_captureSessionToken = nil,
 	}, RobloxAdapter)
@@ -124,6 +126,31 @@ function RobloxAdapter:restoreHud()
 	end
 end
 
+function RobloxAdapter:hideCoreGui()
+	local starterGui = game:GetService("StarterGui")
+	for _, coreType in Enum.CoreGuiType:GetEnumItems() do
+		if coreType ~= Enum.CoreGuiType.All then
+			local ok, enabled = pcall(function()
+				return starterGui:GetCoreGuiEnabled(coreType)
+			end)
+			if ok and self._coreGuiEnabled[coreType] == nil then
+				self._coreGuiEnabled[coreType] = enabled
+			end
+		end
+	end
+	starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
+end
+
+function RobloxAdapter:restoreCoreGui()
+	local starterGui = game:GetService("StarterGui")
+	for coreType, enabled in self._coreGuiEnabled do
+		self._coreGuiEnabled[coreType] = nil
+		pcall(function()
+			starterGui:SetCoreGuiEnabled(coreType, enabled)
+		end)
+	end
+end
+
 function RobloxAdapter:_currentCamera(): Camera
 	local camera = workspace.CurrentCamera
 	if camera == nil then
@@ -132,7 +159,7 @@ function RobloxAdapter:_currentCamera(): Camera
 	return camera
 end
 
-function RobloxAdapter:_attachCamera()
+function RobloxAdapter:attachCamera()
 	local camera = self:_currentCamera()
 	if self._cameraBackup == nil then
 		self._cameraBackup = {
@@ -146,7 +173,7 @@ function RobloxAdapter:_attachCamera()
 	camera.CameraType = Enum.CameraType.Scriptable
 end
 
-function RobloxAdapter:_restoreCamera()
+function RobloxAdapter:restoreCamera()
 	local backup = self._cameraBackup
 	if backup == nil then
 		return
@@ -162,8 +189,16 @@ end
 
 function RobloxAdapter:applyCamera(sample: CameraSample)
 	local camera = self:_currentCamera()
+	local position = vectorFromTable(sample.position)
 	local target = vectorFromTable(sample.target)
-	camera.CFrame = CFrame.lookAt(vectorFromTable(sample.position), target)
+	if (target - position).Magnitude < 1e-5 then
+		local fallback = camera.CFrame.LookVector
+		if fallback.Magnitude < 1e-5 then
+			fallback = Vector3.new(0, 0, -1)
+		end
+		target = position + fallback
+	end
+	camera.CFrame = CFrame.lookAt(position, target)
 	camera.Focus = CFrame.new(target)
 	camera.FieldOfView = math.clamp(sample.fov, 1, 120)
 end
@@ -220,7 +255,7 @@ function RobloxAdapter:startPlayback(playback: any, cameraRig: any?, bindings: B
 	self._bindings = bindings
 	self._lastEvents = {}
 	if cameraRig ~= nil then
-		self:_attachCamera()
+		self:attachCamera()
 		self:applyCamera(cameraRig:sample(playback:getTime()))
 	end
 
@@ -238,7 +273,7 @@ function RobloxAdapter:stopPlayback()
 	self._playback = nil
 	self._cameraRig = nil
 	self._bindings = nil
-	self:_restoreCamera()
+	self:restoreCamera()
 end
 
 function RobloxAdapter:pause()
@@ -334,6 +369,7 @@ end
 function RobloxAdapter:stop()
 	self:stopPlayback()
 	self:stopVideoCapture()
+	self:restoreCoreGui()
 	self:restoreHud()
 end
 

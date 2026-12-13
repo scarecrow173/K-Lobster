@@ -77,7 +77,7 @@ local function createScheduler()
 	})
 end
 
-local function createHarness(studio: boolean)
+local function createHarness(studio: boolean, captureScene: any?)
 	local bus = ActionBus.new({ Move = "axis", Jump = "button" }, 1337)
 	local scheduler = createScheduler()
 	local bridge = AgentBridge.new({
@@ -91,6 +91,7 @@ local function createHarness(studio: boolean)
 		now = scheduler.now,
 		schedule = scheduler.schedule,
 		cancel = scheduler.cancel,
+		captureScene = captureScene,
 	})
 
 	return {
@@ -257,5 +258,63 @@ return function(test: Test)
 		local decoded = serde.decode("json", bridge.observeJSON())
 		assert(decoded.states.cyclic.cyclic.self == "[cycle]", "JSON must contain the cycle marker")
 		assert(type(decoded.states.cyclic.nan) == "string", "JSON must contain a safe NaN representation")
+	end)
+
+	test("captureScene is fully disabled outside Studio", function()
+		local called = false
+		local harness = createHarness(false, function()
+			called = true
+			return { ok = true }
+		end)
+
+		local result = harness.bridge.captureScene("pv_cut01")
+		assert(result.ok == false, "production captureScene must report failure")
+		assert(result.error ~= nil, "production captureScene must explain the failure")
+		assert(called == false, "production captureScene must not invoke its callback")
+	end)
+
+	test("captureScene reports an unregistered Studio handler and invalid scene ids", function()
+		local harness = createHarness(true)
+		local missing = harness.bridge.captureScene("pv_cut01")
+		assert(missing.ok == false, "captureScene without a callback must fail closed")
+		assert(missing.error:match("not registered") ~= nil, "captureScene must identify the missing callback")
+
+		local called = false
+		local withHandler = createHarness(true, function()
+			called = true
+			return { ok = true }
+		end)
+		local invalid = withHandler.bridge.captureScene("  ")
+		assert(invalid.ok == false, "blank scene ids must be rejected")
+		assert(called == false, "blank scene ids must not reach the capture callback")
+	end)
+
+	test("captureScene delegates to the Studio callback and preserves structured results", function()
+		local requestedScene = nil
+		local harness = createHarness(true, function(sceneId)
+			requestedScene = sceneId
+			return { ok = true, outputPath = "captures/sandbox/pv_cut01.mp4", duration = 5 }
+		end)
+
+		local result = harness.bridge.captureScene("pv_cut01")
+		assert(requestedScene == "pv_cut01", "captureScene must pass the scene id to the callback")
+		assert(result.ok == true, "captureScene must preserve a successful result")
+		assert(result.outputPath == "captures/sandbox/pv_cut01.mp4", "captureScene must preserve outputPath")
+		assert(result.duration == 5, "captureScene must preserve duration")
+	end)
+
+	test("captureScene converts callback errors and unstructured results to failures", function()
+		local throwing = createHarness(true, function()
+			error("capture boom")
+		end)
+		local thrown = throwing.bridge.captureScene("pv_cut01")
+		assert(thrown.ok == false, "capture callback errors must fail closed")
+		assert(thrown.error:match("capture boom") ~= nil, "capture callback errors must be structured")
+
+		local unstructured = createHarness(true, function()
+			return "not-a-result"
+		end)
+		local result = unstructured.bridge.captureScene("pv_cut01")
+		assert(result.ok == false, "unstructured capture callback results must be rejected")
 	end)
 end

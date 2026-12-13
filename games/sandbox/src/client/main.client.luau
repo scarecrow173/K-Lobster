@@ -1,5 +1,6 @@
 --!strict
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -100,7 +101,55 @@ RunService:BindToRenderStep(RENDER_STEP_NAME, Enum.RenderPriority.Character.Valu
 	end
 end)
 
-local bridge, destroyAgentBridge = StudioAdapter.expose(bus)
+local captureScene: ((sceneId: string) -> any)? = nil
+if RunService:IsStudio() then
+	local CaptureNetworkClient = require(ReplicatedStorage.Shared.generated.CaptureNetworkClient)
+	local CaptureClientController = require(script.Parent.CaptureClientController)
+	local StudioCapture = require(ReplicatedStorage.ReplayDirector.StudioCapture)
+
+	local function loadCaptureScenes()
+		local entries = {}
+		local shared = ReplicatedStorage:FindFirstChild("Shared")
+		local captures = if shared then shared:FindFirstChild("captures") else nil
+		if captures == nil then
+			return entries
+		end
+
+		for _, module in captures:GetChildren() do
+			if module:IsA("ModuleScript") then
+				local requireOk, data = pcall(function()
+					return require(module)
+				end)
+				if not requireOk then
+					warn(`capture scene failed to load: {module:GetFullName()}: {tostring(data)}`)
+				elseif type(data) ~= "table" then
+					warn(`capture scene did not return a table: {module:GetFullName()}`)
+				elseif data.sceneId ~= module.Name then
+					warn(`capture scene id does not match module name: {module:GetFullName()}`)
+				else
+					table.insert(entries, { name = module.Name, scene = data })
+				end
+			end
+		end
+		return entries
+	end
+
+	local captureController = CaptureClientController.new({
+		loadScenes = loadCaptureScenes,
+		invoke = function(starting: boolean, sceneId: string): string
+			return CaptureNetworkClient.CaptureScene.Invoke(starting, sceneId)
+		end,
+		decodeJson = function(encoded: string)
+			return HttpService:JSONDecode(encoded)
+		end,
+		runScene = function(scene, transport)
+			return StudioCapture.run(scene, transport)
+		end,
+	})
+	captureScene = captureController.captureScene
+end
+
+local bridge, destroyAgentBridge = StudioAdapter.expose(bus, nil, captureScene)
 bridge.registerProvider("player", function()
 	local humanoid = currentHumanoid()
 	local root = if humanoid then humanoid.RootPart else nil

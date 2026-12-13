@@ -20,11 +20,13 @@ local function invokeBridge(bridge: any, command: any, ...: any): any
 		return bridge.dispatch(arguments[1], arguments[2])
 	elseif command == "moveAxes" then
 		return bridge.moveAxes(arguments[1], arguments[2], arguments[3])
+	elseif command == "captureScene" then
+		return bridge.captureScene(arguments[1])
 	end
 	return false, `unknown agent command: {tostring(command)}`
 end
 
-function StudioAdapter.expose(bus: any, parent: Instance?): (any, () -> ())
+function StudioAdapter.expose(bus: any, parent: Instance?, captureScene: ((sceneId: string) -> any)?): (any, () -> ())
 	assert(bus ~= nil, "StudioAdapter.expose requires an action bus")
 
 	local studio = RunService:IsStudio()
@@ -43,6 +45,7 @@ function StudioAdapter.expose(bus: any, parent: Instance?): (any, () -> ())
 			cancel = function(handle)
 				task.cancel(handle)
 			end,
+			captureScene = captureScene,
 		})
 		else AgentBridge.new({
 			isStudio = function()

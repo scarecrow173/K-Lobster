@@ -3,6 +3,10 @@
   "globIgnorePaths": ["**/*.spec.luau"],
   "tree": {
     "$className": "DataModel",
+    "HttpService": {
+      "$className": "HttpService",
+      "$properties": { "HttpEnabled": true }
+    },
     "ReplicatedStorage": {
       "ActionBus": { "$path": "../../packages/action-bus/default.project.json" },
       "AgentBridge": { "$path": "../../packages/agent-bridge/default.project.json" },

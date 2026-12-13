@@ -1,0 +1,10 @@
+option ServerOutput = "../src/shared/generated/CaptureNetworkServer.luau"
+option ClientOutput = "../src/shared/generated/CaptureNetworkClient.luau"
+option RemoteScope = "SANDBOX_CAPTURE"
+option WriteValidations = true
+
+function CaptureScene {
+	Yield: Coroutine,
+	Data: (boolean, string),
+	Return: string
+}

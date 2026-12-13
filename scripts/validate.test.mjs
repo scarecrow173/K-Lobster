@@ -10,6 +10,7 @@ function fixture(t) {
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   cpSync("scripts", join(cwd, "scripts"), { recursive: true });
   cpSync("packages/vfx-kit", join(cwd, "packages/vfx-kit"), { recursive: true });
+  cpSync("packages/replay-director", join(cwd, "packages/replay-director"), { recursive: true });
   mkdirSync(join(cwd, "build"));
   const write = (path, content) => {
     const file = join(cwd, path);
@@ -103,6 +104,51 @@ test("validate game phases, built places, shared assets and event references", (
     write("games/live/phase.toml", phase(id));
     validate(1, "[ASSET_EMPTY] games/live/assets/audio/click.wav");
   }
+});
+
+test("capture scene validation covers malformed scenes and HttpEnabled in every phase", (t) => {
+  const { write, validate, phase, build } = fixture(t);
+
+  write("asphalt.toml", '[inputs.Ui]\npath="assets/ui/**/*.svg"\noutput_path="generated"\n[inputs.Vfx]\npath="assets/vfx/**/*.svg"\noutput_path="generated"\n');
+  write("assets/vfx/pipeline_probe_spark.svg", '<svg viewBox="0 0 4 4"/>');
+  build("probe");
+  write("games/probe/phase.toml", phase("phase1_greybox"));
+
+  const project = (enabled) => JSON.stringify({ name: "probe", tree: {
+    $className: "DataModel",
+    HttpService: { $className: "HttpService", $properties: { HttpEnabled: enabled } },
+    Workspace: { Door: { $className: "Part" } },
+  } });
+  const scene = ({ id = "probe_cut", times = [0, 1], position = "{ 10, 4, 0 }" } = {}) => `--!strict
+return {
+	sceneId = "${id}",
+	cameraSpline = {
+		{ time = ${times[0]}, position = ${position}, lookAt = { 0, 1, 0 } },
+		{ time = ${times[1]}, position = { 0, 4, 10 }, lookAt = { 0, 1, 0 } },
+	},
+}
+`;
+  const writeScene = (options) => write("games/probe/src/shared/captures/probe_cut.luau", scene(options));
+
+  writeScene();
+  write("games/probe/default.project.json", project(undefined));
+  validate(1, "[CAPTURE_04] games/probe/default.project.json");
+
+  write("games/probe/default.project.json", project(true));
+  validate();
+
+  writeScene({ id: "ProbeCut" });
+  validate(1, "[CAPTURE_01] games/probe/src/shared/captures/probe_cut.luau");
+
+  writeScene({ times: [1, 0.5] });
+  validate(1, "[CAPTURE_02] games/probe/src/shared/captures/probe_cut.luau");
+
+  writeScene({ position: "{ 0, 1, 0 }" });
+  validate(1, "[CAPTURE_03] games/probe/src/shared/captures/probe_cut.luau");
+
+  writeScene();
+  write("games/probe/default.project.json", project(false));
+  validate(1, "[CAPTURE_04] games/probe/default.project.json");
 });
 
 test("input abstraction validation is phase gated and package enforced", (t) => {
