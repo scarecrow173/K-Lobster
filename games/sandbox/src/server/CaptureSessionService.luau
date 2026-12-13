@@ -47,6 +47,20 @@ local function failure(message: string): { [string]: any }
 	return { ok = false, error = message }
 end
 
+local function requestFailureMessage(reason: unknown): string
+	local detail = tostring(reason)
+	local lower = string.lower(detail)
+	local httpDisabled = lower:find("httpenabled", 1, true) ~= nil
+		or (
+			lower:find("http", 1, true) ~= nil
+			and (lower:find("disabled", 1, true) ~= nil or lower:find("not enabled", 1, true) ~= nil)
+		)
+	if httpDisabled then
+		return `capture bridge request failed: {detail}. Enable HTTP requests in Studio (File > Experience Settings > Security > Allow HTTP Requests). For an unpublished local test, set HttpService.HttpEnabled = true from the Studio command bar. Keep tree.HttpService.$properties.HttpEnabled = true in default.project.json.`
+	end
+	return `capture bridge request failed: {detail}`
+end
+
 local function post(config: Config, port: number, path: string, body: { [string]: any }): ({ [string]: any }, boolean)
 	local request: HttpRequest = {
 		Url = `http://127.0.0.1:{port}{path}`,
@@ -58,7 +72,7 @@ local function post(config: Config, port: number, path: string, body: { [string]
 
 	local requestOk, response = pcall(config.requestAsync, request)
 	if not requestOk then
-		return failure(`capture bridge request failed: {tostring(response)}`), true
+		return failure(requestFailureMessage(response)), true
 	end
 	if type(response) ~= "table" then
 		return failure("capture bridge returned an invalid response"), true
@@ -187,6 +201,7 @@ function CaptureSessionService.new(config: Config)
 			owner = player,
 			sceneId = sceneId,
 			sceneName = scene.sceneName,
+			mode = scene.mode or "cinematic",
 			requestId = config.generateRequestId(),
 			state = "starting",
 			abandoned = false,
@@ -194,7 +209,9 @@ function CaptureSessionService.new(config: Config)
 		}
 		active = session
 
-		local result, ambiguous = post(config, port, "/record/start", requestBody(session))
+		local startBody = requestBody(session)
+		startBody.mode = session.mode
+		local result, ambiguous = post(config, port, "/record/start", startBody)
 		if ambiguous or ((session.abandoned or closing) and result.ok == true) then
 			requestStop(session)
 		end

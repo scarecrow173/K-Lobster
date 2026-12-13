@@ -37,6 +37,7 @@ local function createHarness(options: any?)
 	}
 	local scene = {
 		sceneId = "test_scene",
+		mode = settings.mode,
 		playbackSpeed = settings.speed or 1,
 		prerollSeconds = settings.prerollSeconds or 0,
 		postrollSeconds = settings.postrollSeconds or 0,
@@ -287,6 +288,41 @@ return function(test: Test)
 		near(harness.cameraSamples[1], 0, "initial camera time")
 		near(harness.cameraSamples[2], 0.25, "first advanced camera time")
 		near(harness.cameraSamples[3], 0.5, "final camera time")
+	end)
+
+	test("explicit cinematic mode keeps the clean hud core gui and cursor capture setup", function()
+		local harness = createHarness({ duration = 0.5, dt = 0.25, mode = "cinematic" })
+		local result = CaptureSequence.run(harness.scene, harness.respond, harness.replayResolver, harness.deps)
+
+		assert(result.ok == true, `cinematic capture should succeed: {tostring(result.error)}`)
+		assertBefore(harness.log, "hideHud", "hideCoreGui")
+		assertBefore(harness.log, "hideCoreGui", "hideCursor")
+		assertBefore(harness.log, "hideCursor", "attachCamera")
+		assertBefore(harness.log, "restoreCamera", "restoreCursor")
+		assertBefore(harness.log, "restoreCursor", "restoreCoreGui")
+		assertBefore(harness.log, "restoreCoreGui", "restoreHud")
+	end)
+
+	test("debug mode preserves hud core gui and cursor while keeping the same camera timeline", function()
+		local harness = createHarness({ duration = 0.5, dt = 0.25, mode = "debug" })
+		local result = CaptureSequence.run(harness.scene, harness.respond, harness.replayResolver, harness.deps)
+
+		assert(result.ok == true, `debug capture should succeed: {tostring(result.error)}`)
+		for _, entry in harness.log do
+			assert(entry ~= "hideHud", "debug mode must not hide the HUD")
+			assert(entry ~= "restoreHud", "debug mode must not restore an untouched HUD")
+			assert(entry ~= "hideCoreGui", "debug mode must not hide CoreGui")
+			assert(entry ~= "restoreCoreGui", "debug mode must not restore untouched CoreGui")
+			assert(entry ~= "hideCursor", "debug mode must not hide the cursor")
+			assert(entry ~= "restoreCursor", "debug mode must not restore an untouched cursor")
+		end
+		assertBefore(harness.log, "attachCamera", "rig:0.000")
+		assertBefore(harness.log, "stop", "restoreCamera")
+		assert(harness.frames == 2, "debug mode should use the same active timeline")
+		assert(#harness.cameraSamples == 3, "debug mode should keep the same camera samples")
+		near(harness.cameraSamples[1], 0, "debug initial camera time")
+		near(harness.cameraSamples[2], 0.25, "debug first advanced camera time")
+		near(harness.cameraSamples[3], 0.5, "debug final camera time")
 	end)
 
 	test("uses the default pre-roll and post-roll when scene fields are omitted", function()

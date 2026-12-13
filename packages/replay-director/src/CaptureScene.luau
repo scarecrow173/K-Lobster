@@ -7,9 +7,12 @@ export type CameraKeyframe = {
 	fov: number?,
 }
 
+export type CaptureMode = "debug" | "cinematic"
+
 export type CaptureSceneDefinition = {
 	sceneId: string,
 	sceneName: string?,
+	mode: CaptureMode?,
 	duration: number?,
 	playbackSpeed: number?,
 	prerollSeconds: number?,
@@ -157,6 +160,15 @@ local function validate(scene: any): { Issue }
 			`sceneName must be a string when present, got {type(scene.sceneName)}`,
 			"Optional sceneName as a string",
 			"Remove sceneName or set it to the OBS scene name."
+		)
+	end
+	if scene.mode ~= nil and scene.mode ~= "debug" and scene.mode ~= "cinematic" then
+		addIssue(
+			issues,
+			"CAPTURE_SCHEMA",
+			`mode must be "debug" or "cinematic", got {tostring(scene.mode)}`,
+			'Optional mode as "debug" or "cinematic"; omitted mode means cinematic',
+			'Remove mode or set it to "debug" when the capture must preserve HUD, CoreGui and cursor.'
 		)
 	end
 	if scene.replaySource ~= nil and type(scene.replaySource) ~= "string" then

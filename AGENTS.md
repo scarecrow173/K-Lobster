@@ -25,7 +25,7 @@
 - 宣言的パーティクルは `packages/vfx-kit` を使う。
 - プレイヤー入力には `packages/action-bus` を使う。
 - Studio MCP のプレイテストでは、クライアントで `packages/agent-bridge` の `observe()` と `dispatch()` を `game.ReplicatedStorage.__K_LOBSTER_AGENT:Invoke(...)` から呼び、`screen_capture` で画面も確認する。
-- 動画撮影時は `mise run capture:bridge` の稼働を確認し、Studio MCP で Play を開始してクライアントから `game.ReplicatedStorage.__K_LOBSTER_AGENT:Invoke("captureScene", sceneId)` を呼ぶ。
+- 動画撮影と録画検査は [movie-capture](.apm/skills/movie-capture/SKILL.md) を使う。
 
 ## Where Non-Executable Context Lives
 

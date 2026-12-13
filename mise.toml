@@ -10,6 +10,7 @@ stylua = "2.6.0"
 "github:microsoft/apm" = "0.33.0"
 node = "22.22.0"
 uv = "0.13.14"
+ffmpeg = "9.1.0"
 
 [tasks."wally:install"]
 description = "Install Wally dependencies and regenerate package types"
@@ -78,8 +79,21 @@ run = "lune run scripts/phase.luau"
 [tasks."capture:bridge"]
 run = "uv run scripts/obs_capture_bridge.py"
 
+[tasks."capture:doctor"]
+run = "uv run scripts/capture_doctor.py"
+
+[tasks."capture:verify"]
+run = "uv run scripts/capture_media.py verify"
+
+[tasks."capture:export"]
+run = "uv run scripts/capture_media.py export"
+
 [tasks."capture:test"]
-run = "uv run scripts/obs_capture_bridge.py --self-test"
+run = [
+  "uv run scripts/obs_capture_bridge.py --self-test",
+  "uv run scripts/test_capture_doctor.py",
+  "uv run scripts/test_capture_media.py",
+]
 
 [tasks.validate]
 depends = ["build"]

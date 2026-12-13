@@ -83340,6 +83340,24 @@ deployments:
   content_hash: sha256:cfb7ba1cc2c73feca48121653582af7106b85abc4274213453c6f5ed64d0d72f
 - kind: project-relative
   target: claude
+  value: .claude/skills/movie-capture
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/movie-capture/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:10dd665efc83de4e656eab7ae54b95b42ca29a6c4707e678c04eedcca8afb257
+- kind: project-relative
+  target: claude
   value: .claude/skills/performance-optimization
   runtime: null
   scope: project
@@ -84033,6 +84051,24 @@ deployments:
   content_hash: sha256:e23a529482d1a34fd3cc3a42c410fe9ada77c0707b6e4fcd7e168f27aa27aa99
 - kind: project-relative
   target: legacy
+  value: .agents/skills/movie-capture
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: legacy
+  value: .agents/skills/movie-capture/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:10dd665efc83de4e656eab7ae54b95b42ca29a6c4707e678c04eedcca8afb257
+- kind: project-relative
+  target: legacy
   value: .agents/skills/phase-gate
   runtime: null
   scope: project
@@ -84207,6 +84243,8 @@ mcp_target_servers:
 local_deployed_files:
 - .agents/skills/asset-pipeline
 - .agents/skills/asset-pipeline/SKILL.md
+- .agents/skills/movie-capture
+- .agents/skills/movie-capture/SKILL.md
 - .agents/skills/phase-gate
 - .agents/skills/phase-gate/SKILL.md
 - .agents/skills/phase-gate/agents/openai.yaml
@@ -84214,6 +84252,8 @@ local_deployed_files:
 - .agents/skills/roblox-vfx/SKILL.md
 - .claude/skills/asset-pipeline
 - .claude/skills/asset-pipeline/SKILL.md
+- .claude/skills/movie-capture
+- .claude/skills/movie-capture/SKILL.md
 - .claude/skills/phase-gate
 - .claude/skills/phase-gate/SKILL.md
 - .claude/skills/phase-gate/agents/openai.yaml
@@ -84221,10 +84261,12 @@ local_deployed_files:
 - .claude/skills/roblox-vfx/SKILL.md
 local_deployed_file_hashes:
   .agents/skills/asset-pipeline/SKILL.md: sha256:e23a529482d1a34fd3cc3a42c410fe9ada77c0707b6e4fcd7e168f27aa27aa99
+  .agents/skills/movie-capture/SKILL.md: sha256:10dd665efc83de4e656eab7ae54b95b42ca29a6c4707e678c04eedcca8afb257
   .agents/skills/phase-gate/SKILL.md: sha256:b5607e4d5f8599a8bad5890ce408ae3cb5cc009f83f740f85112f43dc95f0709
   .agents/skills/phase-gate/agents/openai.yaml: sha256:e616a8af3af16031261003c52c955d487645e4b15d86c61431b7429dbb89ed95
   .agents/skills/roblox-vfx/SKILL.md: sha256:2417d2fff16b53a0ddc929e1bd6055cff283962466d11705ef0629225af7d4d5
   .claude/skills/asset-pipeline/SKILL.md: sha256:e23a529482d1a34fd3cc3a42c410fe9ada77c0707b6e4fcd7e168f27aa27aa99
+  .claude/skills/movie-capture/SKILL.md: sha256:10dd665efc83de4e656eab7ae54b95b42ca29a6c4707e678c04eedcca8afb257
   .claude/skills/phase-gate/SKILL.md: sha256:b5607e4d5f8599a8bad5890ce408ae3cb5cc009f83f740f85112f43dc95f0709
   .claude/skills/phase-gate/agents/openai.yaml: sha256:e616a8af3af16031261003c52c955d487645e4b15d86c61431b7429dbb89ed95
   .claude/skills/roblox-vfx/SKILL.md: sha256:2417d2fff16b53a0ddc929e1bd6055cff283962466d11705ef0629225af7d4d5

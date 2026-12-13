@@ -228,19 +228,21 @@ function CaptureSequence.run(
 
 		local adapter = deps.adapter
 		local hudRoots = deps.hudRoots or {}
-		addCleanup(function()
-			adapter.restoreHud()
-		end)
-		adapter.hideHud(hudRoots)
-		addCleanup(function()
-			adapter.restoreCoreGui()
-		end)
-		adapter.hideCoreGui()
-		local restoreCursor = deps.hideCursor()
-		if type(restoreCursor) ~= "function" then
-			fail("hideCursor must return a restore function")
+		if scene.mode ~= "debug" then
+			addCleanup(function()
+				adapter.restoreHud()
+			end)
+			adapter.hideHud(hudRoots)
+			addCleanup(function()
+				adapter.restoreCoreGui()
+			end)
+			adapter.hideCoreGui()
+			local restoreCursor = deps.hideCursor()
+			if type(restoreCursor) ~= "function" then
+				fail("hideCursor must return a restore function")
+			end
+			addCleanup(restoreCursor)
 		end
-		addCleanup(restoreCursor)
 		addCleanup(function()
 			adapter.restoreCamera()
 		end)

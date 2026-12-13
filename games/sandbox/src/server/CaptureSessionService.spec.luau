@@ -127,6 +127,7 @@ return function(test: Test)
 		assert(startBody.game == "sandbox", "start body must hardcode game")
 		assert(startBody.sceneId == "pv_cut01", "start body must include sceneId")
 		assert(startBody.sceneName == "PV Scene", "start body must include sceneName")
+		assert(startBody.mode == "cinematic", "start body must default missing scene mode to cinematic")
 		assert(startBody.requestId == "request-1", "start body must include requestId")
 
 		local stopped = decode(harness.service.handle(player, false, "pv_cut01"))
@@ -147,6 +148,17 @@ return function(test: Test)
 		assert(stopBody.sceneName == "PV Scene", "stop body must include sceneName")
 		assert(stopBody.requestId == startBody.requestId, "stop must reuse the start requestId")
 		assert(harness.timers[1].cancelled == true, "successful stop must cancel the cleanup timer")
+	end)
+
+	test("start mode comes from the whitelisted scene rather than client input", function()
+		local harness = createHarness()
+		harness.scene.mode = "debug"
+		local handleAny: any = harness.service.handle
+
+		local started = decode(handleAny({ name = "owner" }, true, "pv_cut01", "cinematic"))
+		assert(started.ok == true, "scene-backed start should succeed")
+		local startBody = harness.decodeBody(harness.requests[1])
+		assert(startBody.mode == "debug", "start body must use the scene mode instead of the client-supplied mode")
 	end)
 
 	test("unknown scenes fail before any HTTP request", function()
@@ -292,6 +304,37 @@ return function(test: Test)
 		assert(
 			harness.requests[2].Url == "http://127.0.0.1:18765/record/stop",
 			"ambiguous non-200 start must be stopped"
+		)
+	end)
+
+	test("http disabled start failure names the Studio enablement action", function()
+		local harness = createHarness()
+		local blocked = false
+		harness.setHook(function(request)
+			if not blocked and request.Url:find("/record/start", 1, true) ~= nil then
+				blocked = true
+				error("HttpService.HttpEnabled is false", 0)
+			end
+		end)
+
+		local started = decode(harness.service.handle({ name = "owner" }, true, "pv_cut01"))
+		assert(started.ok == false, "HTTP-disabled start must fail")
+		assert(blocked == true, "the test must exercise a disabled HTTP request")
+		assert(
+			started.error:find("HttpService.HttpEnabled is false", 1, true) ~= nil,
+			"the original HTTP-disabled failure should be preserved"
+		)
+		assert(
+			started.error:find("File > Experience Settings > Security > Allow HTTP Requests", 1, true) ~= nil,
+			"the failure should explain how to enable HTTP requests in Studio"
+		)
+		assert(
+			started.error:find("HttpService.HttpEnabled = true", 1, true) ~= nil,
+			"the failure should include the unpublished local test action"
+		)
+		assert(
+			started.error:find("tree.HttpService.$properties.HttpEnabled = true", 1, true) ~= nil,
+			"the failure should point at the project setting"
 		)
 	end)
 

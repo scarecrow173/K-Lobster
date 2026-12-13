@@ -24,3 +24,4 @@
 # APM dependencies
 apm_modules/
 /captures/
+/scripts/__pycache__/

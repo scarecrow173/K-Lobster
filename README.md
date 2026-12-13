@@ -55,6 +55,8 @@ Assistant の **… → Manage MCP Servers** で **Enable Studio as MCP server**
 
 「ツール」→「WebSocket サーバー設定」でサーバーを有効にし、表示されたパスワードをリポジトリ直下の `.env` に `OBS_WS_PASSWORD` として設定します。録画シーンに Studio のプレイ画面を追加します。録画形式は Hybrid MP4、フレームレートは 60 fps を推奨します。
 
+収録台本の `cinematic` / `debug` モードと `capture:doctor`・`capture:verify`・`capture:export` の使い方は [movie-capture](.apm/skills/movie-capture/SKILL.md) を参照してください。
+
 ### Blender
 
 Blender を一度起動して終了し、PowerShell で APM の設定と同じ版のアドオンをインストールします。

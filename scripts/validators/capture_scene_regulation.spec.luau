@@ -3,6 +3,7 @@
 local CaptureScene = require("../../packages/replay-director/src/CaptureScene")
 local ReplayDirector = require("../../packages/replay-director/src")
 local sandboxScene = require("../../games/sandbox/src/shared/captures/sandbox_pv_cut01")
+local sandboxDebugScene = require("../../games/sandbox/src/shared/captures/sandbox_debug")
 local reporter = require("./reporter")
 local capture = require("./capture_scene_regulation")
 
@@ -49,6 +50,47 @@ return function(test: Test)
 		local messages, report = captureMessages()
 		capture.scan("games/sandbox", report)
 		assert(#messages == 0, table.concat(messages, "\n"))
+	end)
+
+	test("accepts the sandbox debug scene as a short centered debug capture", function()
+		assert(#CaptureScene.validate(sandboxDebugScene) == 0, "sandbox debug scene rejected")
+		assert(sandboxDebugScene.mode == "debug", "sandbox debug scene should opt into debug mode")
+		assert(CaptureScene.duration(sandboxDebugScene) == 3, "sandbox debug scene should be three seconds")
+
+		local keys = CaptureScene.keys(sandboxDebugScene)
+		assert(#keys == 3, "sandbox debug scene should expose its distinct camera move")
+		assert(keys[1].position.x ~= keys[#keys].position.x, "debug camera should move across the avatar")
+		for index, key in keys do
+			assert(key.target.y == 4, `debug camera target {index} should center the avatar at y=4`)
+		end
+	end)
+
+	test("accepts omitted debug and cinematic modes but rejects unknown modes", function()
+		local scene = validScene()
+		assert(#CaptureScene.validate(scene) == 0, "omitted mode should be valid")
+
+		scene.mode = "cinematic"
+		assert(#CaptureScene.validate(scene) == 0, "explicit cinematic mode rejected")
+		scene.mode = "debug"
+		assert(#CaptureScene.validate(scene) == 0, "debug mode rejected")
+
+		scene.mode = "verbose"
+		local issues = CaptureScene.validate(scene)
+		assert(#issues == 1, `expected one mode issue, got {#issues}`)
+		assert(issues[1].code == "CAPTURE_SCHEMA", issues[1].code)
+		assert(issues[1].reason:find("mode", 1, true) ~= nil, "unknown mode should be explained")
+		assert(issues[1].expect:find("cinematic", 1, true) ~= nil, "mode expectation should name valid values")
+
+		local messages, report = captureMessages()
+		capture.validateScene("captures/test_scene.luau", scene, report)
+		assert(#messages == 1, `expected one reported mode violation, got {#messages}`)
+		assert(messages[1]:find("[CAPTURE_SCHEMA]", 1, true) ~= nil, messages[1])
+		assert(messages[1]:find("mode", 1, true) ~= nil, "reported violation should name mode")
+
+		scene = validScene()
+		scene.mode = 4
+		issues = CaptureScene.validate(scene)
+		assert(#issues == 1 and issues[1].code == "CAPTURE_SCHEMA", "non-string mode accepted")
 	end)
 
 	test("converts spline arrays to CameraRig keys with target xyz fields and default fov", function()
