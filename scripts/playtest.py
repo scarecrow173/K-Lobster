@@ -1,0 +1,304 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["mcp>=1.12,<2"]
+# ///
+"""Plan ordered teams, replay game policies, or attach one policy to a Studio client."""
+import argparse
+import asyncio
+import hashlib
+import itertools
+import json
+import re
+import subprocess
+from collections import defaultdict
+from pathlib import Path
+
+from play_studio import connect
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save(path, data):
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    temp.replace(path)
+
+
+def plan(folder, config):
+    roles = config["roles"]
+    names = config["personas"]
+    if not roles or len(set(roles)) != len(roles) or not names or len(set(names)) != len(names):
+        raise ValueError("expected distinct roles and persona IDs")
+    if any(not re.fullmatch("[A-Za-z0-9_-]+", token) for token in roles + names):
+        raise ValueError("use simple persona and role IDs")
+    profiles = {name: read(folder / f"{name}.json") for name in names}
+    for team in itertools.product(names, repeat=len(roles)):
+        for index, offset in enumerate(config["offsets"]):
+            yield dict(id="-".join((*team, str(index))), offset=offset,
+                       team=dict(zip(roles, team)), players=dict(zip(roles, (profiles[n] for n in team))))
+
+
+def summary(records):
+    groups = defaultdict(list)
+    for trial, result in records:
+        team = trial["team"]
+        groups["all"].append(result)
+        groups["team/" + "/".join(team.values())].append(result)
+        for role, name in team.items():
+            groups[f"{role}/{name}"].append(result)
+        for name in set(team.values()):
+            groups[f"persona/{name}"].append(result)
+    report = {}
+    for key, rows in sorted(groups.items()):
+        clears = sum(r["clear"] for r in rows)
+        hits = sum(r["hits"] for r in rows)
+        stats = dict(rounds=len(rows), clears=clears, goalRate=clears / len(rows),
+                     meanScore=sum(r["score"] for r in rows) / len(rows), hits=hits)
+        if all("hazards" in r for r in rows):
+            hazards = sum(r["hazards"] for r in rows)
+            stats.update(hazards=hazards, hitRate=hits / hazards)
+        report[key] = stats
+    return report
+
+
+def replay(folder, config, trials, out, baseline):
+    sources = [folder / name for name in config["sources"]]
+    hashes = {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
+    manifest = dict(trials=trials, sources=hashes)
+    manifest_file = out / "manifest.json"
+    if manifest_file.exists() and read(manifest_file) != manifest:
+        raise ValueError("inputs changed; choose a new run name")
+    if baseline and read(baseline / "manifest.json")["trials"] != trials:
+        raise ValueError("different trial plans")
+    save(manifest_file, manifest)
+
+    def result(directory, trial):
+        row = read(directory / (trial["id"] + ".json"))
+        if (row["id"] != trial["id"] or type(row["clear"]) is not bool or not row["events"]
+                or row["hazards"] <= 0 or not 0 <= row["hits"] <= row["hazards"]
+                or row["score"] < 0):
+            raise ValueError(f"invalid result for {trial['id']}")
+        return row
+
+    pending = []
+    for trial in trials:
+        try:
+            result(out, trial)
+        except (FileNotFoundError, KeyError, ValueError, TypeError):
+            pending.append(trial)
+    if pending:
+        save(out / "pending.json", pending)
+        subprocess.run(["lune", "run", folder / config["driver"], out / "pending.json", out], check=True)
+        save(out / "pending.json", [])
+    rows = [(t, result(out, t)) for t in trials]
+    report = summary(rows)
+    save(out / "summary.json", report)
+    print("replay", report["all"])
+    if baseline:
+        before = summary([(t, result(baseline, t)) for t in trials])
+        delta = {k: {metric: v - before[k][metric] for metric, v in group.items()}
+                 for k, group in report.items()}
+        save(out / "comparison.json", dict(baseline=baseline.name, delta=delta))
+        print("delta", delta["all"])
+
+
+def studio_results(trials, out):
+    completed, pending, feedback = [], [], {}
+    for trial in trials:
+        run = out / trial["id"]
+        roles = trial["team"]
+        try:
+            seats = {role: read(run / f"{role}.json") for role in roles}
+            if any(len({s[k] for s in seats.values()}) != len(roles) for k in ("client", "player")):
+                raise ValueError("duplicate client or player")
+            common = []
+            for role, seat in seats.items():
+                view = seat["result"]
+                if (seat["trial"] != trial or seat.get("error") or view["solo"] or view["role"] != role
+                        or view["status"] not in ("Failed", "Clear") or not seat["events"]):
+                    raise ValueError(f"invalid {role} play")
+                hits = sum(e["value"] for e in seat["events"] if e["kind"] == "damage")
+                common.append((view["status"], view["elapsed"], view["score"], view["lives"], hits))
+            if len(set(common)) != 1:
+                raise ValueError("clients disagree")
+            status, elapsed, score, lives, hits = common[0]
+            completed.append(dict(id=trial["id"], status=status, clear=status == "Clear",
+                                  elapsed=elapsed, score=score, lives=lives, hits=hits))
+        except (OSError, KeyError, ValueError, TypeError) as exc:
+            pending.append(dict(id=trial["id"], reason=str(exc) if run.exists() else "not started"))
+            continue
+        for role, seat in seats.items():
+            path = run / f"{role}.feedback.json"
+            if not path.exists():
+                continue
+            note = read(path)
+            times = [e["at"] for e in seat["events"]]
+            if (note["role"] != role or note["persona"] != roles[role] or not note["observation"]
+                    or not note["suggestion"] or not note["evidenceSeconds"]
+                    or any(not any(abs(t - at) < 0.05 for at in times) for t in note["evidenceSeconds"])):
+                raise ValueError(f"unsubstantiated feedback: {path}")
+            feedback[f"{trial['id']}/{role}"] = note
+    by_id = {t["id"]: t for t in trials}
+    totals = summary([(by_id[row["id"]], row) for row in completed])
+    return dict(completed=completed, pending=pending, feedback=feedback, summary=totals)
+
+
+def live_report(trials, out, baseline=None):
+    report = studio_results(trials, out)
+    completed = report["completed"]
+    if baseline:
+        prior = studio_results(trials, baseline)
+        if not completed or {r["id"] for r in prior["completed"]} != {r["id"] for r in completed}:
+            raise ValueError("only compare identical non-empty sets of completed Studio trials")
+        report["baseline"] = baseline.name
+        report["delta"] = {key: {name: v - prior["summary"][key][name] for name, v in group.items()}
+                           for key, group in report["summary"].items()}
+    save(out / "studio.json", report)
+    print(f"Studio: {len(completed)} complete, {len(report['pending'])} pending, {len(report['feedback'])} feedback files")
+    return report
+
+
+def worker_specs(args, folder, trial, out):
+    roles = list(trial["team"])
+    if len(args.clients) != len(roles) or len(set(args.clients)) != len(roles):
+        raise ValueError("supply a distinct client ID for each role in plan order")
+    run = out / trial["id"]
+    run.mkdir(exist_ok=True)
+    for role, client in zip(roles, args.clients):
+        if not re.fullmatch("[a-zA-Z0-9-]+", client):
+            raise ValueError("invalid client ID")
+        name = trial["team"][role]
+        spec = run / f"{role}.md"
+        if spec.exists() or (run / f"{role}.ready").exists():
+            raise ValueError("choose a new run name for new dispatches")
+        spec.write_text(
+            f"Read {args.worker_guide.resolve().as_posix()} before anything else.\n"
+            f"Goal: play {args.game} as {role} using {folder.as_posix()}/{name}.json. "
+            "Read that persona and .apm/skills/studio-connect/SKILL.md. The local multiplayer "
+            "session is already running. Do not change Studio, code or git. Run only your seat "
+            "with a 330 second timeout. Your client executes the persona policy in real time.\n"
+            f"mise run playtest -- seat {args.game} {args.run} --trial {args.trial} --role {role} --client {client}\n"
+            f"Read only your own {run.as_posix()}/{role}.json and {role}.png. "
+            f"Write {run.as_posix()}/{role}.feedback.json as UTF-8 JSON with keys "
+            f'role ("{role}"), persona ("{name}"), observation, evidenceSeconds (array of actual numeric event times), suggestion. '
+            "Write in Japanese. Describe your role's experience from these events only, not human data. "
+            "Never inspect partner reports. If the command fails, report the error instead of inventing feedback. "
+            "Report the file path and result via worker_done.\n"
+            "Placement: this machine (local), the user named it.\n", encoding="utf-8")
+        print(spec)
+
+
+def quote(value):
+    return json.dumps(value, ensure_ascii=False)
+
+
+async def live(args, folder, trial, out):
+    role = args.role
+    if role not in trial["players"]:
+        raise ValueError("unknown role")
+    def module(name):
+        source = (folder / f"{name}.luau").read_text(encoding="utf-8")
+        return f"(function()\n{source}\nend)()"
+
+    run = out / trial["id"]
+    run.mkdir(exist_ok=True)
+    marker = run / f"{role}.ready"
+    if marker.exists() and args.mode != "collect":
+        raise ValueError("already armed; use a fresh run and clients")
+    token = quote(f"{args.run}/{trial['id']}")
+    prefix = (f'local r=game.ReplicatedStorage; local v=r[{quote(args.view)}]:Invoke(); '
+              f'assert(v.role=={quote(role)} and not v.solo,"wrong seat"); ')
+    persona = quote(quote(trial["players"][role]))
+    code = (f'local p=game.HttpService:JSONDecode({persona}); local start={module("client")}; '
+            f'return start(v.role,p,{trial["offset"]},{module("policy")},{token})')
+    async with connect() as call:
+        async def execute(body):
+            return await call("execute_luau", studio_id=args.client, datamodel_type="Client", code=prefix + body)
+
+        if args.mode == "collect":
+            seat = read(marker)
+            if seat["trial"] != trial or seat["client"] != args.client:
+                raise ValueError("not the original client or trial")
+            player = seat["player"]
+        else:
+            player = await execute(code)
+            if not re.fullmatch(r"Player\d+", player):
+                raise ValueError(f"failed to arm {role}: {player}")
+            save(marker, dict(client=args.client, player=player, trial=trial))
+        if args.mode == "seat" and role == next(iter(trial["team"])):
+            markers = [run / f"{seat}.ready" for seat in trial["team"]]
+            while not all(m.exists() for m in markers):
+                await asyncio.sleep(0.5)
+            seats = [read(m) for m in markers]
+            if len({s["player"] for s in seats}) != len(seats) or any(s["trial"] != trial for s in seats):
+                raise ValueError("inconsistent seats")
+            started = await execute('local b=r.__K_LOBSTER_AGENT; for _,x in {true,false} do '
+                                    f'assert(b:Invoke("dispatch",{quote(args.restart)},x),"rejected") end; return "started"')
+            if started != "started":
+                raise RuntimeError(started)
+        while True:
+            text = await execute(f'assert(r.PlayLog:GetAttribute("Trial")=={token},"different trial"); '
+                                 'return if r.PlayLog.Value=="" then "waiting" else r.PlayLog.Value')
+            if text != "waiting":
+                break
+            await asyncio.sleep(2)
+        data = json.loads(text)
+        if data.get("error") or data["player"] != player or data["result"]["role"] != role or not data["events"]:
+            raise ValueError(str(data.get("error") or "invalid run"))
+        path = run / f"{role}.json"
+        save(path, dict(trial=trial, client=args.client, **data))
+        image = await call("screen_capture", studio_id=args.client, capture_id=f"KL-{out.name}-{role}")
+        (run / f"{role}.png").write_bytes(image)
+        if args.mode == "seat":
+            for _ in range(20):
+                if all((run / f"{seat}.png").exists() for seat in trial["team"]):
+                    break
+                await asyncio.sleep(0.5)
+        print(path, data["result"])
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=["plan", "replay", "specs", "seat", "collect", "report"])
+    parser.add_argument("game")
+    parser.add_argument("run")
+    parser.add_argument("--baseline")
+    parser.add_argument("--trial", type=int, default=0)
+    parser.add_argument("--role")
+    parser.add_argument("--client")
+    parser.add_argument("--clients", nargs="+", default=[])
+    parser.add_argument("--worker-guide", type=Path)
+    args = parser.parse_args()
+    for slug in [args.game, args.run, args.baseline or "none"]:
+        if not re.fullmatch("[A-Za-z0-9_-]+", slug):
+            parser.error("use a simple name")
+    folder = Path("games") / args.game / "playtest"
+    config = read(folder / "config.json")
+    trials = list(plan(folder, config))
+    if not trials or len({t["id"] for t in trials}) != len(trials):
+        parser.error("empty or ambiguous plan")
+    out = Path("captures/playtest") / args.game / args.run
+    out.mkdir(parents=True, exist_ok=True)
+    if args.mode == "plan":
+        save(out / "plan.json", trials)
+        print(out, len(trials))
+    elif args.mode == "replay":
+        replay(folder, config, trials, out, out.parent / args.baseline if args.baseline else None)
+    elif args.mode == "report":
+        live_report(trials, out, out.parent / args.baseline if args.baseline else None)
+    elif args.mode == "specs":
+        if not args.worker_guide or not args.worker_guide.is_file() or not 0 <= args.trial < len(trials):
+            parser.error("provide --worker-guide and a valid trial index")
+        worker_specs(args, folder, trials[args.trial], out)
+    else:
+        args.view = config["view"]
+        args.restart = config["restart"]
+        if not args.client or not args.role or not 0 <= args.trial < len(trials):
+            parser.error("live commands require --client, --role and a valid --trial index")
+        asyncio.run(asyncio.wait_for(live(args, folder, trials[args.trial], out), 300))
+
+
+if __name__ == "__main__":
+    main()

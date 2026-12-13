@@ -165,6 +165,10 @@ local function laneName(lane: number): string
 	return "中央"
 end
 
+local function isDefense(text: string): boolean
+	return text == "ジャンプ！" or text == "ガード！"
+end
+
 function Hud.update(self: any, snapshot: any)
 	if self.lastLives ~= nil and snapshot.lives < self.lastLives then
 		self.damageToken += 1
@@ -215,16 +219,14 @@ function Hud.update(self: any, snapshot: any)
 	else
 		self.result.Visible = false
 	end
-	if
-		snapshot.timeToImpact > 0 and (snapshot.pingText == "ジャンプ！" or snapshot.pingText == "ガード！")
-	then
+	if snapshot.timeToImpact > 0 and isDefense(snapshot.pingText) then
 		if self.ping.Visible then
 			self.ping.Text = string.format("%s %.1f", snapshot.pingText, snapshot.timeToImpact)
 		end
 	end
 end
 
-function Hud.showPing(self: any, id: number, text: string)
+function Hud.showPing(self: any, id: number, text: string, timeToImpact: number)
 	if id == 0 or text == "" then
 		self.pingToken += 1
 		self.ping.Visible = false
@@ -234,7 +236,8 @@ function Hud.showPing(self: any, id: number, text: string)
 	local token = self.pingToken
 	self.ping.Text = text
 	self.ping.Visible = true
-	task.delay(0.75, function()
+	local defense = isDefense(text)
+	task.delay(Config.pingDuration(if defense then timeToImpact else 0), function()
 		if self.pingToken == token then
 			self.ping.Visible = false
 		end

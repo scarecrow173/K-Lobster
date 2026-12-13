@@ -64,7 +64,7 @@ run = "stylua --check games packages scripts"
 run = "selene games packages scripts"
 
 [tasks.test]
-run = ["lune run scripts/test.luau", "node --test scripts/validate.test.mjs"]
+run = ["lune run scripts/test.luau", "node --test scripts/validate.test.mjs", "uv run scripts/test_playtest.py"]
 
 [tasks.phase]
 description = "Audit a game or advance an approved gate: mise run phase -- sandbox [--advance]"
@@ -125,6 +125,12 @@ run = 'lune run scripts/project.luau serve "{{usage.game}}"'
 [tasks.sourcemap]
 usage = 'arg "<game>" help="Game project"'
 run = 'lune run scripts/project.luau sourcemap "{{usage.game}}"'
+
+[tasks."playtest"]
+run = "uv run scripts/playtest.py"
+
+[tasks."playtest:studio"]
+run = "uv run scripts/play_studio.py"
 
 [tasks.check]
 description = "Generate networking, then check formatting, lint, tests, builds and validation"

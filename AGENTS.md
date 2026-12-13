@@ -19,6 +19,7 @@
 
 - 新しいゲームは手動でディレクトリを作らず、`mise run game:new <name>` で作成する。
 - Studio の起動・MCP 接続、実機テスト、画面確認、撮影の前に [studio-connect](.apm/skills/studio-connect/SKILL.md) を使う。
+- AgentBridge と複数 Worker で遊び方を評価するときは [agentic-playtest](.apm/skills/agentic-playtest/SKILL.md) を使う。
 
 ## Shared Production Foundations
 

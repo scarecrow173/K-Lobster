@@ -133,6 +133,11 @@ return function(test: Test)
 		assert(state.lane == lane, "failed round ignores input")
 	end)
 
+	test("defense cue lasts through impact without stretching ordinary cues", function()
+		assert(Config.pingDuration(1.5) >= 1.5, "early warning vanished")
+		assert(Config.pingDuration(0) == 0.75, "ordinary cue duration changed")
+	end)
+
 	test("rear bot warns only near impact instead of at the telegraph start", function()
 		local state = Round.new()
 		state.rows = {}

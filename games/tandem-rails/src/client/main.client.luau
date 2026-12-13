@@ -166,7 +166,7 @@ Network.Snapshot.On(
 		snapshot.score = score
 		if pingId ~= lastPing then
 			lastPing = pingId
-			hud:showPing(pingId, pingText)
+			hud:showPing(pingId, pingText, timeToImpact)
 			if pingId ~= 0 then
 				local sound = if pingText:find("ガード") then warningSound else pingSound
 				sound:Play()
@@ -176,6 +176,41 @@ Network.Snapshot.On(
 )
 
 local _, cleanupBridge = StudioAdapter.expose(bus)
+if RunService:IsStudio() then
+	local view = Instance.new("BindableFunction")
+	view.Name = "TandemView"
+	view.OnInvoke = function()
+		local nextLane: number? = nil
+		if snapshot.role == "Front" then
+			for _, row in world.rows do
+				local remaining = row.time - snapshot.elapsed
+				if remaining > 0 then
+					if remaining <= 1.5 then
+						nextLane = row.targetLane
+					end
+					break
+				end
+			end
+		end
+		return {
+			role = snapshot.role,
+			solo = snapshot.solo,
+			status = snapshot.status,
+			elapsed = snapshot.elapsed,
+			lives = snapshot.lives,
+			coins = snapshot.coins,
+			score = snapshot.score,
+			lane = snapshot.lane,
+			nextLane = nextLane,
+			attack = if snapshot.role == "Rear" then snapshot.attack else "",
+			ping = if hud.ping.Visible then hud.ping.Text else "",
+		}
+	end
+	view.Parent = ReplicatedStorage
+	script.Destroying:Connect(function()
+		view:Destroy()
+	end)
+end
 script.Destroying:Connect(cleanupBridge)
 
 RunService.RenderStepped:Connect(function(dt)

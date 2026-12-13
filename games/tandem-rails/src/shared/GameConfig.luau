@@ -7,6 +7,9 @@ return table.freeze({
 	LaneWidth = 10,
 	Lives = 5,
 	TelegraphDuration = 1.8,
+	pingDuration = function(timeToImpact: number): number
+		return math.max(0.75, timeToImpact)
+	end,
 	JumpDuration = 0.85,
 	GuardDuration = 0.85,
 	Cooldown = 1.1,
