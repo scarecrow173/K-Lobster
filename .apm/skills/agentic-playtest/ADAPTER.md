@@ -77,6 +77,13 @@ live では OpenJev を GPU 専用にし、上位の llama.cpp は `-ngl 0` の 
 mise run playtest -- agent tandem-rails openjev-live --preset local-hierarchical --variant Hybrid --trial 10 --encoding raw --port 18089 --openjev build/openjev
 ```
 
+`--decider` は検証済みのローカル decision bundle を下位採点に使う。bundle は `<id>/model` と `<id>/model.verify.json` (`verified: true`) を持ち、d3-* は共有の `build/deciders/d3/venv`、それ以外は bundle 内の `venv` で実行する。重みだけでなく bundle 内の Python コードも実行するため、検証済みで信頼したローカル model code だけを置く。Hugging Face へ再取得しないよう `HF_HUB_OFFLINE=1` で実行する。Strands は base を Hub id で解決するため `HF_HOME=build/deciders/strands/hf-cache` を設定する。CLM と d3-flash は NF4 (4bit) で読む。
+
+```sh
+HF_HUB_OFFLINE=1 mise run playtest -- agent tandem-rails d3-nano-live --preset local-hierarchical --variant Hybrid --trial 10 --encoding raw --port 18089 --decider build/deciders/d3-nano
+HF_HUB_OFFLINE=1 build/deciders/d3/venv/Scripts/python.exe scripts/play_probe.py games/tandem-rails/playtest "$ref" build/d3-nano-01.json --decider build/deciders/d3-nano
+```
+
 `--prewarm-choice` は実時間かつ別ポートの llama.cpp 下位採点だけに使う opt-in。待ち時間の一部で合成 warmup を実行するため、余分なエネルギーと GPU 時間を使う。実際のターンや席のデータは早送りしない。warmup が期限を超えると、そのターンは missed deadline になる。
 
 速度計測はローカル階層型で --defer-assessment を付ける。result.json と席別ログを保存し、体験評価は行わない。同じ条件でフラグを外すと評価を実行する。mise exec -- python scripts/play_latency.py <試行ディレクトリ> で期限超過数と期限内のみの中央値・p95を確認する。

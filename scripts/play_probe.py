@@ -12,6 +12,7 @@ from pathlib import Path
 
 import play_choice
 import play_contract
+import play_decider
 import play_nanojev
 from play_agent import LocalModel
 from play_pipe import exchange
@@ -53,6 +54,7 @@ def main():
     parser.add_argument("output", type=Path)
     models = parser.add_mutually_exclusive_group()
     models.add_argument("--nanojev", type=Path)
+    models.add_argument("--decider", type=Path, help="offline local bundle; run with its environment")
     models.add_argument("--openjev", type=Path, help="local OpenJev artifact; run in its inference environment")
     parser.add_argument("--port", type=int, default=18087)
     args = parser.parse_args()
@@ -62,7 +64,11 @@ def main():
     events = play_contract.load(args.folder, trial["team"])
     rules = (args.folder / "agent.txt").read_text(encoding="utf-8")
     with ExitStack() as stack:
-        if args.openjev:
+        if args.decider:
+            started = time.perf_counter()
+            score = play_decider.scorer(args.decider)
+            runtime = dict(weights=args.decider.name, loadSeconds=time.perf_counter() - started)
+        elif args.openjev:
             if not (args.openjev / "manifest.json").is_file():
                 parser.error("--openjev requires a local model directory with manifest.json")
             from openjev.runtime.engine import DecisionEngine
@@ -95,7 +101,8 @@ def main():
                     raise ValueError(f"invalid distribution at case {i} ({encoding})")
                 action = max(probs, key=probs.get)
                 rows.append(dict(index=i, role=role, event=request["event"], encoding=encoding,
-                                 reference=reference, selected=action, probabilities=probs, ms=round(ms, 3)))
+                                 reference=reference, selected=action, probabilities=probs, ms=round(ms, 3),
+                                 budgetMs=request["budget"] * 1000))
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("x", encoding="utf-8") as file:
             json.dump(dict(reference=str(args.reference), runtime=runtime, events=events, rows=rows), file,

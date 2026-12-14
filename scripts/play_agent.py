@@ -11,6 +11,7 @@ from pathlib import Path
 
 import play_choice
 import play_contract
+import play_decider
 import play_nanojev
 import play_openjev
 import play_worker
@@ -248,7 +249,12 @@ def run_session(args, folder, trial, out, exchange, stack):
     runtime = local.describe() if args.brain == "local" else {"weights": "Worker"}
     choice_port = args.choice_port or args.port
     scorer = None
-    if args.openjev:
+    if args.decider:
+        meta = play_contract.read(args.decider / "model.verify.json")
+        if not meta.get("verified"):
+            raise ValueError("expected verified local bundle")
+        runtime["classifier"] = dict(weights=meta["repo"], revision=meta["revision"], bundle=args.decider.name)
+    elif args.openjev:
         manifest_hash = hashlib.sha256((args.openjev / "model" / "manifest.json").read_bytes()).hexdigest()
         runtime["classifier"] = dict(weights="OpenJev", execution="expanded", manifestSha256=manifest_hash)
     elif args.nanojev:
@@ -265,10 +271,12 @@ def run_session(args, folder, trial, out, exchange, stack):
         protocol.update((folder / "decision.json").read_bytes())
         protocol.update(Path(play_contract.__file__).read_bytes())
         runtime["encoding"] = args.encoding
-    if args.openjev or args.nanojev:
+    if args.openjev or args.nanojev or args.decider:
         protocol.update(Path(play_nanojev.__file__).read_bytes())
     if args.openjev:
         protocol.update(Path(play_openjev.__file__).read_bytes())
+    if args.decider:
+        protocol.update(Path(play_decider.__file__).read_bytes())
     if visual:
         protocol.update((folder / "visual.py").read_bytes())
     for source in (Path(__file__), Path(play_choice.__file__), Path(play_worker.__file__),
@@ -378,9 +386,13 @@ def run_session(args, folder, trial, out, exchange, stack):
     if not (root / "result.json").exists():
         with ExitStack() as playing:
             if args.decision == "choice":
-                if args.openjev or args.nanojev:
+                if args.openjev or args.nanojev or args.decider:
                     started = time.monotonic()
-                    model = play_openjev.OpenJev(args.openjev) if args.openjev else play_nanojev.NanoJev(args.nanojev)
+                    if args.decider:
+                        env = args.decider.parent / "d3" if args.decider.name.startswith("d3-") else args.decider
+                        model = play_nanojev.ChoiceProcess(env, play_decider.__file__, args.decider / "model")
+                    else:
+                        model = play_openjev.OpenJev(args.openjev) if args.openjev else play_nanojev.NanoJev(args.nanojev)
                     playing.callback(model.close)
                     scorer = model.score
                     write(root / "startup.json", dict(loadAndWarmupSeconds=time.monotonic() - started))

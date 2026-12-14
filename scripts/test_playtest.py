@@ -730,6 +730,21 @@ class PlaytestTest(unittest.TestCase):
         self.assertEqual(2, result.returncode)
         self.assertIn("not allowed with argument", result.stderr)
 
+    def test_cli_rejects_decider_with_choice_port_and_direct(self):
+        script = Path(__file__).with_name("playtest.py")
+        cases = [
+            ["--decision", "direct", "--decider", "bundle"],
+            ["--decision", "choice", "--choice-port", "18087", "--decider", "bundle"],
+        ]
+        for extra in cases:
+            with self.subTest(extra=extra):
+                result = subprocess.run(
+                    [sys.executable, str(script), "agent", "tandem-rails", "x", *extra],
+                    capture_output=True, text=True)
+                self.assertEqual(2, result.returncode)
+                self.assertIn("--nanojev/--openjev/--decider requires a hierarchical agent, without --choice-port",
+                              result.stderr)
+
     def test_realtime_pending_strategy_and_stale_update(self):
         entered, release = Event(), Event()
 

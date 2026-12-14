@@ -377,6 +377,7 @@ def main():
     models = parser.add_mutually_exclusive_group()
     models.add_argument("--nanojev", type=Path, help="local NanoJev unified-games-v1 bundle with venv")
     models.add_argument("--openjev", type=Path, help="OpenJev bundle with model and venv")
+    models.add_argument("--decider", type=Path, help="trusted local decision model bundle")
     parser.add_argument("--clock", choices=("paused", "realtime"))
     parser.add_argument("--model", default="local")
     args = parser.parse_args()
@@ -423,12 +424,13 @@ def main():
     if args.defer_assessment and (args.mode != "agent" or args.brain != "local" or args.decision != "choice" or args.baseline):
         parser.error("--defer-assessment requires local hierarchical play without baseline")
     if args.prewarm_choice and (args.mode != "agent" or args.decision != "choice" or args.clock != "realtime"
-                                or args.nanojev or args.openjev or (args.brain == "local" and args.choice_port in (None, args.port))):
+                                or args.nanojev or args.openjev or args.decider
+                                or (args.brain == "local" and args.choice_port in (None, args.port))):
         parser.error("--prewarm-choice requires a separate realtime llama.cpp scorer")
     if args.encoding == "semantic" and (args.mode != "agent" or args.decision != "choice"):
         parser.error("semantic encoding requires a hierarchical agent")
-    if (args.nanojev or args.openjev) and (args.mode != "agent" or args.decision != "choice" or args.choice_port is not None):
-        parser.error("--nanojev/--openjev requires a hierarchical agent, without --choice-port")
+    if (args.nanojev or args.openjev or args.decider) and (args.mode != "agent" or args.decision != "choice" or args.choice_port is not None):
+        parser.error("--nanojev/--openjev/--decider requires a hierarchical agent, without --choice-port")
     config = read(folder / "config.json")
     if args.variant and args.variant not in config.get("variants", {}):
         parser.error(f"unknown variant; choose from {list(config.get('variants', {}))}")
