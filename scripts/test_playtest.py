@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["mcp>=1.12,<2"]
+# dependencies = ["mcp>=1.12,<2", "pillow>=11"]
 # ///
 import asyncio
 import io
@@ -13,11 +13,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from play_agent import TEXT, compare, obj, validate
-from play_choice import distribution
+from PIL import Image
+
+from play_agent import TEXT, compare, load_visual, obj, validate, visual_input
+from play_choice import ChoiceRuntime, distribution
 from play_pipe import exchange
 from play_worker import Mailbox, next_question, publish
-from playtest import live, live_report, plan, replay, summary
+from playtest import PRESETS, live, live_report, plan, replay, resolve_preset, summary
 
 
 class PlaytestTest(unittest.TestCase):
@@ -419,6 +421,95 @@ class PlaytestTest(unittest.TestCase):
                 publish(target, {"ok": True})
             self.assertEqual(2, calls)
             self.assertEqual({"ok": True}, json.loads(target.read_text(encoding="utf-8")))
+
+
+    def test_agent_presets_resolve_and_reject_conflicting_overrides(self):
+        for preset, expected in PRESETS.items():
+            args = SimpleNamespace(mode="agent", preset=preset, brain=None, decision=None, clock=None)
+            resolve_preset(args)
+            self.assertEqual(expected, (args.brain, args.decision, args.clock, args.observation))
+
+        args = SimpleNamespace(mode="agent", preset=None, brain=None, decision=None, clock=None)
+        resolve_preset(args)
+        self.assertEqual(("local", "direct", "paused", "data"),
+                         (args.brain, args.decision, args.clock, args.observation))
+
+        for field, value in (("brain", "worker"), ("decision", "choice"), ("clock", "realtime")):
+            args = SimpleNamespace(mode="agent", preset="worker-direct", brain=None, decision=None, clock=None)
+            setattr(args, field, value)
+            with self.subTest(conflict=field), self.assertRaises(ValueError):
+                resolve_preset(args)
+        args = SimpleNamespace(mode="replay", preset="worker-direct", brain=None, decision=None, clock=None)
+        with self.assertRaises(ValueError):
+            resolve_preset(args)
+
+    def test_visual_renderer_draws_all_events_without_using_hidden_cues(self):
+        visual = load_visual(Path('games/tandem-rails/playtest'))
+        req = {'role':'Front','actions':['Wait'],'view':{'nextLane':'Left'},'question':'hidden'}
+        path = Path('frame.png')
+        self.assertEqual(visual_input(req,path,False),dict(role='Front',actions=['Wait'],image=str(path.resolve())))
+        self.assertEqual(visual_input(req,path,True)['view'],req['view'])
+        self.assertEqual(visual.ping_name('ジャンプ！'),'Jump')
+        self.assertEqual(visual.ping_name('ガード！'),'Guard')
+        base = dict(elapsed=12.3, lives=4, score=1250, level=3, combo=2,
+                    lane="Center", course="Steady", segment=1)
+        offers = {
+            "Risk": dict(level=4, coinsPerNormalRow=2, healingRows=0),
+            "Steady": dict(level=3, coinsPerNormalRow=1, healingRows=1),
+            "Recover": dict(level=2, coinsPerNormalRow=1, healingRows=2),
+        }
+
+        def request(role, event, **extra):
+            return dict(role=role, event=event, view=dict(base, **extra))
+
+        cases = [
+            ("start", dict(role="Front", event="start", view=dict(elapsed=0, lives=5, score=0,
+                                                                   level=3, combo=0, lane="Center"))),
+            ("track", request("Front", "track", nextLane="Left", bonusLane="Right", recoveryLane="Center")),
+            ("return", request("Front", "return", returnAt=18.5)),
+            ("steer", request("Rear", "steer", ping="← 左")),
+            ("cat-tackle", request("Rear", "cat", attack="Tackle")),
+            ("cat-punch", request("Rear", "cat", attack="Punch")),
+            ("defend", request("Front", "defend", ping="ジャンプ", secondsLeft=1.2)),
+            ("vote", request("Rear", "vote", offers=offers)),
+            ("choose", request("Front", "choose", offers=offers, preference="Recover")),
+        ]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for name, req in cases:
+                path = root / f"{name}.png"
+                self.assertIsNone(visual.render(path, "Hybrid", req), name)
+                with Image.open(path) as image:
+                    self.assertEqual((960, 540), image.size, name)
+                    self.assertEqual("PNG", image.format, name)
+
+            front = cases[1][1]
+            front_hidden = dict(front, view=dict(front["view"], attack="Punch"))
+            visual.render(root / "front.png", "Hybrid", front)
+            visual.render(root / "front-hidden.png", "Hybrid", front_hidden)
+            self.assertEqual((root / "front.png").read_bytes(), (root / "front-hidden.png").read_bytes())
+
+            rear = cases[4][1]
+            rear_hidden = dict(rear, view=dict(rear["view"], nextLane="Left", bonusLane="Right",
+                                               recoveryLane="Center", returnAt=18.5))
+            visual.render(root / "rear.png", "Hybrid", rear)
+            visual.render(root / "rear-hidden.png", "Hybrid", rear_hidden)
+            self.assertEqual((root / "rear.png").read_bytes(), (root / "rear-hidden.png").read_bytes())
+
+
+    def test_choice_uses_strategy_and_does_not_rewrite_model_action(self):
+        plans = iter(['first','second'])
+        def classify(rules, strategy, request):
+            return {'Wait':.9, 'Go':.1} if strategy=='first' else {'Wait':.1,'Go':.9}
+        runtime = ChoiceRuntime(0,'rules',False,lambda *args:next(plans),classify)
+        self.addCleanup(runtime.close)
+        runtime.start(['seat'])
+        req = dict(role='seat',view={'elapsed':1},actions=['Go','Wait'])
+        self.assertEqual(runtime.act(req,[])['action'],'Wait')
+        self.assertEqual(runtime.act(dict(req,replan=True),[])['action'],'Go')
+        runtime.scorer = lambda *args: {'Unknown':1.0}
+        with self.assertRaises(ValueError):
+            runtime.act(req,[])
 
     @staticmethod
     def write_seat(run: Path, trial, role: str, client: str, score: int = 100):

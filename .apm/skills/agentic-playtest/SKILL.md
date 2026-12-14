@@ -18,6 +18,36 @@ description: K-Lobster で AgentBridge と複数 Worker を使い、Tandem Rails
 
 [PREFER §3・付録B](https://arxiv.org/html/2610.19213) の軌跡、総合と12軸の独立評価、改善目標、再評価を採用。ここではモデル自身が席別の目標と方向を選ぶ。目標軸が指定方向に変化し、総合も上がったときに限り改善候補とする。論文の他ゲームを使った回帰モデルや反復採点の中央値は使っていない。原論文の実験の再現ではない。
 
+## プリセット
+
+`mise run playtest -- agent tandem-rails demo --variant Hybrid --trial 10 --preset worker-visual` のように1試行ずつ指定する。プリセット使用時は `--brain` `--decision` `--clock` を併記しない。
+
+| プリセット | 判断 | 観測・時計 |
+|---|---|---|
+| `autoplay` | 従来の固定操作を1試行 | データ・固定ステップ。出力は replay 形式 |
+| `local-direct` | ローカルLLM | データ・停止 |
+| `worker-direct` | 席別Worker | データ・停止 |
+| `local-hierarchical` | ローカルLLM → Choice | データ・実時間の入力期限 |
+| `worker-hierarchical` | Worker → Choice | データ・実時間の入力期限 |
+| `worker-visual` | 席別Worker | 画像と選択可能な操作・停止 |
+| `worker-visual-hierarchical` | Worker → Choice | 上位は画像＋データ、下位はデータ・実時間の入力期限 |
+
+Worker を使うときは実行開始後、生成された `workers/<role>/spec.md` をそれぞれ別のローカルOrca Workerへ `orca orchestration worker-start --environment local --worktree current --agent devin --spec-file <spec.md>` で渡す。画像対応の Worker は質問にある自席の PNG を開く。`frames/` はゲーム別 `visual.py` が Lune の観測から描いた図であり、Studio のスクリーンショットではない。直接操作中の Worker には状態の数値や相手の観測を別途送らない。評価時は自席の軌跡を参照する。画像＋データ方式では初期戦略と更新時に画像を渡す。実時間の入力に遅れた場合とモデルが Wait を選んだ場合を `missedDeadline` で区別する。
+
+### ローカルの下位モデル
+
+既定は llama.cpp の1トークン採点。代わりに `--nanojev build/nanojev` を指定すると [C-Tianyu/NanoJev](https://huggingface.co/C-Tianyu/NanoJev/tree/unified-games-v1) の Choice ヘッドで候補全体を一括採点する。Jev のアカウントは不要。CUDA と BF16 に対応する GPU が必要。`local-hierarchical` は上位用に llama.cpp も起動する。`worker-hierarchical` と `worker-visual-hierarchical` は NanoJev 選択時に llama.cpp 不要。
+
+以下は Windows の準備例。公開モデルの Python 実装を実行するため使用する版を確認する。
+
+```sh
+uv venv build/nanojev/venv --python 3.14
+uv pip install --python build/nanojev/venv/Scripts/python.exe torch==2.14.0 --torch-backend=auto
+uv pip install --python build/nanojev/venv/Scripts/python.exe transformers==5.17.0 safetensors==0.8.0 numpy==2.5.3
+uvx --from huggingface-hub hf download C-Tianyu/NanoJev --revision 047b927b30882a1138fc504821b82ac145a4b81a --local-dir build/nanojev/model --include 'best.safetensors' 'config.json' 'backbone_config/*' 'tokenizer/*' 'source/scripts/predict_toy_decisions.py' 'source/scripts/train_toy_decisions.py' 'source/LICENSE'
+mise run playtest -- agent tandem-rails nano --variant Hybrid --trial 10 --preset local-hierarchical --nanojev build/nanojev
+```
+
 ## 判断と時計の選択
 
 - `--brain local`（既定）と `--brain worker` は、直接操作または戦略更新とプレイ後の評価を担当する。`--decision direct`（既定）は判断ごとに時計を止める。Worker Direct にはローカル推論サーバー不要。

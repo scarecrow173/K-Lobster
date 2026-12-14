@@ -1,5 +1,6 @@
 """Local model calls for one seat at a time. No policy or cross-seat conversation."""
 import hashlib
+import importlib.util
 import json
 import math
 import time
@@ -8,6 +9,7 @@ from http.client import HTTPConnection
 from pathlib import Path
 
 import play_choice
+import play_nanojev
 import play_worker
 from play_feedback import replay_notes
 
@@ -85,14 +87,20 @@ class WorkerModel:
         return answer
 
 
-def worker_brief(path, role):
+def worker_brief(path, role, observation="data"):
     command = f'python scripts/play_worker.py "{path.as_posix()}"'
+    visual = "" if observation == "data" else """
+For every gameplay or strategy request with an image, OPEN that exact PNG using view_image
+before replying. It shows your own Lune simulator view, not Roblox Studio. You may inspect
+only those provided images, including your own referenced images during assessment.
+The program executes a separate local classifier in hierarchical mode; do not run it yourself.
+"""
     return f"""Play as the {role} seat in this ongoing local game until done, then report via worker_done.
 You are a player, not a developer. Read only your own questions using this command from the repository root:
 {command}
 Each question has a unique id. Choose every answer yourself from your observations and persona.
 Do not automate choices, inspect files or code, ask another model, communicate outside the game,
-launch other workers, run tests, open Studio or edit the repository.
+launch other workers, run tests, open Studio or edit the repository. {visual}
 For an action reply run this with the actual id, action and short Japanese public intent:
 {command} ID ACTION "INTENT"
 For a strategy or post-game assessment reply use the exact JSON object requested by schema:
@@ -112,7 +120,23 @@ def seat(trial, role):
                 reaction=trial["players"][role]["reaction"] + trial["offset"], mode=trial["variant"])
 
 
-def decide(model, rules, trial, request, history):
+def visual_input(request, image, mixed):
+    if mixed:
+        return dict(request, image=str(image.resolve()))
+    return dict(role=request["role"], actions=request["actions"], image=str(image.resolve()))
+
+
+def load_visual(folder):
+    source = folder / "visual.py"
+    if not source.is_file():
+        raise ValueError(f"visual presets require {source}")
+    spec = importlib.util.spec_from_file_location("game_visual", source)
+    adapter = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(adapter)
+    return adapter
+
+
+def decide(model, rules, trial, request, history, image=None):
     role = request["role"]
     options = request["actions"]
     if (not isinstance(options, list) or not options or not all(isinstance(x, str) for x in options)
@@ -123,7 +147,11 @@ def decide(model, rules, trial, request, history):
               "previous outcomes, risk and displayed rewards. No other player state is available. "
               "Return JSON action and a short public intent (one Japanese phrase, no reasoning).\n" + rules)
     recent = [dict(view=t["view"], event=t["event"], action=t["action"]) for t in history[-4:]]
-    data = dict(player=seat(trial, role), recent=recent, current=request)
+    if image:
+        prompt += "\nRead the attached frame with view_image. Your observation is the image, not a text state."
+        recent = [dict(action=t["action"], intent=t["intent"]) for t in history[-4:]]
+    data = dict(player=seat(trial, role), recent=recent,
+                current=visual_input(request, image, False) if image else request)
     start = time.monotonic()
     answer = model.ask(prompt, data, obj(action=dict(type="string", enum=options), intent=TEXT), 128, temperature=0.6)
     return dict(**request, **answer, inferenceSeconds=round(time.monotonic() - start, 3))
@@ -144,6 +172,9 @@ def assess(model, rules, player, turns, outcome):
                      nextLives=turns[i]["view"]["lives"] if i < len(turns) else outcome["lives"])
                 for i, t in enumerate(turns, 1)]
     data = dict(player=player, trajectory=evidence, outcome=outcome)
+    for item, turn in zip(evidence, turns):
+        if "frame" in turn:
+            item["frame"] = turn["frame"]
     prompt = ("この席のペルソナとして、自席の記録だけを根拠に日本語で評価。実際の画面や人の感情は推測しない。"
               "missedDeadline=trueは時間切れで、プレイヤーが選んだ待機ではない。"
               "scoreは1（低い）〜5（高い）。turnは根拠となる自席のid。commentはその場の行動に即した短い感想。\n" + rules)
@@ -213,14 +244,22 @@ def run_session(args, folder, trial, out, exchange, stack):
     local = LocalModel(args.port, args.model)
     runtime = local.describe() if args.brain == "local" else {"weights": "Worker"}
     choice_port = args.choice_port or args.port
-    if args.decision == "choice":
+    scorer = None
+    if args.nanojev:
+        runtime["classifier"] = dict(weights="NanoJev/unified-games-v1", sha256=play_nanojev.WEIGHTS)
+    elif args.decision == "choice":
         runtime["classifier"] = LocalModel(choice_port, "choice").describe()
+    visual = load_visual(folder) if args.observation != "data" else None
     protocol = hashlib.sha256()
+    if args.nanojev:
+        protocol.update(Path(play_nanojev.__file__).read_bytes())
+    if visual:
+        protocol.update((folder / "visual.py").read_bytes())
     for source in (Path(__file__), Path(play_choice.__file__), Path(play_worker.__file__),
                    folder / "agent.luau", folder / "agent.txt"):
         protocol.update(source.read_bytes())
     identity = dict(trial=trial, model=args.model if args.brain == "local" else "worker", runtime=runtime, driver="agent-lune",
-                    brain=args.brain, decision=args.decision, clock=args.clock,
+                    brain=args.brain, decision=args.decision, clock=args.clock, observation=args.observation,
                     protocol=protocol.hexdigest())
     game = {name: hashlib.sha256((folder / name).read_bytes()).hexdigest()
             for name in json.loads((folder / "config.json").read_text(encoding="utf-8"))["sources"]
@@ -233,6 +272,7 @@ def run_session(args, folder, trial, out, exchange, stack):
     histories = {role: [] for role in trial["team"]}
     models = {}
     choice = None
+    intro = None
     prefix = {}
     manifest = dict(identity=identity, game=game, baseline=args.baseline)
     if args.resume_from:
@@ -240,7 +280,8 @@ def run_session(args, folder, trial, out, exchange, stack):
         previous = json.loads((source / "identity.json").read_text(encoding="utf-8"))
         old = previous["identity"]
         if ((source / "result.json").exists() or previous["game"] != game
-                or any(old[key] != identity[key] for key in identity if key != "protocol")):
+                or any(old.get(key, "data" if key == "observation" else None) != identity[key]
+                       for key in identity if key != "protocol")):
             raise ValueError("resume requires an interrupted Worker Direct run with the same game and trial")
         for role in histories:
             log = source / f"{role}.jsonl"
@@ -248,7 +289,20 @@ def run_session(args, folder, trial, out, exchange, stack):
         manifest["restored"] = dict(run=args.resume_from, protocol=old["protocol"],
                                     counts={role: len(rows) for role, rows in prefix.items()})
 
+    def frame(request, index):
+        path = root / "frames" / request["role"] / f"{index:04}.png"
+        path.parent.mkdir(exist_ok=True, parents=True)
+        visual.render(path, trial["variant"], request)
+        return path
+
     def plan(role, request, recent):
+        if visual:
+            if request is None:
+                request = dict(intro, role=role)
+                image = frame(request, 0)
+            else:
+                image = root / request["frame"]
+            request = visual_input(request, image, True)
         data = dict(player=seat(trial, role), current=request,
                     recent=[dict(view=t["view"], action=t["action"]) for t in recent])
         prompt = ("Set a high-level objective and tradeoff priorities for your seat based on your persona, "
@@ -258,17 +312,28 @@ def run_session(args, folder, trial, out, exchange, stack):
         return models[role].ask(prompt, data, obj(objective=TEXT, priorities=TEXT), 256)
 
     def act(request):
+        nonlocal intro
+        if request.get("event") == "start" and "role" not in request:
+            intro = request
+            choice.start(histories)
+            return "Ready"
         role = request["role"]
         history = histories[role]
+        image = None
+        if visual:
+            image = frame(request, len(history) + 1)
+            request = dict(request, frame=image.relative_to(root).as_posix())
         if len(history) < len(prefix.get(role, [])):
             turn = prefix[role][len(history)]
-            if any(turn[key] != value for key, value in request.items()) or turn["action"] not in request["actions"]:
+            if (any(turn.get(key) != value for key, value in request.items() if key != "criteria")
+                    or turn["action"] not in request["actions"]):
                 raise ValueError("cannot restore: seat observation or legal actions changed")
         else:
             if any(len(histories[r]) < len(rows) for r, rows in prefix.items()):
                 raise ValueError("cannot restore: seat order changed")
             turn = (choice.act(request, history) if choice else
-                    decide(models[role], rules, trial, request, history))
+                    decide(models[role], rules, trial, {k: v for k, v in request.items() if k != "criteria"},
+                           history, image))
         history.append(turn)
         with (root / f"{role}.jsonl").open("a", encoding="utf-8") as stream:
             print(json.dumps(turn, ensure_ascii=False), file=stream)
@@ -288,17 +353,23 @@ def run_session(args, folder, trial, out, exchange, stack):
     for role in histories:
         if args.brain == "worker":
             box = stack.enter_context(play_worker.Mailbox(root / "workers" / role))
-            (box.path / "spec.md").write_text(worker_brief(box.path, role), encoding="utf-8")
+            (box.path / "spec.md").write_text(worker_brief(box.path, role, args.observation), encoding="utf-8")
             models[role] = WorkerModel(box)
         else:
             models[role] = local
     if not (root / "result.json").exists():
         with ExitStack() as playing:
             if args.decision == "choice":
-                choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan)
+                if args.nanojev:
+                    nano = play_nanojev.NanoJev(args.nanojev)
+                    playing.callback(nano.close)
+                    scorer = nano.score
+                choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan, scorer)
                 playing.callback(choice.close)
-                choice.start(histories)
-            result = exchange(folder / "agent.luau", trial, act)
+                if not visual:
+                    choice.start(histories)
+            driver_trial = dict(trial, intro="intro") if visual and choice else trial
+            result = exchange(folder / "agent.luau", driver_trial, act)
             if any(len(histories[r]) < len(rows) for r, rows in prefix.items()):
                 raise ValueError("cannot restore: round ended early")
             write(root / "result.json", result)
@@ -316,7 +387,7 @@ def run_session(args, folder, trial, out, exchange, stack):
     outcome["shared"] = [e for e in result["events"] if e["role"] == "team"]
     seats = {}
     lines = ["# 自律プレイの所見（AI評価・人間の測定ではありません）", "",
-             f"{trial['variant']} / {runtime['weights']} / {args.decision} / {args.clock} / {trial['id']}",
+             f"{trial['variant']} / {runtime['weights']} / {args.decision} / {args.clock} / {args.observation} / {trial['id']}",
              f"[実入力と結果](result.json)　{'完走' if result['clear'] else '失敗'}、"
              f"{result['score']}点、被弾{result['hits']}、回復{result['heals']}", ""]
     for role, turns in histories.items():
@@ -327,8 +398,9 @@ def run_session(args, folder, trial, out, exchange, stack):
         for axis, item in [("overall", report["overall"]), *report["dimensions"].items()]:
             turn = turns[item["turn"] - 1]
             at = turn["view"]["elapsed"]
+            link = f" [画像]({turn['frame']})" if "frame" in turn else ""
             lines.append(f"- {DIMENSIONS.get(axis, '総合')} {item['score']}/5 "
-                         f"({at:.2f}秒 `{turn['action']}`) {item['comment']}")
+                         f"({at:.2f}秒 `{turn['action']}`){link} {item['comment']}")
         target = report["target"]
         lines.append(f"\n次の検証: {DIMENSIONS[target['axis']]} ({target['direction']}) {target['suggestion']}\n")
     record = dict(**manifest, seats=seats, turns={r: len(h) for r, h in histories.items()})

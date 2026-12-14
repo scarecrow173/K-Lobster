@@ -4,6 +4,7 @@ import math
 import string
 import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
+from functools import partial
 from http.client import HTTPConnection
 
 
@@ -25,7 +26,8 @@ def classify(port, rules, strategy, request):
     if not 1 <= len(actions) <= 26 or len(set(actions)) != len(actions):
         raise ValueError("choice requires 1-26 distinct actions")
     labels = string.ascii_uppercase[:len(actions)]
-    options = "\n".join(f"{label}: {action}" for label, action in zip(labels, actions))
+    criteria = request.get("criteria", {})
+    options = "\n".join(f"{label}: {action} {criteria.get(action, '')}" for label, action in zip(labels, actions))
     state = json.dumps({k: request[k] for k in ("role", "event", "view")}, ensure_ascii=False)
     question = request.get("question", "Which action best implements this strategy now?")
     prompt = (f"Game rules:\n{rules}\nYour strategy: {json.dumps(strategy, ensure_ascii=False)}\nCurrent observation: {state}\n"
@@ -52,8 +54,8 @@ def classify(port, rules, strategy, request):
 class ChoiceRuntime:
     """One strategy per seat. A real-time turn cannot borrow time from later inputs."""
 
-    def __init__(self, port, rules, realtime, plan):
-        self.port = port
+    def __init__(self, port, rules, realtime, plan, scorer=None):
+        self.scorer = scorer or partial(classify, port)
         self.rules = rules
         self.realtime = realtime
         self.plan = plan
@@ -92,7 +94,7 @@ class ChoiceRuntime:
             self.plans[role] = self.plan(role, request, history[-4:])
         strategy = self.plans[role]
         start = time.monotonic()
-        job = self.pool.submit(classify, self.port, self.rules, strategy, request)
+        job = self.pool.submit(self.scorer, self.rules, strategy, request)
         deadline = self.origin + at + request["budget"] if self.realtime else None
         try:
             probs = job.result(timeout=max(0, deadline - start) if self.realtime else None)
@@ -102,6 +104,10 @@ class ChoiceRuntime:
             job.cancel()
             probs = None
         now = time.monotonic()
+        if probs is not None and (set(probs) != set(request["actions"])
+                                  or not all(type(p) in (int, float) and 0 <= p <= 1 for p in probs.values())
+                                  or not math.isclose(sum(probs.values()), 1, abs_tol=1e-5)):
+            raise ValueError("invalid action distribution")
         missed = self.realtime and (probs is None or now > deadline)
         if missed and "Wait" not in request["actions"]:
             raise TimeoutError("missed input without a legal Wait")

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["mcp>=1.12,<2"]
+# dependencies = ["mcp>=1.12,<2", "pillow>=11"]
 # ///
 """Plan ordered teams, replay game policies, or attach one policy to a Studio client."""
 import argparse
@@ -17,6 +17,29 @@ from play_agent import run_agent
 from play_feedback import auto_note, export_notes, replay_notes
 from play_pipe import exchange
 from play_studio import connect
+
+
+PRESETS = {
+    "autoplay": ("fixed", "rule", "fixed", "data"),
+    "local-direct": ("local", "direct", "paused", "data"),
+    "worker-direct": ("worker", "direct", "paused", "data"),
+    "local-hierarchical": ("local", "choice", "realtime", "data"),
+    "worker-hierarchical": ("worker", "choice", "realtime", "data"),
+    "worker-visual": ("worker", "direct", "paused", "image"),
+    "worker-visual-hierarchical": ("worker", "choice", "realtime", "mixed"),
+}
+
+
+def resolve_preset(args):
+    if args.preset:
+        if args.mode != "agent" or any((args.brain, args.decision, args.clock)):
+            raise ValueError("use --preset with agent instead of explicit brain, decision or clock")
+        args.brain, args.decision, args.clock, args.observation = PRESETS[args.preset]
+    else:
+        args.brain = args.brain or "local"
+        args.decision = args.decision or "direct"
+        args.clock = args.clock or "paused"
+        args.observation = "data"
 
 
 def read(path):
@@ -334,6 +357,7 @@ def main():
     parser.add_argument("game")
     parser.add_argument("run")
     parser.add_argument("--baseline")
+    parser.add_argument("--preset", choices=PRESETS)
     parser.add_argument("--resume-from")
     parser.add_argument("--variant")
     parser.add_argument("--trial", type=int, default=0)
@@ -342,12 +366,19 @@ def main():
     parser.add_argument("--clients", nargs="+", default=[])
     parser.add_argument("--worker-guide", type=Path)
     parser.add_argument("--port", type=int, default=18087)
-    parser.add_argument("--brain", choices=("local", "worker"), default="local")
-    parser.add_argument("--decision", choices=("direct", "choice"), default="direct")
+    parser.add_argument("--brain", choices=("local", "worker"))
+    parser.add_argument("--decision", choices=("direct", "choice"))
     parser.add_argument("--choice-port", type=int)
-    parser.add_argument("--clock", choices=("paused", "realtime"), default="paused")
+    parser.add_argument("--nanojev", type=Path, help="local NanoJev unified-games-v1 bundle with venv")
+    parser.add_argument("--clock", choices=("paused", "realtime"))
     parser.add_argument("--model", default="local")
     args = parser.parse_args()
+    try:
+        resolve_preset(args)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if args.nanojev and (args.mode != "agent" or args.decision != "choice" or args.choice_port is not None):
+        parser.error("--nanojev requires a hierarchical agent, without --choice-port")
     for slug in [args.game, args.run, args.baseline or "none", args.resume_from or "none"]:
         if not re.fullmatch("[A-Za-z0-9_-]+", slug):
             parser.error("use a simple name")
@@ -369,6 +400,8 @@ def main():
             parser.error("realtime requires choice")
         if not args.variant or not 0 <= args.trial < len(trials) or not (folder / "agent.luau").is_file():
             parser.error("agent requires --variant, a valid --trial and an agent.luau driver")
+        if args.preset == "autoplay":
+            return replay(folder, config, [trials[args.trial]], out, out.parent / args.baseline if args.baseline else None)
         return run_agent(args, folder, trials[args.trial], out, exchange)
     if args.mode == "plan":
         save(out / "plan.json", trials)

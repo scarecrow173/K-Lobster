@@ -6,7 +6,7 @@ import subprocess
 def exchange(driver, trial, on_request):
     players = json.dumps(trial["players"], ensure_ascii=True, separators=(",", ":"))
     with subprocess.Popen(
-        ["lune", "run", str(driver), trial["variant"], players, str(trial["offset"])],
+        ["lune", "run", str(driver), trial["variant"], players, str(trial["offset"]), trial.get("intro", "")],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
     ) as child:

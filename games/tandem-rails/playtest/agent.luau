@@ -15,6 +15,19 @@ local seen = { Front = 0, Rear = 0 }
 local lastRow, lastAttack, lastReturn, lastVote, lastChoice = 0, 0, nil, 0, 0
 local lanes = { [-1] = "Left", [0] = "Center", [1] = "Right" }
 
+if process.args[4] == "intro" then
+	local view = {
+		elapsed = state.elapsed,
+		lives = state.lives,
+		score = Round.score(state),
+		combo = state.combo,
+		lane = lanes[state.lane],
+		level = state.level,
+	}
+	print(serde.encode("json", { event = "start", view = view }))
+	assert(string.gsub(stdio.readLine(), "%s+$", "") == "Ready", "expected initial plans")
+end
+
 local function record(role, kind, value)
 	table.insert(events, { role = role, at = state.elapsed, kind = kind, value = value })
 end
@@ -27,6 +40,22 @@ local questions = {
 	["return"] = "Which lane should you signal for the timed return to center?",
 	vote = "Which offer do you want to recommend for the upcoming section?",
 	choose = "Which offer best balances your priorities and the partner preference?",
+}
+
+local descriptions = {
+	PingLeft = "Signal the left lane",
+	PingCenter = "Signal the center lane",
+	PingRight = "Signal the right lane",
+	GoLeft = "Move to the left lane",
+	GoCenter = "Move to the center lane",
+	GoRight = "Move to the right lane",
+	PingJump = "Warn partner to jump against a tackle",
+	PingGuard = "Warn partner to guard against a punch",
+	Jump = "Jump as soon as possible",
+	JumpLate = "Jump just before impact",
+	Guard = "Guard as soon as possible",
+	GuardLate = "Guard just before impact",
+	Wait = "Skip this opportunity without acting",
 }
 
 local function ask(role, event, actions, extra, delay)
@@ -44,11 +73,19 @@ local function ask(role, event, actions, extra, delay)
 		view[key] = value
 	end
 	table.insert(actions, "Wait")
+	local criteria = {}
+	for _, action in actions do
+		local offer = if extra.offers then extra.offers[string.sub(action, 7)] else nil
+		criteria[action] = if offer
+			then `Level {offer.level}, coins per row {offer.coinsPerNormalRow}, healing rows {offer.healingRows}`
+			else descriptions[action]
+	end
 	local junctionOpen = Round.decision(state)
 	print(serde.encode("json", {
 		role = role,
 		event = event,
 		question = questions[event],
+		criteria = criteria,
 		view = view,
 		actions = actions,
 		budget = delay,
