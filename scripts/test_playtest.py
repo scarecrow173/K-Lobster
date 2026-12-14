@@ -6,6 +6,8 @@ import asyncio
 import io
 import json
 import math
+import subprocess
+import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -628,6 +630,105 @@ class PlaytestTest(unittest.TestCase):
         self.assertEqual("lateStart", turn["deadlineCause"])
         self.assertIsNone(turn["probabilities"])
         self.assertGreater(turn["startLagSeconds"], 8)
+
+    def test_realtime_prewarm_uses_only_long_idle_gap(self):
+        def run(elapsed, warmup):
+            now = [0.0]
+
+            def monotonic():
+                return now[0]
+
+            def sleep(seconds):
+                now[0] += seconds
+
+            runtime = ChoiceRuntime(0, "rules", True, lambda *args: "goal",
+                                    lambda *args: {"Wait": 0.5, "Go": 0.5}, warmup=warmup)
+            self.addCleanup(runtime.close)
+            runtime.start(["seat"])
+            runtime.origin = 0
+            with patch("time.monotonic", monotonic), patch("time.sleep", sleep):
+                turn = runtime.act(dict(role="seat", view={"elapsed": elapsed}, actions=["Go", "Wait"], budget=0.5), [])
+            return turn
+
+        long_calls = []
+        long_turn = run(2.0, lambda: long_calls.append("warm"))
+        self.assertEqual(["warm"], long_calls)
+        self.assertTrue(long_turn["prewarmed"])
+        self.assertFalse(long_turn["missedDeadline"])
+
+        short_calls = []
+        short_turn = run(0.8, lambda: short_calls.append("warm"))
+        self.assertEqual([], short_calls)
+        self.assertFalse(short_turn["prewarmed"])
+        self.assertFalse(short_turn["missedDeadline"])
+
+    def test_realtime_late_prewarm_causes_late_start_wait(self):
+        now = [0.0]
+        calls = []
+        scored = []
+
+        def monotonic():
+            return now[0]
+
+        def sleep(seconds):
+            now[0] += seconds
+
+        def warmup():
+            calls.append("warm")
+            now[0] += 1.0
+
+        def classify(rules, strategy, request):
+            scored.append(request)
+            return {"Wait": 0.5, "Go": 0.5}
+
+        runtime = ChoiceRuntime(0, "rules", True, lambda *args: "goal", classify, warmup=warmup)
+        self.addCleanup(runtime.close)
+        runtime.start(["seat"])
+        runtime.origin = 0
+        with patch("time.monotonic", monotonic), patch("time.sleep", sleep):
+            turn = runtime.act(dict(role="seat", view={"elapsed": 2.0}, actions=["Go", "Wait"], budget=0.2), [])
+        self.assertEqual(["warm"], calls)
+        self.assertEqual([], scored)
+        self.assertTrue(turn["prewarmed"])
+        self.assertEqual("Wait", turn["action"])
+        self.assertTrue(turn["missedDeadline"])
+        self.assertEqual("lateStart", turn["deadlineCause"])
+
+    def test_realtime_expired_queued_scorer_is_not_executed(self):
+        entered, release, finished = Event(), Event(), Event()
+        calls = []
+
+        def classify(rules, strategy, request):
+            marker = request["view"]["marker"]
+            calls.append(marker)
+            if marker == "first":
+                entered.set()
+                release.wait(2)
+                finished.set()
+            return {"Wait": 0.5, "Go": 0.5}
+
+        runtime = ChoiceRuntime(0, "rules", True, lambda *args: "goal", classify)
+        self.addCleanup(runtime.close)
+        runtime.start(["seat"])
+        base = dict(role="seat", actions=["Go", "Wait"])
+        first = runtime.act(dict(base, view={"elapsed": 0, "marker": "first"}, budget=0.12), [])
+        self.assertTrue(entered.is_set())
+        self.assertTrue(first["missedDeadline"])
+        second = runtime.act(dict(base, view={"elapsed": 0.12, "marker": "second"}, budget=0.03), [])
+        self.assertTrue(second["missedDeadline"])
+        release.set()
+        self.assertTrue(finished.wait(1))
+        third = runtime.act(dict(base, view={"elapsed": 0.15, "marker": "third"}, budget=0.5), [])
+        self.assertFalse(third["missedDeadline"])
+        self.assertEqual(["first", "third"], calls)
+
+    def test_cli_rejects_multiple_choice_models(self):
+        script = Path(__file__).with_name("playtest.py")
+        result = subprocess.run(
+            [sys.executable, str(script), "agent", "tandem-rails", "x", "--nanojev", "a", "--openjev", "b"],
+            capture_output=True, text=True)
+        self.assertEqual(2, result.returncode)
+        self.assertIn("not allowed with argument", result.stderr)
 
     def test_realtime_pending_strategy_and_stale_update(self):
         entered, release = Event(), Event()

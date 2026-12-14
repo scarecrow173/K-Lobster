@@ -23,7 +23,7 @@
     "cat": {
       "role":"Rear", "task":"warn",
       "fields":{"attack":"visible hazard"},
-      "question":"Send a warning. Jump avoids Tackle. Guard blocks Punch.",
+      "question":"Which warning describes the visible hazard?",
       "actions":{"PingJump":"warn about Tackle using Jump","PingGuard":"warn about Punch using Guard","Wait":"send nothing"}
     },
     "defend": {
@@ -32,7 +32,7 @@
       "values":{"ping":{"ジャンプ！":"Jump","ガード！":"Guard"}},
       "windowTarget":"secondsLeft",
       "targetLabel":"impact",
-      "question":"Which matching response has the greatest safety margin on both sides of impact?",
+      "question":"Match the requested response. Select timing with sufficient duration remaining after impact.",
       "actions":{"Jump":"Jump","Guard":"Guard","JumpLate":"Jump","GuardLate":"Guard","Wait":"do nothing"}
     },
     "vote": {

@@ -62,7 +62,7 @@ uv run scripts/play_probe.py games/tandem-rails/playtest "$ref" build/qwen-01.js
 uv run scripts/play_probe.py games/tandem-rails/playtest "$ref" build/nano-01.json --nanojev build/nanojev
 ```
 
-OpenJev は記録の比較専用。別環境に `ejhshen/OpenJev` (`0a651ed670ce38ff9908285b4396d3b8d5eabe29`) を入れ、`shenjunhao/OpenJev-4B` (`c02e46226549a64cc814716ad3b8e658ed977330`) をローカルに配置し、`python -m openjev.cli validate-artifact build/openjev/model` で検証する。`expanded` 方式で採点する。GPU メモリを空けてから実行する。
+OpenJev は記録の比較と live の階層 Agent の下位採点に使う。別環境に `ejhshen/OpenJev` (`0a651ed670ce38ff9908285b4396d3b8d5eabe29`) を入れ、`shenjunhao/OpenJev-4B` (`c02e46226549a64cc814716ad3b8e658ed977330`) をローカルに配置し、`python -m openjev.cli validate-artifact build/openjev/model` で検証する。`expanded` 方式で採点する。GPU メモリを空けてから実行する。
 
 ```sh
 HF_HUB_OFFLINE=1 mise exec -- build/openjev/venv/Scripts/python.exe scripts/play_probe.py games/tandem-rails/playtest "$ref" build/openjev-01.json --openjev build/openjev/model
@@ -70,6 +70,16 @@ mise exec -- python scripts/play_reserve.py captures/playtest/split-01.json --de
 ```
 
 分割は試行単位。ゲームと席別のペルソナの組が同じなら、モードや時差が違っても両側に入れない。評価用の判断内容を調整に使う前に、ファイルのハッシュを保存する。Local Direct は Worker の回答ではない。新しいゲームへの汎化を検証する場合は、そのゲーム全体を評価用に残す。
+
+live では OpenJev を GPU 専用にし、上位の llama.cpp は `-ngl 0` の CPU 専用で別ポートに起動する。`--openjev` にはモデルと venv をまとめた bundle を指定する。`startup.json` の `loadAndWarmupSeconds` はロードと warmup の時間で、各ターンの `inferenceSeconds` には含めない。
+
+```sh
+mise run playtest -- agent tandem-rails openjev-live --preset local-hierarchical --variant Hybrid --trial 10 --encoding raw --port 18089 --openjev build/openjev
+```
+
+`--prewarm-choice` は実時間かつ別ポートの llama.cpp 下位採点だけに使う opt-in。待ち時間の一部で合成 warmup を実行するため、余分なエネルギーと GPU 時間を使う。実際のターンや席のデータは早送りしない。warmup が期限を超えると、そのターンは missed deadline になる。
+
+速度計測はローカル階層型で --defer-assessment を付ける。result.json と席別ログを保存し、体験評価は行わない。同じ条件でフラグを外すと評価を実行する。mise exec -- python scripts/play_latency.py <試行ディレクトリ> で期限超過数と期限内のみの中央値・p95を確認する。
 
 記録済み操作で同じ観測と最終結果を再現できないときは比較を中止する。採点時は記録された選択や事後の意図を渡さず、自席の動機を固定する。`raw` と `semantic` を交互に先に呼ぶ。出力は新しいファイル名を使う。
 

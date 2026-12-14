@@ -57,17 +57,24 @@ def classify(port, rules, strategy, request):
         conn.close()
 
 
+def warm_choice(port):
+    classify(port, "", {}, dict(role="test", event="warmup", actions=["A", "B"], view={}, semantic=True,
+                                criteria={"A": "first", "B": "second"}))
+
+
 class ChoiceRuntime:
     """One strategy per seat. A real-time turn cannot borrow time from later inputs."""
 
-    def __init__(self, port, rules, realtime, plan, scorer=None):
+    def __init__(self, port, rules, realtime, plan, scorer=None, warmup=None):
         self.scorer = scorer or partial(classify, port)
+        self.warmup = warmup
         self.rules = rules
         self.realtime = realtime
         self.plan = plan
         self.plans = {}
         self.updates = {}
         self.pool = ThreadPoolExecutor()
+        self.scoring = ThreadPoolExecutor(max_workers=1)
         self.origin = None
 
     def start(self, roles):
@@ -76,6 +83,7 @@ class ChoiceRuntime:
         self.origin = time.monotonic()
 
     def close(self):
+        self.scoring.shutdown(wait=True, cancel_futures=True)
         self.pool.shutdown(wait=True, cancel_futures=True)
         for _, future in self.updates.values():
             if not future.cancelled():
@@ -86,8 +94,15 @@ class ChoiceRuntime:
         role = request["role"]
         view = request["view"]
         at = view["elapsed"]
+        warmed = False
         if self.realtime:
-            time.sleep(max(0, self.origin + at - time.monotonic()))
+            due = self.origin + at
+            if self.warmup and due - time.monotonic() >= 1.0:
+                time.sleep(max(0, due - 0.55 - time.monotonic()))
+                if due - time.monotonic() >= 0.5:
+                    self.warmup()
+                    warmed = True
+            time.sleep(max(0, due - time.monotonic()))
         if role in self.updates:
             epoch, future = self.updates[role]
             if future.done():
@@ -105,7 +120,11 @@ class ChoiceRuntime:
         expired = self.realtime and start >= deadline
         probs = None
         if not expired:
-            job = self.pool.submit(self.scorer, self.rules, strategy, request)
+            def score():
+                if deadline is not None and time.monotonic() >= deadline:
+                    return None
+                return self.scorer(self.rules, strategy, request)
+            job = self.scoring.submit(score)
             try:
                 probs = job.result(timeout=max(0, deadline - time.monotonic()) if self.realtime else None)
             except TimeoutError:
@@ -128,4 +147,4 @@ class ChoiceRuntime:
                     pendingStrategies=pending,
                     startLagSeconds=round(start - self.origin - at, 4) if self.realtime else None,
                     deadlineCause=("lateStart" if expired else "scoring") if missed else None,
-                    inferenceSeconds=round(now - start, 4))
+                    inferenceSeconds=round(now - start, 4), prewarmed=warmed)

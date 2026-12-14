@@ -12,6 +12,7 @@ from pathlib import Path
 import play_choice
 import play_contract
 import play_nanojev
+import play_openjev
 import play_worker
 from play_feedback import auto_note, basic_note, replay_notes
 
@@ -247,10 +248,15 @@ def run_session(args, folder, trial, out, exchange, stack):
     runtime = local.describe() if args.brain == "local" else {"weights": "Worker"}
     choice_port = args.choice_port or args.port
     scorer = None
-    if args.nanojev:
+    if args.openjev:
+        manifest_hash = hashlib.sha256((args.openjev / "model" / "manifest.json").read_bytes()).hexdigest()
+        runtime["classifier"] = dict(weights="OpenJev", execution="expanded", manifestSha256=manifest_hash)
+    elif args.nanojev:
         runtime["classifier"] = dict(weights="NanoJev/unified-games-v1", sha256=play_nanojev.WEIGHTS)
     elif args.decision == "choice":
         runtime["classifier"] = LocalModel(choice_port, "choice").describe()
+    if args.prewarm_choice:
+        runtime["prewarmChoice"] = True
     visual = load_visual(folder) if args.observation != "data" else None
     protocol = hashlib.sha256()
     vocabulary = None
@@ -259,8 +265,10 @@ def run_session(args, folder, trial, out, exchange, stack):
         protocol.update((folder / "decision.json").read_bytes())
         protocol.update(Path(play_contract.__file__).read_bytes())
         runtime["encoding"] = args.encoding
-    if args.nanojev:
+    if args.openjev or args.nanojev:
         protocol.update(Path(play_nanojev.__file__).read_bytes())
+    if args.openjev:
+        protocol.update(Path(play_openjev.__file__).read_bytes())
     if visual:
         protocol.update((folder / "visual.py").read_bytes())
     for source in (Path(__file__), Path(play_choice.__file__), Path(play_worker.__file__),
@@ -370,13 +378,16 @@ def run_session(args, folder, trial, out, exchange, stack):
     if not (root / "result.json").exists():
         with ExitStack() as playing:
             if args.decision == "choice":
-                if args.nanojev:
-                    nano = play_nanojev.NanoJev(args.nanojev)
-                    playing.callback(nano.close)
-                    scorer = nano.score
+                if args.openjev or args.nanojev:
+                    started = time.monotonic()
+                    model = play_openjev.OpenJev(args.openjev) if args.openjev else play_nanojev.NanoJev(args.nanojev)
+                    playing.callback(model.close)
+                    scorer = model.score
+                    write(root / "startup.json", dict(loadAndWarmupSeconds=time.monotonic() - started))
                 if vocabulary:
                     scorer = play_contract.semantic_scorer(vocabulary, scorer or partial(play_choice.classify, choice_port))
-                choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan, scorer)
+                choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan, scorer,
+                                                   warmup=partial(play_choice.warm_choice, choice_port) if args.prewarm_choice else None)
                 playing.callback(choice.close)
                 if not visual:
                     choice.start(histories)
@@ -395,6 +406,9 @@ def run_session(args, folder, trial, out, exchange, stack):
         if actual != [(t["role"], t["view"]["elapsed"], t["action"]) for t in turns]:
             raise ValueError("seat choices do not match the driver")
     replay_notes(root, [(trial, result)], auto_note if config.get("notes") == "tandem" else basic_note)
+    if args.defer_assessment:
+        print(f"{root}: gameplay complete; assessment deferred")
+        return
     outcome = {k: v for k, v in result.items() if k != "events"}
     outcome["shared"] = [e for e in result["events"] if e["role"] == "team"]
     seats = {}

@@ -42,19 +42,15 @@ def choice_input(rules, strategy, request):
     return dict(state=observed, questions=dict(action=question))
 
 
-class NanoJev:
-    def __init__(self, directory):
-        model = directory / "model"
-        with (model / "best.safetensors").open("rb") as stream:
-            if hashlib.file_digest(stream, "sha256").hexdigest() != WEIGHTS:
-                raise ValueError("expected NanoJev unified-games-v1 best.safetensors")
+class ChoiceProcess:
+    def __init__(self, directory, script, model):
         python = directory / "venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
         self.lock = threading.Lock()
-        self.process = subprocess.Popen([str(python), __file__, str(model.resolve())],
+        self.process = subprocess.Popen([str(python), str(script), str(model.resolve())],
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         if self.process.stdout.readline().strip() != b"ready":
             self.close()
-            raise RuntimeError("NanoJev initialization failed")
+            raise RuntimeError("Choice process initialization failed")
 
     def close(self):
         self.process.stdin.close()
@@ -71,6 +67,15 @@ class NanoJev:
             self.process.stdin.write(json.dumps(payload).encode() + b"\n")
             self.process.stdin.flush()
             return json.loads(self.process.stdout.readline())
+
+
+class NanoJev(ChoiceProcess):
+    def __init__(self, directory):
+        model = directory / "model"
+        with (model / "best.safetensors").open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != WEIGHTS:
+                raise ValueError("expected NanoJev unified-games-v1 best.safetensors")
+        super().__init__(directory, __file__, model)
 
 
 if __name__ == "__main__":
