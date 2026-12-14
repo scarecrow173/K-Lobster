@@ -5,16 +5,34 @@ description: K-Lobster で AgentBridge と複数 Worker を使い、Tandem Rails
 
 # Agentic Playtest
 
-Lune は Round を直接実行し、Studio は各クライアントの AgentBridge を通して操作する。どちらもペルソナごとの固定ルールで動く。Worker の感想は人間のプレイ結果とは区別する。
+体験評価は `agent` を使う。`replay` と Studio の `specs` / `seat` は固定ルールの AutoPlay。Worker が感想を書いても自律操作として数えない。
 
-## 計画とローカル検証
+## 自律プレイ（Lune・ローカル推論）
+
+1. llama.cpp の `llama-server -m Qwen3-4B-Q4_K_M.gguf --alias local --host 127.0.0.1 --port 18087 -ngl 99 -c 16384 -np 1 --jinja --reasoning off` を別ターミナルで起動する。モデルと実行ファイルは別途用意する。接続はループバック限定。推論に失敗しても固定操作に切り替えない。
+2. `mise run playtest -- agent tandem-rails pilot-ai --variant Hybrid --trial 10` で指定した1組を遊ばせる。前席と後席は同じモデルを別の会話で使い、観測と直近の行動は自席に限定する。判断中はゲーム内時計を止める。入力遅延は仮定値で、画面認識・実時間の反射神経・人間の感情は測れない。
+3. `captures/playtest/tandem-rails/pilot-ai/agent/novice-child-regular-adult-1/` の `Front.jsonl` と `Rear.jsonl` が判断、`result.json` が実入力と結果。`feedback.md` は自動所見、`assessment.md` はモデルの席別評価。意図と実入力が矛盾したら記録を優先する。
+4. 改善後に `mise run playtest -- agent tandem-rails revised-ai --variant Hybrid --trial 10 --baseline pilot-ai` を実行し、`assessment.json` の `comparison` を席別に確認する。1組の結果を全体に一般化しない。
+
+同じゲーム内容での再試行は `accepted: null`。判定対象は Round と GameConfig の変更。操作・評価手順やペルソナが異なる試行は比較しない。完了分は上書きしない。モデル評価だけ中断した場合は同じコマンドで結果を再利用する。プレイ中断には別の run 名を使う。
+
+[PREFER §3・付録B](https://arxiv.org/html/2610.19213) の軌跡、総合と12軸の独立評価、改善目標、再評価を採用。ここではモデル自身が席別の目標と方向を選ぶ。目標軸が指定方向に変化し、総合も上がったときに限り改善候補とする。論文の他ゲームを使った回帰モデルや反復採点の中央値は使っていない。原論文の実験の再現ではない。
+
+参考資料と、ここで区別するもの
+
+- [MeepleLM](https://arxiv.org/abs/2601.07251) はルールからの事前評価。`agent` は実際に選んだ操作と結果を使う。
+- [LLMによる難易度測定](https://arxiv.org/abs/2410.02829)・[DRLとMCTS](https://programs.sigchi.org/chi%20play/2021/program/content/64486) の人間データとの対応はこのゲームでは未検証。AIの完走率を人間の完走率に読み替えない。
+- [The Sims Mobile](https://ojs.aaai.org/index.php/AIIDE/article/view/13034) のような機構のシミュレーションと [SIMA](https://deepmind.google/blog/sima-generalist-ai-agent-for-3d-virtual-environments/) のような画面からの操作は別。Lune は実ゲームの Round を呼ぶが、画面を見ない。
+- [Roblox Studio Playtest Agent](https://devforum.roblox.com/t/studio-beta-studio-assistant-mcp-playtest-agent/4566767)・[modl.ai の事例](https://modl.ai/testing-content-heavy-games-with-ai-bots) の動作検証を体験の好みの証拠にしない。
+
+## 固定操作の計画とローカル検証
 
 1. `mise run playtest -- plan tandem-rails pilot` は `captures/playtest/tandem-rails/pilot/plan.json` を書く。
 2. 変更前は `mise run playtest -- replay tandem-rails before`、変更後は `mise run playtest -- replay tandem-rails after --baseline before` を実行し、Lune シミュレーションを分ける。
 3. 同じ run 名では sources が変わっていないときだけ、欠けているか invalid な trial を再開する。sources が変わったら新しい run 名にする。
 4. 計画は順序付きの役割席へのペルソナ積である。`A=x,B=y` と `A=y,B=x` は別で、同じペルソナが複数席に入る組み合わせも含む。offsets は秒単位の仮説であり、計測済みの人の反応ではない。report は全体・team・role・persona に分かれ、hitRate の分母は延べ hazards である。
 
-## Studio での実行
+## Studio での固定操作
 
 1. 最初に [studio-connect](../studio-connect/SKILL.md) に従い、MCP の list と現在 source を確認する。`mise run playtest:studio -- list` で Edit ID を確かめ、`mise run playtest:studio -- start <edit-id> tandem-rails 2` は一度だけ実行する。
 2. 起動前後の差分と `get_studio_state` で server と client を特定し、各 Client で次を実行する。
@@ -33,7 +51,7 @@ mise run playtest -- specs tandem-rails pilot --trial 16 --clients <front-id> <r
 
 生成された 2 個の `.md` はガイドの parallel-start reference に従い、`--environment local --worktree current --agent devin` で並列に一度だけ起動する。起動を retry しない。
 
-## 集計と回復
+## 固定操作の集計と回復
 
 `replay` と `report` は各試行の席別所見を実行先の `feedback.md` と `feedback.json` に保存する。失敗したラウンドも含む。`seat` と `collect` はログ取得時点で `<役割>.auto.json` を保存する。これはイベントから自動作成した所見なので、Worker が書いた `<役割>.feedback.json` と区別する。試行後に `report` を実行すると、両方をまとめて読める。
 

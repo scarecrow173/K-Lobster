@@ -12,6 +12,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from play_agent import TEXT, compare, obj, validate
+from play_pipe import exchange
 from playtest import live, live_report, plan, replay, summary
 
 
@@ -253,6 +255,68 @@ class PlaytestTest(unittest.TestCase):
             self.assertEqual([1], automatic[trial['id'] + '/A']['evidenceSeconds'])
             self.assertEqual([2], automatic[trial['id'] + '/B']['evidenceSeconds'])
             self.assertIn('失敗', (out / 'feedback.md').read_text(encoding='utf-8'))
+
+    def test_autonomous_round_uses_only_seat_inputs(self):
+        folder = Path("games/tandem-rails/playtest")
+        config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
+        trial = next(plan(folder, config, "Hybrid"))
+
+        def play(wrong):
+            seen = []
+
+            def respond(req):
+                view, role = req["view"], req["role"]
+                hidden = "nextLane" if role == "Rear" else "attack"
+                self.assertNotIn(hidden, view)
+                seen.append(req["event"])
+                if req["event"] == "track":
+                    return "Ping" + view["nextLane"]
+                if req["event"] == "steer":
+                    if wrong:
+                        return "GoRight"
+                    return {"← 左": "GoLeft", "→ 右": "GoRight", "↑ 中央": "GoCenter"}[view["ping"]]
+                if req["event"] == "cat":
+                    return "PingJump" if view["attack"] == "Tackle" else "PingGuard"
+                if req["event"] == "defend":
+                    if wrong:
+                        return "Wait"
+                    return "JumpLate" if "ジャンプ" in view["ping"] else "GuardLate"
+                if req["event"] == "vote":
+                    return "PreferRecover"
+                self.assertEqual("choose", req["event"])
+                self.assertEqual("Recover", view["preference"])
+                return "ChooseSteady"
+
+            return exchange(folder / "agent.luau", trial, respond), seen
+
+        good, seen = play(False)
+        bad, _ = play(True)
+        self.assertTrue(good["clear"])
+        self.assertFalse(bad["clear"])
+        self.assertEqual(3, seen.count("choose"))
+        self.assertEqual(["Steady"] * 3, [e["value"] for e in good["events"] if e["kind"] == "course"])
+        self.assertGreater(good["score"], bad["score"])
+
+    def test_agent_response_validation_rejects_invalid_shapes(self):
+        schema = obj(action=dict(type="string", enum=["Wait", "Jump"]), intent=TEXT)
+        validate(dict(action="Wait", intent="待機する"), schema)
+        invalid = [
+            dict(action="Left", intent="左へ"),
+            dict(action="Wait", intent=" "),
+            dict(action="Wait"),
+            dict(action="Wait", intent="待機する", extra=True),
+        ]
+        for value in invalid:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate(value, schema)
+
+
+    def test_agent_target_and_overall_are_separate(self):
+        before = dict(player='Rear', target=dict(axis='decision', direction='decrease'),
+                      dimensions={'decision': {'score': 4}}, overall={'score': 2})
+        for demand, overall, accepted in [(3, 2, False), (4, 4, False), (3, 3, True)]:
+            after = dict(player='Rear', dimensions={'decision': {'score': demand}}, overall={'score': overall})
+            self.assertEqual(accepted, compare(before, after)['accepted'])
 
     @staticmethod
     def write_seat(run: Path, trial, role: str, client: str, score: int = 100):

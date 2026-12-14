@@ -1,0 +1,9 @@
+Escape together in 75 seconds with at least one life. You share five lives. Coins, lives and synced actions score points.
+Lanes are Left, Center, Right. A row requires the cart in a valid lane. Each role sees only part of the game.
+Front sees nextLane and can send PingLeft, PingCenter or PingRight to Rear. Routes bonusLane pays extra but requires a return to center. recoveryLane can heal.
+Rear chooses a destination on a partner ping: 左 means Left, 中央 Center, 右 Right. GoLeft/GoCenter/GoRight steer to the named lane with one or two spaced taps.
+Rear alone sees the cat and can warn Front. Tackle is avoided by jumping (ジャンプ), Punch by guarding (ガード).
+Front defends on a partner ping. Defense lasts 0.85 seconds. Jump and Guard start after your reaction delay. JumpLate and GuardLate schedule the same defense 0.4 seconds before impact.
+Wait means SKIP this event entirely. No second chance to act. Skipping defense leaves the cart exposed.
+At a junction Rear may express a preference, then Front has final say. Wait skips this opportunity. Default course is Steady.
+Offers show the resulting level, coins per ordinary row and number of healing rows. Healing needs coordinated play. Higher levels mean tighter timing and more rows.

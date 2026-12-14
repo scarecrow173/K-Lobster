@@ -13,7 +13,9 @@ import subprocess
 from collections import defaultdict
 from pathlib import Path
 
+from play_agent import run_agent
 from play_feedback import auto_note, export_notes, replay_notes
+from play_pipe import exchange
 from play_studio import connect
 
 
@@ -328,7 +330,7 @@ async def live(args, folder, trial, out):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["plan", "replay", "specs", "seat", "collect", "report"])
+    parser.add_argument("mode", choices=["plan", "replay", "specs", "seat", "collect", "report", "agent"])
     parser.add_argument("game")
     parser.add_argument("run")
     parser.add_argument("--baseline")
@@ -338,6 +340,8 @@ def main():
     parser.add_argument("--client")
     parser.add_argument("--clients", nargs="+", default=[])
     parser.add_argument("--worker-guide", type=Path)
+    parser.add_argument("--port", type=int, default=18087)
+    parser.add_argument("--model", default="local")
     args = parser.parse_args()
     for slug in [args.game, args.run, args.baseline or "none"]:
         if not re.fullmatch("[A-Za-z0-9_-]+", slug):
@@ -353,6 +357,10 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     if (out / "plan.json").exists() and read(out / "plan.json") != trials:
         parser.error("different plan or variant; choose a new run name")
+    if args.mode == "agent":
+        if not args.variant or not 0 <= args.trial < len(trials) or not (folder / "agent.luau").is_file():
+            parser.error("agent requires --variant, a valid --trial and an agent.luau driver")
+        return run_agent(args, folder, trials[args.trial], out, exchange)
     if args.mode == "plan":
         save(out / "plan.json", trials)
         print(out, len(trials))

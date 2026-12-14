@@ -1,0 +1,248 @@
+"""Local model calls for one seat at a time. No policy or cross-seat conversation."""
+import hashlib
+import json
+import math
+import time
+from http.client import HTTPConnection
+from pathlib import Path
+
+from play_feedback import replay_notes
+
+
+def obj(**fields):
+    return dict(type="object", properties=fields, required=list(fields), additionalProperties=False)
+
+
+def validate(value, schema):
+    kind = schema["type"]
+    if kind == "object":
+        fields = schema["properties"]
+        if not isinstance(value, dict) or value.keys() != fields.keys():
+            raise ValueError("model response has missing or unexpected fields")
+        for key, sub in fields.items():
+            validate(value[key], sub)
+    elif kind == "integer":
+        if type(value) is not int or not schema["minimum"] <= value <= schema["maximum"]:
+            raise ValueError(f"invalid rating or evidence index: {value!r}")
+    elif kind == "string":
+        if not isinstance(value, str) or not value.strip() or value not in schema.get("enum", [value]):
+            raise ValueError(f"invalid text or action: {value!r}")
+    else:
+        raise ValueError(kind)
+
+
+TEXT = {"type": "string"}
+
+
+class LocalModel:
+    def __init__(self, port, model):
+        self.port = port
+        self.model = model
+
+    def describe(self):
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            conn.request("GET", "/props")
+            props = json.loads(conn.getresponse().read())
+            return dict(weights=Path(props["model_path"]).name, build=props["build_info"])
+        finally:
+            conn.close()
+
+    def ask(self, system, data, schema, limit, temperature=0):
+        messages = [dict(role="system", content=system),
+                    dict(role="user", content=json.dumps(data, ensure_ascii=False, separators=(",", ":")))]
+        body = dict(model=self.model, messages=messages, temperature=temperature, max_tokens=limit,
+                    chat_template_kwargs={"enable_thinking": False},
+                    response_format=dict(type="json_schema", json_schema=dict(name="answer", strict=True, schema=schema)))
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=120)
+        try:
+            conn.request("POST", "/v1/chat/completions", json.dumps(body), {"Content-Type": "application/json"})
+            response = conn.getresponse()
+            raw = response.read()
+            if response.status != 200:
+                raise RuntimeError(f"local inference HTTP {response.status}: {raw[:400]!r}")
+            reply = json.loads(raw)
+            choice = reply["choices"][0]
+            if choice["finish_reason"] != "stop" or reply.get("truncated"):
+                raise ValueError("incomplete inference; check model context and token budget")
+            value = json.loads(choice["message"]["content"])
+            validate(value, schema)
+            return value
+        finally:
+            conn.close()
+
+
+def seat(trial, role):
+    return dict(role=role, persona=trial["team"][role], style=trial["players"][role]["style"],
+                motive=trial["players"][role]["motive"],
+                reaction=trial["players"][role]["reaction"] + trial["offset"], mode=trial["variant"])
+
+
+def decide(model, rules, trial, request, history):
+    role = request["role"]
+    options = request["actions"]
+    if (not isinstance(options, list) or not options or not all(isinstance(x, str) for x in options)
+            or not math.isfinite(request["view"]["elapsed"])):
+        raise ValueError("invalid game request")
+    prompt = ("Play only your assigned seat. Choose ONE available action now, including waiting if useful. "
+              "Follow your persona, interpret your own cues, consider your partner's signals, "
+              "previous outcomes, risk and displayed rewards. No other player state is available. "
+              "Return JSON action and a short public intent (one Japanese phrase, no reasoning).\n" + rules)
+    recent = [dict(view=t["view"], event=t["event"], action=t["action"]) for t in history[-4:]]
+    data = dict(player=seat(trial, role), recent=recent, current=request)
+    start = time.monotonic()
+    answer = model.ask(prompt, data, obj(action=dict(type="string", enum=options), intent=TEXT), 128, temperature=0.6)
+    return dict(**request, **answer, inferenceSeconds=round(time.monotonic() - start, 3))
+
+
+DIMENSIONS = {
+    "goalsRules": "目標とルールの明確さ", "challengeFit": "自分に合った難易度",
+    "progressFeedback": "進捗の伝わりやすさ", "easeOfControl": "操作のしやすさ",
+    "autonomy": "選択の自由", "mastery": "上達の実感", "curiosity": "好奇心",
+    "meaning": "行動の意味", "immersion": "没入感", "cognitive": "考える負荷",
+    "decision": "決断の難しさ", "emotional": "感情的な負荷",
+}
+
+
+def assess(model, rules, player, turns, outcome):
+    evidence = [dict(id=i, event=t["event"], view=t["view"], options=t["actions"], action=t["action"],
+                     nextLives=turns[i]["view"]["lives"] if i < len(turns) else outcome["lives"])
+                for i, t in enumerate(turns, 1)]
+    data = dict(player=player, trajectory=evidence, outcome=outcome)
+    prompt = ("この席のペルソナとして、自席の記録だけを根拠に日本語で評価。実際の画面や人の感情は推測しない。"
+              "scoreは1（低い）〜5（高い）。turnは根拠となる自席のid。commentはその場の行動に即した短い感想。\n" + rules)
+    rating = obj(turn=dict(type="integer", minimum=1, maximum=len(turns)),
+                 comment=TEXT, score=dict(type="integer", minimum=1, maximum=5))
+    overall = model.ask(prompt + "\nこの体験をまた遊びたいか総合的に評価。", data, rating, 256)
+    axes = {}
+    # Ask for evidence before scoring. Keep the overall judgment out of both batches.
+    for start in (0, 6):
+        batch = dict(list(DIMENSIONS.items())[start:start + 6])
+        anchors = model.ask("各評価軸の根拠に最も適した局面のidを選ぶ。軌跡全体を読み、"
+                            "被弾、立て直し、分岐、合図への対応など各軸に関連する出来事を探す。",
+                            dict(**data, axes=batch), obj(**dict.fromkeys(batch, rating["properties"]["turn"])), 128)
+        examples = {k: evidence[i - 1] for k, i in anchors.items()}
+        scores = model.ask(prompt + "\n各軸のexampleにある操作名と状況を引用して評価。負荷は強いほど高い。"
+                           "根拠が薄ければ不明と明記。ライフ変化を自分の操作だけに帰さない。",
+                           dict(player=player, axes=batch, example=examples, outcome=outcome),
+                           obj(**dict.fromkeys(batch, obj(comment=TEXT, score=rating["properties"]["score"]))), 1600)
+        axes.update({k: dict(turn=anchors[k], **v) for k, v in scores.items()})
+    target = model.ask("この席の改善目標を一つ選び、次回検証できる変更案を日本語で短く書く。指定の軸名を使う。",
+                       dict(player=player, ratings=axes, labels=DIMENSIONS),
+                       obj(axis=dict(type="string", enum=list(DIMENSIONS)),
+                           direction=dict(type="string", enum=["increase", "decrease"]), suggestion=TEXT), 256)
+    return dict(player=player, overall=overall, dimensions=axes, target=target)
+
+
+def write(path, data):
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+    temp.replace(path)
+
+
+def compare(before, after):
+    if before["player"] != after["player"]:
+        raise ValueError("different seat or persona")
+    target = before["target"]
+    axis = target["axis"]
+    delta = after["dimensions"][axis]["score"] - before["dimensions"][axis]["score"]
+    preference = after["overall"]["score"] - before["overall"]["score"]
+    improved = delta > 0 if target["direction"] == "increase" else delta < 0
+    return dict(target=target, delta=delta, preferenceDelta=preference, accepted=improved and preference > 0)
+
+
+def check_baseline(report, identity):
+    if report["identity"] != identity or set(report["seats"]) != set(identity["trial"]["team"]):
+        raise ValueError("unmatched agent baseline")
+    for role, item in report["seats"].items():
+        if item["player"] != seat(identity["trial"], role) or set(item["dimensions"]) != set(DIMENSIONS):
+            raise ValueError("incomplete baseline")
+        for rating in [item["overall"], *item["dimensions"].values()]:
+            validate(rating, obj(turn=dict(type="integer", minimum=1, maximum=report["turns"][role]),
+                                 comment=TEXT, score=dict(type="integer", minimum=1, maximum=5)))
+        validate(item["target"], obj(axis=dict(type="string", enum=list(DIMENSIONS)),
+                                     direction=dict(type="string", enum=["increase", "decrease"]), suggestion=TEXT))
+
+
+def run_agent(args, folder, trial, out, exchange):
+    root = out / "agent" / trial["id"]
+    rules = (folder / "agent.txt").read_text(encoding="utf-8")
+    motives = json.loads((folder / "motives.json").read_text(encoding="utf-8"))
+    trial = dict(trial, players={r: dict(p, motive=motives[trial["team"][r]]) for r, p in trial["players"].items()})
+    model = LocalModel(args.port, args.model)
+    protocol = hashlib.sha256()
+    for source in (Path(__file__), folder / "agent.luau", folder / "agent.txt"):
+        protocol.update(source.read_bytes())
+    identity = dict(trial=trial, model=args.model, runtime=model.describe(), driver="agent-lune",
+                    protocol=protocol.hexdigest())
+    game = {name: hashlib.sha256((folder / name).read_bytes()).hexdigest()
+            for name in json.loads((folder / "config.json").read_text(encoding="utf-8"))["sources"]
+            if name.startswith("../")}
+    before = None
+    if args.baseline:
+        path = out.parent / args.baseline / "agent" / trial["id"] / "assessment.json"
+        before = json.loads(path.read_text(encoding="utf-8"))
+        check_baseline(before, identity)
+    histories = {role: [] for role in trial["team"]}
+
+    def act(request):
+        role = request["role"]
+        history = histories[role]
+        turn = decide(model, rules, trial, request, history)
+        history.append(turn)
+        with (root / f"{role}.jsonl").open("a", encoding="utf-8") as stream:
+            print(json.dumps(turn, ensure_ascii=False), file=stream)
+        return turn["action"]
+
+    manifest = dict(identity=identity, game=game, baseline=args.baseline)
+    if root.exists():
+        if ((root / "assessment.json").exists() or not (root / "result.json").exists()
+                or json.loads((root / "identity.json").read_text(encoding="utf-8")) != manifest):
+            raise ValueError("completed, interrupted or different play; use a new run name")
+        result = json.loads((root / "result.json").read_text(encoding="utf-8"))
+        for role in histories:
+            lines = (root / f"{role}.jsonl").read_text(encoding="utf-8").splitlines()
+            histories[role] = [json.loads(line) for line in lines]
+    else:
+        root.mkdir(parents=True)
+        write(root / "identity.json", manifest)
+        result = exchange(folder / "agent.luau", trial, act)
+        write(root / "result.json", result)
+    if result["mode"] != trial["variant"] or not all(histories.values()):
+        raise ValueError("incomplete agent run")
+    for role, turns in histories.items():
+        actual = [(e["role"], round(e["at"], 3), e["value"]) for e in result["events"]
+                  if e["role"] == role and e["kind"] == "decisionInput"]
+        if actual != [(t["role"], t["view"]["elapsed"], t["action"]) for t in turns]:
+            raise ValueError("seat choices do not match the driver")
+    replay_notes(root, [(trial, result)])
+    outcome = {k: v for k, v in result.items() if k != "events"}
+    outcome["shared"] = [e for e in result["events"] if e["role"] == "team"]
+    seats = {}
+    lines = ["# 自律プレイの所見（AI評価・人間の測定ではありません）", "",
+             f"{trial['variant']} / {identity['runtime']['weights']} / {trial['id']}",
+             f"[実入力と結果](result.json)　{'完走' if result['clear'] else '失敗'}、"
+             f"{result['score']}点、被弾{result['hits']}、回復{result['heals']}", ""]
+    for role, turns in histories.items():
+        report = assess(model, rules, seat(trial, role), turns, outcome)
+        seats[role] = report
+        write(root / f"{role}.assessment.json", report)
+        lines.append(f"## [{role}]({role}.jsonl) / {trial['team'][role]}\n")
+        for axis, item in [("overall", report["overall"]), *report["dimensions"].items()]:
+            turn = turns[item["turn"] - 1]
+            at = turn["view"]["elapsed"]
+            lines.append(f"- {DIMENSIONS.get(axis, '総合')} {item['score']}/5 "
+                         f"({at:.2f}秒 `{turn['action']}`) {item['comment']}")
+        target = report["target"]
+        lines.append(f"\n次の検証: {DIMENSIONS[target['axis']]} ({target['direction']}) {target['suggestion']}\n")
+    record = dict(**manifest, seats=seats, turns={r: len(h) for r, h in histories.items()})
+    if before:
+        record["gameChanged"] = before["game"] != game
+        record["comparison"] = {r: compare(before["seats"][r], seats[r]) for r in seats}
+        if not record["gameChanged"]:
+            lines.append("同一ゲームの再試行。改善の採否は判定しません。")
+            for row in record["comparison"].values():
+                row["accepted"] = None
+    (root / "assessment.md").write_text("\n".join(lines), encoding="utf-8")
+    write(root / "assessment.json", record)
+    print(root, result["clear"], result["score"])
