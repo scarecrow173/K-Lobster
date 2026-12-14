@@ -50,6 +50,8 @@ return function(role, persona, offset, policy, token)
 			bridge:Invoke("observe")
 			if lives and lives > v.lives then
 				log("damage", lives - v.lives)
+			elseif lives and lives < v.lives then
+				log("heal", v.lives - lives)
 			end
 			lives = v.lives
 			if v.status == "Running" then

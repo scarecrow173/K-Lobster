@@ -56,9 +56,20 @@ class PlaytestTest(unittest.TestCase):
                     path = run / f"{role}.json"
                     seat = json.loads(path.read_text(encoding="utf-8"))
                     seat["result"]["mode"] = mode
+                    seat["result"]["bonusScore"] = 100 if mode == "Routes" else 0
                     path.write_text(json.dumps(seat), encoding="utf-8")
             report = live_report([trial], root / "Routes", root / "Classic")
             self.assertEqual(0, report["delta"]["all"]["meanScore"])
+            self.assertEqual(-100, report["delta"]["all"]["meanBaseScore"])
+            self.assertEqual(100, report["delta"]["all"]["meanBonusScore"])
+            with self.assertRaisesRegex(ValueError, "distinct explicit variants"):
+                live_report([trial], root / "Routes", root / "Routes")
+            baseline_path = root / "Classic" / trial["id"] / "A.json"
+            baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+            baseline["result"]["mode"] = "Routes"
+            baseline_path.write_text(json.dumps(baseline), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "completed Studio trials"):
+                live_report([trial], root / "Routes", root / "Classic")
             with self.assertRaisesRegex(ValueError, "different trial plans"):
                 live_report([dict(trial, offset=1)], root / "Routes", root / "Classic")
             seat["result"]["mode"] = "Classic"
@@ -88,6 +99,7 @@ class PlaytestTest(unittest.TestCase):
             report = json.loads((out / "studio.json").read_text(encoding="utf-8"))
 
         self.assertEqual([], report["completed"])
+        self.assertEqual(dict(completed=0, planned=2, partial=True), report["coverage"])
         self.assertEqual({trials[0]["id"], trials[1]["id"]}, {row["id"] for row in report["pending"]})
 
     def test_bad_feedback_does_not_discard_results_or_partner_evidence(self):

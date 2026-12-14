@@ -37,7 +37,7 @@ local snapshot = {
 	lane = 0,
 	lives = Config.Lives,
 	coins = 0,
-	status = "Running",
+	status = "Choosing",
 	role = "Spectator",
 	solo = true,
 	attack = "",
@@ -54,6 +54,8 @@ local snapshot = {
 	bonusScore = 0,
 	nextLane = nil :: number?,
 	bonusLane = nil :: number?,
+	recoveryLane = nil :: number?,
+	returnAt = nil :: number?,
 }
 
 StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
@@ -70,7 +72,12 @@ local camera = workspace.CurrentCamera
 local function updateRouteCue()
 	snapshot.nextLane = nil
 	snapshot.bonusLane = nil
+	snapshot.recoveryLane = nil
 	if snapshot.role ~= "Front" then
+		return
+	end
+	if snapshot.returnAt ~= nil then
+		snapshot.nextLane = 0
 		return
 	end
 	for _, row in world.rows do
@@ -79,6 +86,7 @@ local function updateRouteCue()
 			if remaining <= 1.5 then
 				snapshot.nextLane = row.targetLane
 				snapshot.bonusLane = row.bonusLane
+				snapshot.recoveryLane = Round.recoveryLane(row, snapshot.lives)
 			end
 			break
 		end
@@ -143,7 +151,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 	local roleBinds = keybinds[snapshot.role]
 	local action = if roleBinds then roleBinds[input.KeyCode] else nil
-	if action then
+	if action and snapshot.status == "Running" then
 		dispatchAction(action)
 	end
 end)
@@ -170,7 +178,8 @@ Network.Snapshot.On(
 		score,
 		mode,
 		combo,
-		bonusScore
+		bonusScore,
+		returnAtWire
 	)
 		if not sentReady then
 			sentReady = true
@@ -190,6 +199,10 @@ Network.Snapshot.On(
 		snapshot.jumpTimer = jumpTimer
 		snapshot.guardTimer = guardTimer
 		snapshot.cooldownTimer = cooldownTimer
+		if status ~= "Running" then
+			pingId = 0
+			pingText = ""
+		end
 		snapshot.pingId = pingId
 		snapshot.pingText = pingText
 		snapshot.score = score
@@ -200,6 +213,7 @@ Network.Snapshot.On(
 		snapshot.mode = roundMode
 		snapshot.combo = combo
 		snapshot.bonusScore = bonusScore
+		snapshot.returnAt = if returnAtWire > 0 then returnAtWire else nil
 		updateRouteCue()
 		if pingId ~= lastPing then
 			lastPing = pingId
@@ -231,6 +245,8 @@ if RunService:IsStudio() then
 			lane = snapshot.lane,
 			nextLane = snapshot.nextLane,
 			bonusLane = snapshot.bonusLane,
+			recoveryLane = snapshot.recoveryLane,
+			returnAt = if snapshot.role == "Front" then snapshot.returnAt else nil,
 			attack = if snapshot.role == "Rear" then snapshot.attack else "",
 			ping = if hud.ping.Visible then hud.ping.Text else "",
 		}

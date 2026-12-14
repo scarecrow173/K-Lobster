@@ -27,6 +27,7 @@ export type Snapshot = {
 	mode: Round.Mode,
 	combo: number,
 	bonusScore: number,
+	returnAt: number?,
 }
 
 local World = {}
@@ -63,6 +64,13 @@ function World.buildWorld(self: any)
 	self.rows = Round.new(self.mode).rows
 	self.coins = {}
 	self.bonusGems = {}
+	self.blockers = {}
+	self.recoveryPickups = {}
+	self.returnBlockers = {}
+	for lane = -1, 1, 2 do
+		local blocker = part(`ReturnBlocker{lane}`, Vector3.new(4, 3, 5.5), Color3.fromRGB(220, 35, 35), self.folder, 1)
+		table.insert(self.returnBlockers, { part = blocker, lane = lane })
+	end
 	self.laneSpring = Spring.new(0.8, 7, 0, 0)
 	self.flash = 0
 	self.lastLives = Config.Lives
@@ -110,9 +118,11 @@ function World.buildCourse(self: any)
 	end
 	for _, row in self.rows do
 		local x = -row.time * Config.Speed
+		self.blockers[row.time] = {}
 		for _, lane in row.blocked do
-			part("BlockedRail", Vector3.new(4, 3, 5.5), Color3.fromRGB(220, 35, 35), self.folder).CFrame =
-				CFrame.new(x, 1.5, laneZ(lane))
+			local blocker = part("BlockedRail", Vector3.new(4, 3, 5.5), Color3.fromRGB(220, 35, 35), self.folder)
+			blocker.CFrame = CFrame.new(x, 1.5, laneZ(lane))
+			self.blockers[row.time][lane] = blocker
 		end
 		local coin = part(`Coin{row.time}`, Vector3.new(1.4, 2.8, 0.5), Color3.fromRGB(255, 205, 35), self.folder)
 		coin.Shape = Enum.PartType.Cylinder
@@ -125,6 +135,12 @@ function World.buildCourse(self: any)
 			gem.Material = Enum.Material.Neon
 			gem.CFrame = CFrame.new(x, 2.5, laneZ(row.bonusLane))
 			self.bonusGems[row.time] = gem
+			local heal =
+				part(`RecoveryPickup{row.time}`, Vector3.new(3, 3, 3), Color3.fromRGB(45, 235, 105), self.folder, 1)
+			heal.Shape = Enum.PartType.Ball
+			heal.Material = Enum.Material.Neon
+			heal.CFrame = CFrame.new(x, 2.5, laneZ(-row.bonusLane))
+			self.recoveryPickups[row.time] = heal
 		end
 	end
 	local goalX = -Config.Duration * Config.Speed
@@ -239,6 +255,31 @@ function World.update(self: any, snapshot: Snapshot, dt: number, camera: Camera)
 		local gem = self.bonusGems[row.time]
 		if gem then
 			gem.Transparency = if row.time < elapsed then 1 else 0
+		end
+		if row.bonusLane ~= nil then
+			local recoveryLane = Round.recoveryLane(row, snapshot.lives)
+			local activeRecovery = recoveryLane ~= nil and row.time >= elapsed and snapshot.status == "Running"
+			local pickup = self.recoveryPickups[row.time]
+			if pickup then
+				pickup.Transparency = if activeRecovery then 0 else 1
+			end
+			for lane, blocker in self.blockers[row.time] do
+				if activeRecovery and lane == recoveryLane then
+					blocker.Transparency = 1
+				else
+					blocker.Transparency = 0
+				end
+			end
+		end
+	end
+
+	local returnAt = snapshot.returnAt
+	for _, item in self.returnBlockers do
+		if snapshot.status == "Running" and returnAt ~= nil then
+			item.part.CFrame = CFrame.new(-returnAt * Config.Speed, 1.5, laneZ(item.lane))
+			item.part.Transparency = 0
+		else
+			item.part.Transparency = 1
 		end
 	end
 

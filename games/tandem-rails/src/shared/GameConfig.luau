@@ -16,6 +16,7 @@ return table.freeze({
 	BotDelay = 0.3,
 	Invulnerability = 1,
 	RowInterval = 3,
+	ReturnDelay = 1.2,
 	AttackInterval = 6,
 	FirstAttackImpact = 4.5,
 	CoinScore = 100,

@@ -10,7 +10,7 @@ local policy = require("./policy")
 local function play(trial)
 	local state = Round.new(trial.variant)
 	local events, players = {}, {}
-	local hazards = 0
+	local hazards, hits, heals = 0, 0, 0
 	local function record(role, kind, value)
 		table.insert(events, { at = state.elapsed, role = role, kind = kind, value = value })
 	end
@@ -23,11 +23,14 @@ local function play(trial)
 	while state.status == "Running" do
 		if tick % 2 == 0 then
 			local row = state.rows[state.nextRow]
+			local visible = row and row.time - state.elapsed <= 1.5 and not state.returnAt
 			local warning = state.elapsed >= state.attackTelegraphAt
 			local views = {
 				Front = {
-					nextLane = if row and row.time - state.elapsed <= 1.5 then row.targetLane else nil,
-					bonusLane = if row and row.time - state.elapsed <= 1.5 then row.bonusLane else nil,
+					nextLane = if state.returnAt then 0 elseif visible then row.targetLane else nil,
+					bonusLane = if visible then row.bonusLane else nil,
+					recoveryLane = if visible then Round.recoveryLane(row, state.lives) else nil,
+					returnAt = state.returnAt,
 					lives = state.lives,
 					combo = state.combo,
 				},
@@ -54,14 +57,25 @@ local function play(trial)
 			end
 		end
 		local lives, row, attack, coins = state.lives, state.nextRow, state.attackIndex, state.coins
+		local pendingReturn = state.returnAt
 		Round.step(state, 1 / 30, nil)
-		if row ~= state.nextRow or attack ~= state.attackIndex then
+		local returned = pendingReturn and not state.returnAt
+		if row ~= state.nextRow or attack ~= state.attackIndex or returned then
+			local damage = math.max(0, lives - state.lives)
+			hits += damage
 			hazards += 1
-			record("team", if row ~= state.nextRow then "row" else "attack", lives - state.lives)
+			record("team", if returned then "return" elseif row ~= state.nextRow then "row" else "attack", damage)
+			if state.lives > lives then
+				heals += state.lives - lives
+				record("team", "heal", state.lives - lives)
+			end
 			if state.mode == "Routes" then
 				record("team", "combo", state.combo)
 				if row ~= state.nextRow and state.rows[row].bonusLane ~= nil then
 					record("team", "forkCoins", state.coins - coins)
+					if state.returnAt then
+						record("team", "challenge", state.returnAt)
+					end
 				end
 			end
 		end
@@ -74,7 +88,10 @@ local function play(trial)
 		bonusScore = state.bonusScore,
 		clear = state.status == "Clear",
 		score = Round.score(state),
-		hits = Config.Lives - state.lives,
+		hits = hits,
+		heals = heals,
+		initialLives = Config.Lives,
+		lives = state.lives,
 		hazards = hazards,
 		coins = state.coins,
 		events = events,

@@ -118,10 +118,18 @@ function Hud.new(dispatch: Dispatch)
 		end
 	)
 	self.swapButton.Text = "役割交代 Tab"
-	button(self.gui, "Restart", UDim2.fromScale(0.8, 0.89), UDim2.fromScale(0.18, 0.07), 190, 58, function()
-		self.dispatch("Restart")
-	end).Text =
-		"リスタート R"
+	self.restartButton = button(
+		self.gui,
+		"Restart",
+		UDim2.fromScale(0.8, 0.89),
+		UDim2.fromScale(0.18, 0.07),
+		190,
+		58,
+		function()
+			self.dispatch("Restart")
+		end
+	)
+	self.restartButton.Text = "リスタート R"
 	self.switchAction = "StartRoutes"
 	self.modeSwitch = button(
 		self.gui,
@@ -135,6 +143,27 @@ function Hud.new(dispatch: Dispatch)
 		end
 	)
 	self.modeSwitch.Visible = false
+	self.classicChoice = button(
+		self.gui,
+		"ClassicChoice",
+		UDim2.fromScale(0.2, 0.55),
+		UDim2.fromScale(0.27, 0.075),
+		280,
+		74,
+		function()
+			self.dispatch("StartClassic")
+		end
+	)
+	self.classicChoice.Text = "通常モード"
+	self.classicChoice.Visible = false
+	self.choiceTitle =
+		label(self.gui, "ChoiceTitle", UDim2.fromScale(0.225, 0.28), UDim2.fromScale(0.55, 0.1), 520, 95, 30)
+	self.choiceTitle.BackgroundColor3 = Color3.fromRGB(18, 48, 32)
+	self.choiceTitle.Visible = false
+	self.choiceGuide =
+		label(self.gui, "ChoiceGuide", UDim2.fromScale(0.225, 0.4), UDim2.fromScale(0.55, 0.11), 520, 105, 20)
+	self.choiceGuide.BackgroundColor3 = Color3.fromRGB(18, 32, 48)
+	self.choiceGuide.Visible = false
 
 	self.actionButtons = {}
 	for index = 1, 5 do
@@ -234,45 +263,91 @@ function Hud.update(self: any, snapshot: any)
 		hintText,
 		laneName(math.round(snapshot.lanePosition))
 	)
+	local running = snapshot.status == "Running"
+	local choosing = snapshot.status == "Choosing"
 	for index, item in self.actionButtons do
 		local action = actions[index]
-		item.Visible = action ~= nil
+		item.Visible = running and action ~= nil
 		if action then
 			item.Text = labelsText[index]
 		end
 	end
+	self.restartButton.Visible = not choosing
+	self.hint.Visible = not choosing
+	self.modeLabel.Visible = not choosing
+	self.stats.Visible = not choosing
+	if not running then
+		self.ping.Visible = false
+	end
 	local showFork = snapshot.mode == "Routes"
 		and snapshot.role == "Front"
-		and snapshot.status == "Running"
-		and snapshot.nextLane ~= nil
-		and snapshot.bonusLane ~= nil
+		and running
+		and (snapshot.returnAt ~= nil or (snapshot.nextLane ~= nil and snapshot.bonusLane ~= nil))
 	self.fork.Visible = showFork
 	if showFork then
-		self.fork.Text =
-			string.format("%s +1   /   %s +3", shortLaneName(snapshot.nextLane), shortLaneName(snapshot.bonusLane))
-	end
-	local ended = snapshot.status ~= "Running"
-	if ended then
-		self.result.Visible = true
-		self.result.Text = string.format(
-			"%s\nライフ %d / コイン %d\n最終スコア %d\nR でリトライ",
-			if snapshot.status == "Clear" then "ゴール！" else "失敗…",
-			snapshot.lives,
-			snapshot.coins,
-			snapshot.score
-		)
-	else
-		self.result.Visible = false
-	end
-	local canSwitchMode = ended and (snapshot.role == "Front" or (snapshot.solo and snapshot.role == "Rear"))
-	self.modeSwitch.Visible = canSwitchMode
-	if canSwitchMode then
-		if snapshot.mode == "Routes" then
-			self.modeSwitch.Text = "通常モードで出発"
-			self.switchAction = "StartClassic"
+		if snapshot.returnAt ~= nil then
+			self.fork.Text =
+				string.format("中央へ合図！ W  残り%.1f秒", math.max(0, snapshot.returnAt - snapshot.elapsed))
 		else
-			self.modeSwitch.Text = "分岐モードで出発"
-			self.switchAction = "StartRoutes"
+			local text = string.format(
+				"%s +1   /   %s +1→+3",
+				shortLaneName(snapshot.nextLane),
+				shortLaneName(snapshot.bonusLane)
+			)
+			if snapshot.recoveryLane ~= nil then
+				text ..= "\n" .. shortLaneName(snapshot.recoveryLane) .. " +1ライフ (合図)"
+			end
+			self.fork.Text = text
+		end
+	end
+	local canChooseMode = snapshot.role == "Front" or (snapshot.solo and snapshot.role == "Rear")
+	if choosing then
+		self.result.Visible = false
+		self.choiceTitle.Visible = true
+		self.choiceGuide.Visible = true
+		self.choiceTitle.Text = "モード選択"
+		if canChooseMode then
+			self.choiceGuide.Text = "通常: コインを集める\n分岐: 合図で連携しボーナス"
+		elseif snapshot.role == "Rear" then
+			self.choiceGuide.Text = "前席がモードを選んでいます"
+		else
+			self.choiceGuide.Text = "モード選択を待っています"
+		end
+		self.classicChoice.Visible = canChooseMode
+		self.modeSwitch.Visible = canChooseMode
+		self.modeSwitch.Position = UDim2.fromScale(0.53, 0.55)
+		self.modeSwitch.Size = UDim2.fromScale(0.27, 0.075)
+		self.modeSwitch.Text = "分岐モード"
+		self.switchAction = "StartRoutes"
+	else
+		self.choiceTitle.Visible = false
+		self.choiceGuide.Visible = false
+		self.classicChoice.Visible = false
+		self.modeSwitch.Position = UDim2.fromScale(0.325, 0.55)
+		self.modeSwitch.Size = UDim2.fromScale(0.35, 0.075)
+		local ended = not running
+		if ended then
+			self.result.Visible = true
+			self.result.Text = string.format(
+				"%s\nライフ %d / コイン %d\n最終スコア %d\nR でリトライ",
+				if snapshot.status == "Clear" then "ゴール！" else "失敗…",
+				snapshot.lives,
+				snapshot.coins,
+				snapshot.score
+			)
+		else
+			self.result.Visible = false
+		end
+		local canSwitchMode = ended and canChooseMode
+		self.modeSwitch.Visible = canSwitchMode
+		if canSwitchMode then
+			if snapshot.mode == "Routes" then
+				self.modeSwitch.Text = "通常モードで出発"
+				self.switchAction = "StartClassic"
+			else
+				self.modeSwitch.Text = "分岐モードで出発"
+				self.switchAction = "StartRoutes"
+			end
 		end
 	end
 	if snapshot.timeToImpact > 0 and isDefense(snapshot.pingText) then

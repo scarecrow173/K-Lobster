@@ -9,7 +9,13 @@ local Network = require(ReplicatedStorage.Shared.generated.TandemNetworkServer)
 
 Players.CharacterAutoLoads = false
 
-local state = Round.new()
+local function lobby(): Round.State
+	local nextState = Round.new()
+	nextState.status = "Choosing"
+	return nextState
+end
+
+local state = lobby()
 local occupants: { [Round.Role]: Player? } = {}
 local roles: { [Player]: Round.Role } = {}
 local ready: { [Player]: boolean } = {}
@@ -73,7 +79,7 @@ local function removePlayer(player: Player)
 	end
 	clearPartnerState()
 	if occupantCount() == 0 then
-		state = Round.new()
+		state = lobby()
 	end
 end
 
@@ -124,7 +130,8 @@ local function sendSnapshot(player: Player)
 		Round.score(state),
 		state.mode,
 		state.combo,
-		state.bonusScore
+		state.bonusScore,
+		state.returnAt or 0
 	)
 end
 
@@ -144,7 +151,9 @@ Network.Input.On(function(player, action)
 		return
 	end
 	if action == "Restart" then
-		restart()
+		if state.status ~= "Choosing" then
+			restart()
+		end
 		return
 	end
 	if action == "StartRoutes" or action == "StartClassic" then

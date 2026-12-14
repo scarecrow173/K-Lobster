@@ -4,7 +4,7 @@ local Config = require("./GameConfig")
 
 export type Role = "Front" | "Rear"
 export type Mode = "Classic" | "Routes"
-export type Status = "Running" | "Clear" | "Failed"
+export type Status = "Choosing" | "Running" | "Clear" | "Failed"
 export type Row = {
 	time: number,
 	targetLane: number,
@@ -25,6 +25,8 @@ export type State = {
 	mode: Mode,
 	combo: number,
 	bonusScore: number,
+	returnAt: number?,
+	botReturnAt: number?,
 	elapsed: number,
 	lane: number,
 	lanePosition: number,
@@ -89,6 +91,10 @@ local function rows(mode: Mode): { Row }
 	return result
 end
 
+function Round.recoveryLane(row: Row, lives: number): number?
+	return if row.bonusLane ~= nil and lives < Config.Lives then -row.bonusLane else nil
+end
+
 local function attackAt(index: number): (string, number, number)
 	local impact = Config.FirstAttackImpact + (index - 1) * Config.AttackInterval
 	return if index % 2 == 1 then "Tackle" else "Punch", impact - Config.TelegraphDuration, impact
@@ -128,6 +134,8 @@ function Round.new(mode: Mode?): State
 		mode = mode or "Classic",
 		combo = 0,
 		bonusScore = 0,
+		returnAt = nil,
+		botReturnAt = nil,
 		elapsed = 0,
 		lane = 0,
 		lanePosition = 0,
@@ -268,20 +276,27 @@ end
 
 local function resolveRow(state: State, row: Row)
 	local actual = currentLane(state)
-	local passed = false
-	if actual == row.coinLane then
-		state.coins += 1
-		passed = true
-	elseif row.bonusLane ~= nil and actual == row.bonusLane then
-		state.coins += 3
-		passed = true
-	else
-		damage(state)
-	end
 	local ping = state.pings.Rear
 	local windowStart = row.time - Config.RowInterval
 	local timely = if windowStart <= 0 then ping.at >= 0 else ping.at > windowStart
-	sync(state, passed and ping.id > 0 and ping.text == lanePingText(actual) and timely)
+	local matched = ping.id > 0 and ping.text == lanePingText(actual) and timely
+	local recoveryLane = Round.recoveryLane(row, state.lives)
+	if recoveryLane ~= nil and actual == recoveryLane then
+		if matched then
+			state.lives = math.min(Config.Lives, state.lives + 1)
+		end
+		sync(state, matched)
+	elseif actual == row.coinLane then
+		state.coins += 1
+		sync(state, matched)
+	elseif row.bonusLane ~= nil and actual == row.bonusLane then
+		state.coins += 1
+		state.returnAt = row.time + Config.ReturnDelay
+		sync(state, matched)
+	else
+		damage(state)
+		sync(state, false)
+	end
 	state.nextRow += 1
 end
 
@@ -327,10 +342,24 @@ end
 
 local function botCues(state: State, bot: Role)
 	if bot == "Front" then
+		if state.returnAt ~= nil then
+			if state.botReturnAt ~= state.returnAt then
+				state.botReturnAt = state.returnAt
+				emitPing(state, "Rear", lanePingText(0))
+			end
+			return
+		end
 		local row = state.rows[state.nextRow]
 		if row ~= nil and state.botCueRow < state.nextRow and row.time - state.elapsed <= 1.5 then
 			state.botCueRow = state.nextRow
-			emitPing(state, "Rear", lanePingText(row.targetLane))
+			local cueLane = row.targetLane
+			local recoveryLane = Round.recoveryLane(row, state.lives)
+			if recoveryLane ~= nil then
+				cueLane = recoveryLane
+			elseif row.bonusLane ~= nil and state.combo >= 2 then
+				cueLane = row.bonusLane
+			end
+			emitPing(state, "Rear", lanePingText(cueLane))
 		end
 	elseif state.botCueAttack < state.attackIndex and state.attackImpactAt - state.elapsed <= 0.65 then
 		state.botCueAttack = state.attackIndex
@@ -361,6 +390,7 @@ function Round.clearPartner(state: State)
 	state.botDefenseAction = nil
 	state.botCueRow = 0
 	state.botCueAttack = 0
+	state.botReturnAt = nil
 	state.pings.Front = emptyPing()
 	state.pings.Rear = emptyPing()
 end
@@ -386,6 +416,19 @@ function Round.step(state: State, dt: number, bot: Role?)
 			break
 		end
 		resolveRow(state, row)
+	end
+
+	if state.status == "Running" and state.returnAt ~= nil and state.elapsed >= state.returnAt then
+		local due = state.returnAt :: number
+		state.returnAt = nil
+		local passed = currentLane(state) == 0
+		if passed then
+			state.coins += 2
+		else
+			damage(state)
+		end
+		local ping = state.pings.Rear
+		sync(state, passed and ping.id > 0 and ping.text == lanePingText(0) and ping.at >= due - Config.ReturnDelay)
 	end
 
 	if state.status == "Running" and not state.attackResolved and state.elapsed >= state.attackImpactAt then

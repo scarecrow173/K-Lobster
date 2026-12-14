@@ -303,21 +303,42 @@ return function(test: Test)
 		return state
 	end
 
-	test("routes first fork pays center or triple bonus after synchronized inputs", function()
+	test("routes bonus opening pays one immediately and two more after a synchronized center return", function()
 		local center = driveRoutesOpening(0)
 		assert(center.coins == 2, "center fork pays one additional coin")
 		assert(center.combo == 3, "row, defense and fork chain synchronize")
 		assert(center.bonusScore == 100, "third synchronized success awards a chain bonus")
 		assert(center.lives == Config.Lives, "center route avoids damage")
+		assert(center.returnAt == nil, "center fork starts no return challenge")
 
 		local bonus = driveRoutesOpening(-1)
-		assert(bonus.coins == 4, "opposite fork pays three additional coins")
+		assert(bonus.coins == 2, "opposite fork pays one additional coin immediately")
 		assert(bonus.combo == 3, "bonus route keeps the same synchronization chain")
 		assert(bonus.bonusScore == 100, "bonus route awards the same chain bonus")
 		assert(bonus.lives == Config.Lives, "bonus route avoids damage")
+		assert(bonus.returnAt ~= nil, "bonus fork starts the center return challenge")
+		Round.input(bonus, "Rear", "Right")
+		Round.input(bonus, "Front", "PingCenter")
+		stepUntil(bonus, 7.3)
+		assert(bonus.coins == 4, "successful center return pays the remaining two coins")
+		assert(bonus.combo == 4, "center return continues the synchronization chain")
+		assert(bonus.bonusScore == 100, "fourth success does not award another triple-chain bonus")
+		assert(bonus.lives == Config.Lives, "successful center return avoids damage")
+		assert(bonus.returnAt == nil, "return challenge clears after resolving")
 	end)
 
-	test("routes previous side at a fork damages and resets combo", function()
+	test("routes failed center return damages and resets combo without the extra coins", function()
+		local state = driveRoutesOpening(-1)
+		assert(state.coins == 2, "bonus fork pays its immediate coin")
+		assert(state.combo == 3, "bonus fork enters the return challenge synchronized")
+		stepUntil(state, 7.3)
+		assert(state.coins == 2, "failed return does not pay the remaining two coins")
+		assert(state.lives == Config.Lives - 1, "failed return damages once")
+		assert(state.combo == 0, "failed return resets combo")
+		assert(state.returnAt == nil, "failed return clears the challenge")
+	end)
+
+	test("routes previous side at a fork remains blocked at full life and resets combo", function()
 		local state = Round.new("Routes")
 		stepUntil(state, 0.1)
 		Round.input(state, "Rear", "Right")
@@ -335,6 +356,55 @@ return function(test: Test)
 		assert(state.bonusScore == 0, "reset chain awards no bonus")
 	end)
 
+	test("routes recovery lane heals once with a fresh matching ping and caps at full life", function()
+		local state = Round.new("Routes")
+		assert(Round.recoveryLane(state.rows[2], Config.Lives) == nil, "full life keeps the recovery blocker red")
+		assert(Round.recoveryLane(state.rows[2], Config.Lives - 1) == 1, "damaged recovery uses the previous side")
+		stepUntil(state, state.attackTelegraphAt + 0.05)
+		Round.input(state, "Rear", "PingJump")
+		stepUntil(state, state.rows[1].time + 0.05)
+		assert(state.lives == Config.Lives - 1, "unmatched first row leaves the cart damaged")
+		Round.input(state, "Rear", "Right")
+		Round.input(state, "Front", "PingRight")
+		stepUntil(state, state.attackImpactAt - 0.2)
+		Round.input(state, "Front", "Jump")
+		stepUntil(state, state.rows[2].time + 0.02)
+		assert(state.lives == Config.Lives, "fresh recovery ping heals exactly one life without overhealing")
+		assert(state.coins == 0, "recovery lane grants no coins")
+		assert(state.combo == 2, "defense and recovery synchronization both count")
+	end)
+
+	test("routes recovery lane without a ping passes without healing", function()
+		local state = Round.new("Routes")
+		stepUntil(state, state.attackTelegraphAt + 0.05)
+		Round.input(state, "Rear", "PingJump")
+		stepUntil(state, state.rows[1].time + 0.05)
+		Round.input(state, "Rear", "Right")
+		stepUntil(state, state.attackImpactAt - 0.2)
+		Round.input(state, "Front", "Jump")
+		stepUntil(state, state.rows[2].time + 0.02)
+		assert(state.lives == Config.Lives - 1, "unpinged recovery lane does not heal")
+		assert(state.coins == 0, "unpinged recovery lane grants no coins")
+		assert(state.combo == 0, "unpinged recovery lane earns no combo")
+		assert(state.status == "Running", "touching the green recovery lane does not damage")
+	end)
+
+	test("routes recovery lane ignores a stale ping outside the row window", function()
+		local state = Round.new("Routes")
+		stepUntil(state, 0.1)
+		Round.input(state, "Front", "PingRight")
+		stepUntil(state, state.attackTelegraphAt + 0.05)
+		Round.input(state, "Rear", "PingJump")
+		stepUntil(state, state.rows[1].time + 0.05)
+		Round.input(state, "Rear", "Right")
+		stepUntil(state, state.attackImpactAt - 0.2)
+		Round.input(state, "Front", "Jump")
+		stepUntil(state, state.rows[2].time + 0.02)
+		assert(state.lives == Config.Lives - 1, "stale directional ping does not heal")
+		assert(state.combo == 0, "stale directional ping earns no combo")
+		assert(state.status == "Running", "stale-ping recovery lane remains a safe pass")
+	end)
+
 	test("routes safe lane without a matching ping earns no combo", function()
 		local state = Round.new("Routes")
 		stepUntil(state, 0.1)
@@ -343,6 +413,72 @@ return function(test: Test)
 		assert(state.coins == 1, "safe lane still collects")
 		assert(state.combo == 0, "missing lane ping does not synchronize")
 		assert(state.bonusScore == 0, "missing ping awards no bonus")
+	end)
+
+	local function driveRearWithFrontBot(state: Round.State, targetTime: number)
+		local seenLanePing = 0
+		local laneTarget: number? = nil
+		local laneRespondAt = math.huge
+		local cuedAttack = 0
+		while state.elapsed < targetTime and state.status == "Running" do
+			local lanePing = state.pings.Rear
+			if lanePing.id ~= seenLanePing and lanePing.text ~= "" then
+				seenLanePing = lanePing.id
+				laneTarget = if lanePing.text:find("左") then -1 elseif lanePing.text:find("右") then 1 else 0
+				laneRespondAt = state.elapsed + 0.12
+			end
+			if laneTarget ~= nil and state.elapsed >= laneRespondAt then
+				if state.lane < laneTarget then
+					Round.input(state, "Rear", "Right", "Front")
+				elseif state.lane > laneTarget then
+					Round.input(state, "Rear", "Left", "Front")
+				end
+				if state.lane == laneTarget then
+					laneTarget = nil
+				end
+			end
+			if cuedAttack ~= state.attackIndex and state.elapsed >= state.attackTelegraphAt then
+				cuedAttack = state.attackIndex
+				Round.input(state, "Rear", if state.attackKind == "Tackle" then "PingJump" else "PingGuard", "Front")
+			end
+			Round.step(state, 0.025, "Front")
+		end
+	end
+
+	test("front bot chooses a bonus fork after combo and then cues the center return", function()
+		local state = Round.new("Routes")
+		driveRearWithFrontBot(state, state.rows[4].time - 1.45)
+		assert(
+			state.pings.Rear.text == "→ 右",
+			"front bot chooses the row-four bonus lane once combo is established"
+		)
+		driveRearWithFrontBot(state, state.rows[4].time + 0.04)
+		assert(state.returnAt ~= nil, "taking the bot-cued bonus starts the return challenge")
+		assert(state.pings.Rear.text == "↑ 中央", "front bot immediately cues the center return")
+		driveRearWithFrontBot(state, state.rows[4].time + Config.ReturnDelay + 0.1)
+		assert(state.returnAt == nil, "center return challenge resolves")
+		assert(state.lives == Config.Lives, "bot-cued bonus and return route avoid damage")
+	end)
+
+	test("front bot prioritizes a recovery cue while damaged and the lane heals", function()
+		local state = Round.new("Routes")
+		stepUntil(state, state.rows[1].time + 0.05, "Front")
+		assert(state.lives == Config.Lives - 1, "ignored first row leaves the cart damaged")
+		Round.input(state, "Rear", "PingJump", "Front")
+		stepUntil(state, state.rows[2].time - 1.45, "Front")
+		assert(state.pings.Rear.text == "→ 右", "front bot prioritizes the recovery lane over safe and bonus lanes")
+		Round.input(state, "Rear", "Right", "Front")
+		stepUntil(state, state.rows[2].time + 0.02, "Front")
+		assert(state.lives == Config.Lives, "following the bot recovery cue heals one life")
+		assert(state.coins == 0, "bot-cued recovery grants no coins")
+	end)
+
+	test("rear player and front bot finish a full Routes round", function()
+		local state = Round.new("Routes")
+		driveRearWithFrontBot(state, Config.Duration)
+		assert(state.status == "Clear", "front-bot Routes round reaches the finish")
+		assert(state.lives == Config.Lives, "front-bot Routes cues avoid all damage")
+		assert(state.coins > #state.rows, "bonus returns add coins beyond the row count")
 	end)
 
 	test("restart state is clean", function()
@@ -359,6 +495,8 @@ return function(test: Test)
 		assert(restarted.mode == "Classic", "restart defaults to classic")
 		assert(restarted.combo == 0, "restart clears combo")
 		assert(restarted.bonusScore == 0, "restart clears bonus score")
+		assert(restarted.returnAt == nil, "restart clears return challenge")
+		assert(restarted.botReturnAt == nil, "restart clears bot return cue state")
 		local routesRestart = Round.new("Routes")
 		assert(routesRestart.mode == "Routes", "routes restart keeps its mode")
 		assert(routesRestart.combo == 0 and routesRestart.bonusScore == 0, "routes restart chain is clean")

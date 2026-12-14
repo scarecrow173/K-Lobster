@@ -59,6 +59,11 @@ def summary(records):
         hits = sum(r["hits"] for r in rows)
         stats = dict(rounds=len(rows), clears=clears, goalRate=clears / len(rows),
                      meanScore=sum(r["score"] for r in rows) / len(rows), hits=hits)
+        if all("heals" in r for r in rows):
+            stats["heals"] = sum(r["heals"] for r in rows)
+        if all(r.get("bonusScore") is not None for r in rows):
+            stats["meanBonusScore"] = sum(r["bonusScore"] for r in rows) / len(rows)
+            stats["meanBaseScore"] = sum(r["score"] - r["bonusScore"] for r in rows) / len(rows)
         if all("hazards" in r for r in rows):
             hazards = sum(r["hazards"] for r in rows)
             stats.update(hazards=hazards, hitRate=hits / hazards)
@@ -66,8 +71,23 @@ def summary(records):
     return report
 
 
-def conditions(trials):
-    return [{k: v for k, v in trial.items() if k != "variant"} for trial in trials]
+def validate_comparison(trials, previous):
+    def conditions(items):
+        return [{k: v for k, v in trial.items() if k != "variant"} for trial in items]
+
+    if conditions(previous) != conditions(trials):
+        raise ValueError("different trial plans")
+    current = {t.get("variant") for t in trials}
+    baseline = {t.get("variant") for t in previous}
+    if current == baseline == {None}:
+        return
+    if len(current) != 1 or len(baseline) != 1 or None in current | baseline or current == baseline:
+        raise ValueError("compare two distinct explicit variants; run plan --variant for each Studio run")
+
+
+def difference(report, before):
+    return {key: {name: v - before[key][name] for name, v in group.items() if name in before[key]}
+            for key, group in report.items()}
 
 
 def replay(folder, config, trials, out, baseline):
@@ -78,8 +98,8 @@ def replay(folder, config, trials, out, baseline):
     if manifest_file.exists() and read(manifest_file) != manifest:
         raise ValueError("inputs changed; choose a new run name")
     previous = read(baseline / "manifest.json")["trials"] if baseline else []
-    if baseline and conditions(previous) != conditions(trials):
-        raise ValueError("different trial plans")
+    if baseline:
+        validate_comparison(trials, previous)
     save(manifest_file, manifest)
 
     def result(directory, trial):
@@ -107,8 +127,7 @@ def replay(folder, config, trials, out, baseline):
     print("replay", report["all"])
     if baseline:
         before = summary([(t, result(baseline, t)) for t in previous])
-        delta = {k: {metric: v - before[k][metric] for metric, v in group.items()}
-                 for k, group in report.items()}
+        delta = difference(report, before)
         save(out / "comparison.json", dict(baseline=baseline.name, delta=delta))
         print("delta", delta["all"])
 
@@ -131,12 +150,15 @@ def studio_results(trials, out):
                         or view["status"] not in ("Failed", "Clear") or not seat["events"]):
                     raise ValueError(f"invalid {role} play")
                 hits = sum(e["value"] for e in seat["events"] if e["kind"] == "damage")
-                common.append((view["status"], view["elapsed"], view["score"], view["lives"], hits))
+                heals = sum(e["value"] for e in seat["events"] if e["kind"] == "heal")
+                common.append((view["status"], view["elapsed"], view["score"], view["lives"], hits, heals,
+                               view.get("coins"), view.get("combo"), view.get("bonusScore")))
             if len(set(common)) != 1:
                 raise ValueError("clients disagree")
-            status, elapsed, score, lives, hits = common[0]
+            status, elapsed, score, lives, hits, heals, coins, combo, bonus = common[0]
             completed.append(dict(id=trial["id"], status=status, clear=status == "Clear",
-                                  elapsed=elapsed, score=score, lives=lives, hits=hits))
+                                  elapsed=elapsed, score=score, lives=lives, hits=hits, heals=heals,
+                                  coins=coins, finalCombo=combo, bonusScore=bonus))
         except (OSError, KeyError, ValueError, TypeError) as exc:
             pending.append(dict(id=trial["id"], reason=str(exc) if run.exists() else "not started"))
             continue
@@ -166,16 +188,17 @@ def studio_results(trials, out):
 def live_report(trials, out, baseline=None):
     report = studio_results(trials, out)
     completed = report["completed"]
+    report["coverage"] = dict(completed=len(completed), planned=len(trials), partial=bool(report["pending"]))
     if baseline:
         previous = read(baseline / "plan.json") if (baseline / "plan.json").exists() else trials
-        if conditions(previous) != conditions(trials):
-            raise ValueError("different trial plans")
+        validate_comparison(trials, previous)
         prior = studio_results(previous, baseline)
         if not completed or {r["id"] for r in prior["completed"]} != {r["id"] for r in completed}:
             raise ValueError("only compare identical non-empty sets of completed Studio trials")
         report["baseline"] = baseline.name
-        report["delta"] = {key: {name: v - prior["summary"][key][name] for name, v in group.items()}
-                           for key, group in report["summary"].items()}
+        if report["pending"]:
+            print(f"Partial comparison: {len(completed)}/{len(trials)} matched trials; not a full-plan estimate")
+        report["delta"] = difference(report["summary"], prior["summary"])
     save(out / "studio.json", report)
     for key, problem in report["feedbackErrors"].items():
         print(f"Excluded feedback {key}: {problem}")
