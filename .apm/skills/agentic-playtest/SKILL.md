@@ -18,6 +18,13 @@ description: K-Lobster で AgentBridge と複数 Worker を使い、Tandem Rails
 
 [PREFER §3・付録B](https://arxiv.org/html/2610.19213) の軌跡、総合と12軸の独立評価、改善目標、再評価を採用。ここではモデル自身が席別の目標と方向を選ぶ。目標軸が指定方向に変化し、総合も上がったときに限り改善候補とする。論文の他ゲームを使った回帰モデルや反復採点の中央値は使っていない。原論文の実験の再現ではない。
 
+## 判断と時計の選択
+
+- `--brain local`（既定）と `--brain worker` は、直接操作または戦略更新とプレイ後の評価を担当する。`--decision direct`（既定）は判断ごとに時計を止める。Worker Direct にはローカル推論サーバー不要。
+- `--decision choice` は上位の方針と現在の自席の観測から、llama.cpp が選択肢を1トークンのラベルで採点する。`--choice-port` 省略時は `--port` を共用。Jev 本体ではなく [Choice](https://docs.typesafe.ai/primitives/choice) と [公開実装の考え方](https://blocks.ai/blog/jev-open-model-doom) を参考にした方式。確率は候補間の相対値で、成功率ではない。
+- `--clock realtime` は Choice 専用。Lune の入力機会を実時間に合わせ、指定の反応時間に間に合わない入力を Wait として記録する。上位は分岐で非同期更新し、現在の区間を過ぎた回答は破棄する。既定の `--clock paused` は分岐で方針の更新を待つ。どちらも Studio の描画やネット遅延は測らない。
+- 例 `mise run playtest -- agent tandem-rails worker-a --variant Hybrid --trial 10 --brain worker`。実行中、Orca の別々の Worker に自席の `captures/playtest/tandem-rails/worker-a/agent/novice-child-regular-adult-1/workers/<role>` だけを指定する。各自 `python scripts/play_worker.py PATH` で初回の質問を受け、`python scripts/play_worker.py PATH ID ACTION INTENT` または `python scripts/play_worker.py PATH ID JSON` で回答し、次の質問を待つ。`done` まで繰り返す。各質問は600秒で期限切れ。応答を自動生成するスクリプトや相手のログ、ゲーム実装は使わない。Worker 自身が評価も担当するため、総合と各軸の評価には会話履歴の影響が残る。
+
 参考資料と、ここで区別するもの
 
 - [MeepleLM](https://arxiv.org/abs/2601.07251) はルールからの事前評価。`agent` は実際に選んだ操作と結果を使う。

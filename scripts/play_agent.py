@@ -3,9 +3,12 @@ import hashlib
 import json
 import math
 import time
+from contextlib import ExitStack
 from http.client import HTTPConnection
 from pathlib import Path
 
+import play_choice
+import play_worker
 from play_feedback import replay_notes
 
 
@@ -72,6 +75,36 @@ class LocalModel:
             conn.close()
 
 
+class WorkerModel:
+    def __init__(self, box):
+        self.box = box
+
+    def ask(self, system, data, schema, limit, temperature=0):
+        answer = self.box.ask(system, data, schema, limit, temperature)
+        validate(answer, schema)
+        return answer
+
+
+def worker_brief(path, role):
+    command = f'python scripts/play_worker.py "{path.as_posix()}"'
+    return f"""Play as the {role} seat in this ongoing local game until done, then report via worker_done.
+You are a player, not a developer. Read only your own questions using this command from the repository root:
+{command}
+Each question has a unique id. Choose every answer yourself from your observations and persona.
+Do not automate choices, inspect files or code, ask another model, communicate outside the game,
+launch other workers, run tests, open Studio or edit the repository.
+For an action reply run this with the actual id, action and short Japanese public intent:
+{command} ID ACTION "INTENT"
+For a strategy or post-game assessment reply use the exact JSON object requested by schema:
+{command} ID 'JSON'
+Use Git Bash single quotes around JSON, not an extra wrapper. All numeric evidence ids are 1-based.
+Each reply waits for your next question. Use a long timeout and read the same process output if backgrounded.
+Never resend a response on timeout. After the first question, action requests show only id and current.
+Continue through the post-game evaluation, even on a loss. Use only actual own-seat evidence.
+When done=true, report your experience, outcome and any problems. On error report it rather than inventing results.
+"""
+
+
 def seat(trial, role):
     return dict(role=role, persona=trial["team"][role], style=trial["players"][role]["style"],
                 motive=trial["players"][role]["motive"],
@@ -106,10 +139,12 @@ DIMENSIONS = {
 
 def assess(model, rules, player, turns, outcome):
     evidence = [dict(id=i, event=t["event"], view=t["view"], options=t["actions"], action=t["action"],
+                     missedDeadline=t.get("missedDeadline", False),
                      nextLives=turns[i]["view"]["lives"] if i < len(turns) else outcome["lives"])
                 for i, t in enumerate(turns, 1)]
     data = dict(player=player, trajectory=evidence, outcome=outcome)
     prompt = ("この席のペルソナとして、自席の記録だけを根拠に日本語で評価。実際の画面や人の感情は推測しない。"
+              "missedDeadline=trueは時間切れで、プレイヤーが選んだ待機ではない。"
               "scoreは1（低い）〜5（高い）。turnは根拠となる自席のid。commentはその場の行動に即した短い感想。\n" + rules)
     rating = obj(turn=dict(type="integer", minimum=1, maximum=len(turns)),
                  comment=TEXT, score=dict(type="integer", minimum=1, maximum=5))
@@ -165,15 +200,26 @@ def check_baseline(report, identity):
 
 
 def run_agent(args, folder, trial, out, exchange):
+    with ExitStack() as stack:
+        return run_session(args, folder, trial, out, exchange, stack)
+
+
+def run_session(args, folder, trial, out, exchange, stack):
     root = out / "agent" / trial["id"]
     rules = (folder / "agent.txt").read_text(encoding="utf-8")
     motives = json.loads((folder / "motives.json").read_text(encoding="utf-8"))
     trial = dict(trial, players={r: dict(p, motive=motives[trial["team"][r]]) for r, p in trial["players"].items()})
-    model = LocalModel(args.port, args.model)
+    local = LocalModel(args.port, args.model)
+    runtime = local.describe() if args.brain == "local" else {"weights": "Worker"}
+    choice_port = args.choice_port or args.port
+    if args.decision == "choice":
+        runtime["classifier"] = LocalModel(choice_port, "choice").describe()
     protocol = hashlib.sha256()
-    for source in (Path(__file__), folder / "agent.luau", folder / "agent.txt"):
+    for source in (Path(__file__), Path(play_choice.__file__), Path(play_worker.__file__),
+                   folder / "agent.luau", folder / "agent.txt"):
         protocol.update(source.read_bytes())
-    identity = dict(trial=trial, model=args.model, runtime=model.describe(), driver="agent-lune",
+    identity = dict(trial=trial, model=args.model if args.brain == "local" else "worker", runtime=runtime, driver="agent-lune",
+                    brain=args.brain, decision=args.decision, clock=args.clock,
                     protocol=protocol.hexdigest())
     game = {name: hashlib.sha256((folder / name).read_bytes()).hexdigest()
             for name in json.loads((folder / "config.json").read_text(encoding="utf-8"))["sources"]
@@ -184,11 +230,23 @@ def run_agent(args, folder, trial, out, exchange):
         before = json.loads(path.read_text(encoding="utf-8"))
         check_baseline(before, identity)
     histories = {role: [] for role in trial["team"]}
+    models = {}
+    choice = None
+
+    def plan(role, request, recent):
+        data = dict(player=seat(trial, role), current=request,
+                    recent=[dict(view=t["view"], action=t["action"]) for t in recent])
+        prompt = ("Set a high-level objective and tradeoff priorities for your seat based on your persona, "
+                  "recent outcomes and partner cues. Two short English noun phrases only. "
+                  "Do not give tactical instructions or name any button or action. "
+                  "A separate model handles execution. Return JSON objective and priorities.\n" + rules)
+        return models[role].ask(prompt, data, obj(objective=TEXT, priorities=TEXT), 256)
 
     def act(request):
         role = request["role"]
         history = histories[role]
-        turn = decide(model, rules, trial, request, history)
+        turn = (choice.act(request, history) if choice else
+                decide(models[role], rules, trial, request, history))
         history.append(turn)
         with (root / f"{role}.jsonl").open("a", encoding="utf-8") as stream:
             print(json.dumps(turn, ensure_ascii=False), file=stream)
@@ -206,8 +264,24 @@ def run_agent(args, folder, trial, out, exchange):
     else:
         root.mkdir(parents=True)
         write(root / "identity.json", manifest)
-        result = exchange(folder / "agent.luau", trial, act)
-        write(root / "result.json", result)
+    for role in histories:
+        if args.brain == "worker":
+            box = play_worker.Mailbox(root / "workers" / role)
+            (box.path / "spec.md").write_text(worker_brief(box.path, role), encoding="utf-8")
+            stack.callback(box.close)
+            models[role] = WorkerModel(box)
+        else:
+            models[role] = local
+    if not (root / "result.json").exists():
+        with ExitStack() as playing:
+            if args.decision == "choice":
+                choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan)
+                playing.callback(choice.close)
+                choice.start(histories)
+            result = exchange(folder / "agent.luau", trial, act)
+            write(root / "result.json", result)
+            if choice and choice.realtime:
+                time.sleep(max(0, choice.origin + result["elapsed"] - time.monotonic()))
     if result["mode"] != trial["variant"] or not all(histories.values()):
         raise ValueError("incomplete agent run")
     for role, turns in histories.items():
@@ -220,11 +294,11 @@ def run_agent(args, folder, trial, out, exchange):
     outcome["shared"] = [e for e in result["events"] if e["role"] == "team"]
     seats = {}
     lines = ["# 自律プレイの所見（AI評価・人間の測定ではありません）", "",
-             f"{trial['variant']} / {identity['runtime']['weights']} / {trial['id']}",
+             f"{trial['variant']} / {runtime['weights']} / {args.decision} / {args.clock} / {trial['id']}",
              f"[実入力と結果](result.json)　{'完走' if result['clear'] else '失敗'}、"
              f"{result['score']}点、被弾{result['hits']}、回復{result['heals']}", ""]
     for role, turns in histories.items():
-        report = assess(model, rules, seat(trial, role), turns, outcome)
+        report = assess(models[role], rules, seat(trial, role), turns, outcome)
         seats[role] = report
         write(root / f"{role}.assessment.json", report)
         lines.append(f"## [{role}]({role}.jsonl) / {trial['team'][role]}\n")

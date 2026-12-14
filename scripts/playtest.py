@@ -341,6 +341,10 @@ def main():
     parser.add_argument("--clients", nargs="+", default=[])
     parser.add_argument("--worker-guide", type=Path)
     parser.add_argument("--port", type=int, default=18087)
+    parser.add_argument("--brain", choices=("local", "worker"), default="local")
+    parser.add_argument("--decision", choices=("direct", "choice"), default="direct")
+    parser.add_argument("--choice-port", type=int)
+    parser.add_argument("--clock", choices=("paused", "realtime"), default="paused")
     parser.add_argument("--model", default="local")
     args = parser.parse_args()
     for slug in [args.game, args.run, args.baseline or "none"]:
@@ -358,6 +362,8 @@ def main():
     if (out / "plan.json").exists() and read(out / "plan.json") != trials:
         parser.error("different plan or variant; choose a new run name")
     if args.mode == "agent":
+        if args.clock == "realtime" and args.decision != "choice":
+            parser.error("realtime requires choice")
         if not args.variant or not 0 <= args.trial < len(trials) or not (folder / "agent.luau").is_file():
             parser.error("agent requires --variant, a valid --trial and an agent.luau driver")
         return run_agent(args, folder, trials[args.trial], out, exchange)

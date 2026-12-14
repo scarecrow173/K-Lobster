@@ -1,0 +1,113 @@
+"""Score a closed action set with one constrained token, without generating a plan."""
+import json
+import math
+import string
+import time
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
+from http.client import HTTPConnection
+
+
+def distribution(reply, actions):
+    if reply["truncated"] or reply["tokens_predicted"] != 1:
+        raise ValueError("incomplete choice inference")
+    rows = reply["completion_probabilities"][0]["top_probs"]
+    labels = string.ascii_uppercase[:len(actions)]
+    probs = {row["token"]: row["prob"] for row in rows}
+    if (len(rows) != len(actions) or set(probs) != set(labels)
+            or not all(type(p) in (float, int) and 0 <= p <= 1 for p in probs.values())
+            or not math.isclose(sum(probs.values()), 1, abs_tol=1e-5)):
+        raise ValueError("expected a complete probability distribution over offered labels")
+    return {action: probs[label] for label, action in zip(labels, actions)}
+
+
+def classify(port, rules, strategy, request):
+    actions = request["actions"]
+    if not 1 <= len(actions) <= 26 or len(set(actions)) != len(actions):
+        raise ValueError("choice requires 1-26 distinct actions")
+    labels = string.ascii_uppercase[:len(actions)]
+    options = "\n".join(f"{label}: {action}" for label, action in zip(labels, actions))
+    state = json.dumps({k: request[k] for k in ("role", "event", "view")}, ensure_ascii=False)
+    question = request.get("question", "Which action best implements this strategy now?")
+    prompt = (f"Game rules:\n{rules}\nYour strategy: {json.dumps(strategy, ensure_ascii=False)}\nCurrent observation: {state}\n"
+              f"{question} Select one letter only.\n{options}")
+    conn = HTTPConnection("127.0.0.1", port, timeout=30)
+    try:
+        template = dict(messages=[dict(role="user", content=prompt)], chat_template_kwargs={"enable_thinking": False})
+        conn.request("POST", "/apply-template", json.dumps(template), {"Content-Type": "application/json"})
+        formatted = json.loads(conn.getresponse().read())["prompt"]
+        # llama.cpp may skip grammar masking if a first draw is legal. An equal
+        # logit shift keeps all labels in top-N without changing their odds.
+        body = dict(prompt=formatted, n_predict=1, logit_bias=[[label, 80] for label in labels],
+                    grammar=f"root ::= [{labels}]", temperature=1,
+                    n_probs=len(actions), post_sampling_probs=True, samplers=["temperature"], cache_prompt=True)
+        conn.request("POST", "/completion", json.dumps(body), {"Content-Type": "application/json"})
+        response = conn.getresponse()
+        if response.status != 200:
+            raise RuntimeError(f"choice inference HTTP {response.status}")
+        return distribution(json.loads(response.read()), actions)
+    finally:
+        conn.close()
+
+
+class ChoiceRuntime:
+    """One strategy per seat. A real-time turn cannot borrow time from later inputs."""
+
+    def __init__(self, port, rules, realtime, plan):
+        self.port = port
+        self.rules = rules
+        self.realtime = realtime
+        self.plan = plan
+        self.plans = {}
+        self.updates = {}
+        self.pool = ThreadPoolExecutor()
+        self.origin = None
+
+    def start(self, roles):
+        initial = {role: self.pool.submit(self.plan, role, None, []) for role in roles}
+        self.plans = {role: future.result() for role, future in initial.items()}
+        self.origin = time.monotonic()
+
+    def close(self):
+        self.pool.shutdown(wait=True, cancel_futures=True)
+        for _, future in self.updates.values():
+            if not future.cancelled():
+                future.result()
+        self.updates.clear()
+
+    def act(self, request, history):
+        role = request["role"]
+        view = request["view"]
+        at = view["elapsed"]
+        if self.realtime:
+            time.sleep(max(0, self.origin + at - time.monotonic()))
+        if role in self.updates:
+            epoch, future = self.updates[role]
+            if future.done():
+                del self.updates[role]
+                update = future.result()
+                if epoch == request.get("epoch"):
+                    self.plans[role] = update
+        refresh = request.get("replan") and role not in self.updates
+        if refresh and not self.realtime:
+            self.plans[role] = self.plan(role, request, history[-4:])
+        strategy = self.plans[role]
+        start = time.monotonic()
+        job = self.pool.submit(classify, self.port, self.rules, strategy, request)
+        deadline = self.origin + at + request["budget"] if self.realtime else None
+        try:
+            probs = job.result(timeout=max(0, deadline - start) if self.realtime else None)
+        except TimeoutError:
+            if job.done() and not job.cancelled():
+                job.result()
+            job.cancel()
+            probs = None
+        now = time.monotonic()
+        missed = self.realtime and (probs is None or now > deadline)
+        if missed and "Wait" not in request["actions"]:
+            raise TimeoutError("missed input without a legal Wait")
+        action = "Wait" if missed else max(probs, key=probs.get)
+        if refresh and self.realtime:
+            self.updates[role] = (request.get("epoch"), self.pool.submit(self.plan, role, request, history[-4:]))
+        return dict(**request, action=action, strategy=strategy, probabilities=probs,
+                    confidence=None if missed else probs[action], missedDeadline=missed,
+                    inferenceSeconds=round(now - start, 4))

@@ -1,0 +1,85 @@
+"""File mailbox transport for independent Worker decision processes."""
+import argparse
+import json
+import sys
+import time
+import uuid
+from pathlib import Path
+
+
+def publish(path, data):
+    temp = path.with_suffix("." + uuid.uuid4().hex + ".tmp")
+    temp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    temp.replace(path)
+
+
+def wait(path, timeout=600):
+    deadline = time.monotonic() + timeout
+    while not path.is_file():
+        if time.monotonic() >= deadline:
+            raise TimeoutError(str(path))
+        time.sleep(0.1)
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+class Mailbox:
+    def __init__(self, path):
+        self.path = path
+        path.mkdir(parents=True, exist_ok=True)
+
+    def ask(self, system, data, schema, limit, temperature=0):
+        token = uuid.uuid4().hex
+        publish(self.path / "question.json", dict(id=token, system=system, data=data, schema=schema))
+        return wait(self.path / (token + ".json"))
+
+    def close(self):
+        publish(self.path / "question.json", dict(done=True))
+
+
+def next_question(path, token=None, answer=None, timeout=600):
+    question = wait(path / "question.json", timeout)
+    if token is None:
+        return question
+    if not token or question.get("id") != token:
+        raise ValueError("stale question")
+    (path / (token + ".claim")).mkdir()
+    publish(path / (token + ".json"), answer)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        question = wait(path / "question.json", timeout)
+        if question.get("id") != token:
+            return question
+        time.sleep(0.1)
+    raise TimeoutError("no new question")
+
+
+def read_answer(source):
+    if source.startswith("@"):
+        return json.loads(Path(source[1:]).read_text(encoding="utf-8"))
+    return json.loads(source)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("path", type=Path)
+    parser.add_argument("extra", nargs="*")
+    args = parser.parse_args()
+    if not args.extra:
+        result = next_question(args.path)
+    elif len(args.extra) == 2:
+        token, source = args.extra
+        result = next_question(args.path, token, read_answer(source))
+    elif len(args.extra) == 3:
+        token, action, intent = args.extra
+        result = next_question(args.path, token, dict(action=action, intent=intent))
+    else:
+        parser.error("use PATH, PATH TOKEN JSON, or PATH TOKEN ACTION INTENT")
+    if args.extra and 'current' in result.get('data', {}) and 'action' in result['schema'].get('properties', {}):
+        # The same Worker retains the rules and persona across turns.
+        result = dict(id=result['id'], current=result['data']['current'])
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
+
+
+if __name__ == "__main__":
+    main()

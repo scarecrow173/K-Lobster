@@ -7,13 +7,16 @@ import io
 import json
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from play_agent import TEXT, compare, obj, validate
+from play_choice import distribution
 from play_pipe import exchange
+from play_worker import Mailbox, next_question
 from playtest import live, live_report, plan, replay, summary
 
 
@@ -317,6 +320,62 @@ class PlaytestTest(unittest.TestCase):
         for demand, overall, accepted in [(3, 2, False), (4, 4, False), (3, 3, True)]:
             after = dict(player='Rear', dimensions={'decision': {'score': demand}}, overall={'score': overall})
             self.assertEqual(accepted, compare(before, after)['accepted'])
+
+
+    def test_worker_mailbox_roundtrip_close_and_done(self):
+        with tempfile.TemporaryDirectory() as temp:
+            box = Mailbox(Path(temp) / "front")
+            schema = {"type": "object"}
+            answer = dict(action="Wait", intent="待機する")
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                ask_future = pool.submit(box.ask, "system", {"step": 1}, schema, 32)
+                question = next_question(box.path, timeout=2)
+                self.assertEqual("system", question["system"])
+                self.assertEqual({"step": 1}, question["data"])
+                self.assertEqual(schema, question["schema"])
+                reply_future = pool.submit(next_question, box.path, question["id"], answer, 2)
+                self.assertEqual(answer, ask_future.result(timeout=2))
+                box.close()
+                self.assertTrue(reply_future.result(timeout=2)["done"])
+
+    def test_worker_mailbox_rejects_stale_tokens_and_separates_roles(self):
+        with tempfile.TemporaryDirectory() as temp:
+            front = Mailbox(Path(temp) / "front")
+            rear = Mailbox(Path(temp) / "rear")
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                front_ask = pool.submit(front.ask, "front", {}, {}, 32)
+                rear_ask = pool.submit(rear.ask, "rear", {}, {}, 32)
+                front_question = next_question(front.path, timeout=2)
+                rear_question = next_question(rear.path, timeout=2)
+                self.assertNotEqual(front_question["id"], rear_question["id"])
+                with self.assertRaises(ValueError):
+                    next_question(rear.path, front_question["id"], dict(action="Wait"), timeout=2)
+                self.assertFalse((rear.path / (front_question["id"] + ".claim")).exists())
+
+                front_reply = pool.submit(
+                    next_question, front.path, front_question["id"], dict(role="front"), 2
+                )
+                self.assertEqual(dict(role="front"), front_ask.result(timeout=2))
+                self.assertFalse(rear_ask.done())
+
+                rear_reply = pool.submit(
+                    next_question, rear.path, rear_question["id"], dict(role="rear"), 2
+                )
+                self.assertEqual(dict(role="rear"), rear_ask.result(timeout=2))
+                front.close()
+                rear.close()
+                self.assertTrue(front_reply.result(timeout=2)["done"])
+                self.assertTrue(rear_reply.result(timeout=2)["done"])
+
+
+    def test_choice_requires_every_legal_label(self):
+        def score(tokens):
+            rows = [dict(token=k, prob=p) for k, p in tokens]
+            return distribution(dict(truncated=False, tokens_predicted=1, completion_probabilities=[dict(top_probs=rows)]), ['Move', 'Wait'])
+        self.assertEqual(score([('B', 0.8), ('A', 0.2)]), {'Move': 0.2, 'Wait': 0.8})
+        for tokens in [[('A', 1)], [('A', .5), ('A', .5)], [('A', .5), ('B', .1)], [('A', 1), ('The', 0)]]:
+            with self.assertRaises(ValueError):
+                score(tokens)
 
     @staticmethod
     def write_seat(run: Path, trial, role: str, client: str, score: int = 100):

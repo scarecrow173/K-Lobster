@@ -19,6 +19,16 @@ local function record(role, kind, value)
 	table.insert(events, { role = role, at = state.elapsed, kind = kind, value = value })
 end
 
+local questions = {
+	track = "Which lane should you signal to Rear? nextLane is the safe route. Wait sends nothing.",
+	steer = "Choose a destination based on the new ping: 左 Left, 中央 Center, 右 Right. Wait ignores the ping.",
+	cat = "Warn Front about the visible attack: Tackle needs Jump, Punch needs Guard. Wait sends no warning.",
+	defend = "Which defense covers impact? ジャンプ means Jump, ガード Guard. Late centers the defense on impact. Wait skips defense.",
+	["return"] = "Which lane should you signal for the timed return to center?",
+	vote = "Which offer do you want to recommend for the upcoming section?",
+	choose = "Which offer best balances your priorities and the partner preference?",
+}
+
 local function ask(role, event, actions, extra, delay)
 	local view = {
 		elapsed = math.round(state.elapsed * 1000) / 1000,
@@ -34,7 +44,17 @@ local function ask(role, event, actions, extra, delay)
 		view[key] = value
 	end
 	table.insert(actions, "Wait")
-	print(serde.encode("json", { role = role, event = event, view = view, actions = actions }))
+	local junctionOpen = Round.decision(state)
+	print(serde.encode("json", {
+		role = role,
+		event = event,
+		question = questions[event],
+		view = view,
+		actions = actions,
+		budget = delay,
+		epoch = math.max(junctionOpen, state.segment),
+		replan = junctionOpen > 0,
+	}))
 	local action = string.gsub(stdio.readLine(), "%s+$", "")
 	assert(table.find(actions, action), "invalid seat action")
 	record(role, "decisionInput", action)
