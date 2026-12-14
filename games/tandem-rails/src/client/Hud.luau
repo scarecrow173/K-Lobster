@@ -94,7 +94,11 @@ function Hud.new(dispatch: Dispatch)
 
 	self.stats = label(self.gui, "Stats", UDim2.fromScale(0.015, 0.025), UDim2.fromScale(0.28, 0.11), 330, 110, 24)
 	self.role = label(self.gui, "Role", UDim2.fromScale(0.38, 0.025), UDim2.fromScale(0.24, 0.07), 300, 70, 28)
+	self.modeLabel = label(self.gui, "Mode", UDim2.fromScale(0.38, 0.098), UDim2.fromScale(0.24, 0.05), 300, 50, 18)
 	self.hint = label(self.gui, "Hint", UDim2.fromScale(0.68, 0.025), UDim2.fromScale(0.305, 0.13), 380, 125, 20)
+	self.fork = label(self.gui, "Fork", UDim2.fromScale(0.3, 0.79), UDim2.fromScale(0.4, 0.065), 430, 65, 26)
+	self.fork.BackgroundColor3 = Color3.fromRGB(18, 62, 70)
+	self.fork.Visible = false
 	self.ping = label(self.gui, "Ping", UDim2.fromScale(0.3, 0.16), UDim2.fromScale(0.4, 0.09), 500, 90, 38)
 	self.ping.BackgroundColor3 = Color3.fromRGB(255, 110, 30)
 	self.ping.Visible = false
@@ -118,6 +122,19 @@ function Hud.new(dispatch: Dispatch)
 		self.dispatch("Restart")
 	end).Text =
 		"リスタート R"
+	self.switchAction = "StartRoutes"
+	self.modeSwitch = button(
+		self.gui,
+		"ModeSwitch",
+		UDim2.fromScale(0.325, 0.55),
+		UDim2.fromScale(0.35, 0.075),
+		340,
+		74,
+		function()
+			self.dispatch(self.switchAction)
+		end
+	)
+	self.modeSwitch.Visible = false
 
 	self.actionButtons = {}
 	for index = 1, 5 do
@@ -165,6 +182,16 @@ local function laneName(lane: number): string
 	return "中央"
 end
 
+local function shortLaneName(lane: number): string
+	if lane < 0 then
+		return "左"
+	end
+	if lane > 0 then
+		return "右"
+	end
+	return "中央"
+end
+
 local function isDefense(text: string): boolean
 	return text == "ジャンプ！" or text == "ガード！"
 end
@@ -192,6 +219,14 @@ function Hud.update(self: any, snapshot: any)
 	local botText = if snapshot.solo then " + BOT" else ""
 	self.role.Text = `{snapshot.role}{botText}`
 	self.swapButton.Visible = snapshot.solo
+	if snapshot.mode == "Routes" then
+		self.modeLabel.Text =
+			string.format("分岐モード\n連携 %d  ボーナス %d", snapshot.combo, snapshot.bonusScore)
+		self.modeLabel.TextColor3 = Color3.fromRGB(96, 231, 218)
+	else
+		self.modeLabel.Text = "通常モード"
+		self.modeLabel.TextColor3 = Color3.new(1, 1, 1)
+	end
 	local actions, labelsText, hintText = actionText(snapshot.role)
 	self.actions = actions
 	self.hint.Text = string.format(
@@ -206,6 +241,16 @@ function Hud.update(self: any, snapshot: any)
 			item.Text = labelsText[index]
 		end
 	end
+	local showFork = snapshot.mode == "Routes"
+		and snapshot.role == "Front"
+		and snapshot.status == "Running"
+		and snapshot.nextLane ~= nil
+		and snapshot.bonusLane ~= nil
+	self.fork.Visible = showFork
+	if showFork then
+		self.fork.Text =
+			string.format("%s +1   /   %s +3", shortLaneName(snapshot.nextLane), shortLaneName(snapshot.bonusLane))
+	end
 	local ended = snapshot.status ~= "Running"
 	if ended then
 		self.result.Visible = true
@@ -218,6 +263,17 @@ function Hud.update(self: any, snapshot: any)
 		)
 	else
 		self.result.Visible = false
+	end
+	local canSwitchMode = ended and (snapshot.role == "Front" or (snapshot.solo and snapshot.role == "Rear"))
+	self.modeSwitch.Visible = canSwitchMode
+	if canSwitchMode then
+		if snapshot.mode == "Routes" then
+			self.modeSwitch.Text = "通常モードで出発"
+			self.switchAction = "StartClassic"
+		else
+			self.modeSwitch.Text = "分岐モードで出発"
+			self.switchAction = "StartRoutes"
+		end
 	end
 	if snapshot.timeToImpact > 0 and isDefense(snapshot.pingText) then
 		if self.ping.Visible then

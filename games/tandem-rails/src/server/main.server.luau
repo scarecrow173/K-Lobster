@@ -45,8 +45,8 @@ local function clearPartnerState()
 	Round.clearPartner(state)
 end
 
-local function restart()
-	state = Round.new()
+local function restart(mode: Round.Mode?)
+	state = Round.new(mode or state.mode)
 end
 
 local function assign(player: Player)
@@ -73,7 +73,7 @@ local function removePlayer(player: Player)
 	end
 	clearPartnerState()
 	if occupantCount() == 0 then
-		restart()
+		state = Round.new()
 	end
 end
 
@@ -121,7 +121,10 @@ local function sendSnapshot(player: Player)
 		math.max(0, state.cooldownUntil - state.elapsed),
 		ping.id,
 		ping.text,
-		Round.score(state)
+		Round.score(state),
+		state.mode,
+		state.combo,
+		state.bonusScore
 	)
 end
 
@@ -142,6 +145,13 @@ Network.Input.On(function(player, action)
 	end
 	if action == "Restart" then
 		restart()
+		return
+	end
+	if action == "StartRoutes" or action == "StartClassic" then
+		if state.status ~= "Running" and (role == "Front" or currentBot() ~= nil) then
+			local mode: Round.Mode = if action == "StartRoutes" then "Routes" else "Classic"
+			restart(mode)
+		end
 		return
 	end
 	if action == "Swap" then

@@ -10,6 +10,7 @@ local ActionBus = require(ReplicatedStorage.ActionBus)
 local StudioAdapter = require(ReplicatedStorage.AgentBridge.StudioAdapter)
 local Network = require(ReplicatedStorage.Shared.generated.TandemNetworkClient)
 local Config = require(ReplicatedStorage.Shared.GameConfig)
+local Round = require(ReplicatedStorage.Shared.Round)
 local WorldModule = require(script.Parent.World)
 local HudModule = require(script.Parent.Hud)
 
@@ -25,6 +26,8 @@ local schema = {
 	PingGuard = "button",
 	Swap = "button",
 	Restart = "button",
+	StartRoutes = "button",
+	StartClassic = "button",
 }
 local bus = ActionBus.new(schema, 173)
 
@@ -46,6 +49,11 @@ local snapshot = {
 	pingId = 0,
 	pingText = "",
 	score = 0,
+	mode = "Classic" :: Round.Mode,
+	combo = 0,
+	bonusScore = 0,
+	nextLane = nil :: number?,
+	bonusLane = nil :: number?,
 }
 
 StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
@@ -58,6 +66,24 @@ end
 local hud = HudModule.new(dispatchAction)
 local world = WorldModule.new()
 local camera = workspace.CurrentCamera
+
+local function updateRouteCue()
+	snapshot.nextLane = nil
+	snapshot.bonusLane = nil
+	if snapshot.role ~= "Front" then
+		return
+	end
+	for _, row in world.rows do
+		local remaining = row.time - snapshot.elapsed
+		if remaining > 0 then
+			if remaining <= 1.5 then
+				snapshot.nextLane = row.targetLane
+				snapshot.bonusLane = row.bonusLane
+			end
+			break
+		end
+	end
+end
 camera.CameraType = Enum.CameraType.Scriptable
 
 local pingSound = Instance.new("Sound")
@@ -141,7 +167,10 @@ Network.Snapshot.On(
 		cooldownTimer,
 		pingId,
 		pingText,
-		score
+		score,
+		mode,
+		combo,
+		bonusScore
 	)
 		if not sentReady then
 			sentReady = true
@@ -164,6 +193,14 @@ Network.Snapshot.On(
 		snapshot.pingId = pingId
 		snapshot.pingText = pingText
 		snapshot.score = score
+		local roundMode: Round.Mode = if mode == "Routes" then "Routes" else "Classic"
+		if snapshot.mode ~= roundMode then
+			world:setMode(roundMode)
+		end
+		snapshot.mode = roundMode
+		snapshot.combo = combo
+		snapshot.bonusScore = bonusScore
+		updateRouteCue()
 		if pingId ~= lastPing then
 			lastPing = pingId
 			hud:showPing(pingId, pingText, timeToImpact)
@@ -180,18 +217,6 @@ if RunService:IsStudio() then
 	local view = Instance.new("BindableFunction")
 	view.Name = "TandemView"
 	view.OnInvoke = function()
-		local nextLane: number? = nil
-		if snapshot.role == "Front" then
-			for _, row in world.rows do
-				local remaining = row.time - snapshot.elapsed
-				if remaining > 0 then
-					if remaining <= 1.5 then
-						nextLane = row.targetLane
-					end
-					break
-				end
-			end
-		end
 		return {
 			role = snapshot.role,
 			solo = snapshot.solo,
@@ -200,8 +225,12 @@ if RunService:IsStudio() then
 			lives = snapshot.lives,
 			coins = snapshot.coins,
 			score = snapshot.score,
+			mode = snapshot.mode,
+			combo = snapshot.combo,
+			bonusScore = snapshot.bonusScore,
 			lane = snapshot.lane,
-			nextLane = nextLane,
+			nextLane = snapshot.nextLane,
+			bonusLane = snapshot.bonusLane,
 			attack = if snapshot.role == "Rear" then snapshot.attack else "",
 			ping = if hud.ping.Visible then hud.ping.Text else "",
 		}

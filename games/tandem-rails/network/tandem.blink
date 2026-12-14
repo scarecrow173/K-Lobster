@@ -14,5 +14,5 @@ event Snapshot {
 	From: Server,
 	Type: Reliable,
 	Call: ManyAsync,
-	Data: (f64, u8, u8, u16, string, string, boolean, string, f64, f64, f64, f64, f64, u32, string, u32)
+	Data: (f64, u8, u8, u16, string, string, boolean, string, f64, f64, f64, f64, f64, u32, string, u32, string, u8, u16)
 }

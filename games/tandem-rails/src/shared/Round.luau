@@ -3,12 +3,14 @@
 local Config = require("./GameConfig")
 
 export type Role = "Front" | "Rear"
+export type Mode = "Classic" | "Routes"
 export type Status = "Running" | "Clear" | "Failed"
 export type Row = {
 	time: number,
 	targetLane: number,
 	blocked: { number },
 	coinLane: number,
+	bonusLane: number?,
 }
 export type Ping = {
 	id: number,
@@ -20,6 +22,9 @@ export type PingBoxes = {
 	Rear: Ping,
 }
 export type State = {
+	mode: Mode,
+	combo: number,
+	bonusScore: number,
 	elapsed: number,
 	lane: number,
 	lanePosition: number,
@@ -56,15 +61,20 @@ local function clampLane(lane: number): number
 	return math.clamp(lane, -1, 1)
 end
 
-local function rows(): { Row }
+local routeSides = { 1, -1, -1, 1, -1, 1, 1, 1, -1, -1, 1, -1 }
+
+local function rows(mode: Mode): { Row }
 	local result = {}
 	local index = 0
 	for time = Config.RowInterval, Config.Duration - 1, Config.RowInterval do
 		index += 1
-		local targetLane = ((index * 2) % 3) - 1
+		local side = routeSides[math.ceil(index / 2)]
+		local fork = mode == "Routes" and index % 2 == 0
+		local targetLane = if mode == "Classic" then ((index * 2) % 3) - 1 elseif fork then 0 else side
+		local bonusLane = if fork then -side else nil
 		local blocked = {}
 		for lane = -1, 1 do
-			if lane ~= targetLane then
+			if lane ~= targetLane and lane ~= bonusLane then
 				table.insert(blocked, lane)
 			end
 		end
@@ -73,6 +83,7 @@ local function rows(): { Row }
 			targetLane = targetLane,
 			blocked = blocked,
 			coinLane = targetLane,
+			bonusLane = bonusLane,
 		})
 	end
 	return result
@@ -101,9 +112,22 @@ local function defensePingText(action: string): string
 	return if action == "Jump" then "ジャンプ！" else "ガード！"
 end
 
-function Round.new(): State
+local function sync(state: State, matched: boolean)
+	if state.mode ~= "Routes" then
+		return
+	end
+	state.combo = if matched then state.combo + 1 else 0
+	if state.combo > 0 and state.combo % 3 == 0 then
+		state.bonusScore += 100
+	end
+end
+
+function Round.new(mode: Mode?): State
 	local kind, telegraphAt, impactAt = attackAt(1)
 	return {
+		mode = mode or "Classic",
+		combo = 0,
+		bonusScore = 0,
 		elapsed = 0,
 		lane = 0,
 		lanePosition = 0,
@@ -121,7 +145,7 @@ function Round.new(): State
 		attackTelegraphAt = telegraphAt,
 		attackImpactAt = impactAt,
 		attackResolved = false,
-		rows = rows(),
+		rows = rows(mode or "Classic"),
 		nextRow = 1,
 		pingSerial = 0,
 		pings = {
@@ -243,11 +267,21 @@ local function currentLane(state: State): number
 end
 
 local function resolveRow(state: State, row: Row)
-	if currentLane(state) == row.coinLane then
+	local actual = currentLane(state)
+	local passed = false
+	if actual == row.coinLane then
 		state.coins += 1
+		passed = true
+	elseif row.bonusLane ~= nil and actual == row.bonusLane then
+		state.coins += 3
+		passed = true
 	else
 		damage(state)
 	end
+	local ping = state.pings.Rear
+	local windowStart = row.time - Config.RowInterval
+	local timely = if windowStart <= 0 then ping.at >= 0 else ping.at > windowStart
+	sync(state, passed and ping.id > 0 and ping.text == lanePingText(actual) and timely)
 	state.nextRow += 1
 end
 
@@ -261,6 +295,12 @@ local function resolveAttack(state: State)
 	if not defended then
 		damage(state)
 	end
+	local required = if state.attackKind == "Tackle" then "Jump" else "Guard"
+	local ping = state.pings.Front
+	sync(
+		state,
+		defended and ping.id > 0 and ping.text == defensePingText(required) and ping.at >= state.attackTelegraphAt
+	)
 	state.attackResolved = true
 	state.pings.Front = emptyPing()
 end
@@ -366,7 +406,7 @@ function Round.step(state: State, dt: number, bot: Role?)
 end
 
 function Round.score(state: State): number
-	return state.coins * Config.CoinScore + state.lives * Config.LifeScore
+	return state.coins * Config.CoinScore + state.lives * Config.LifeScore + state.bonusScore
 end
 
 return table.freeze(Round)

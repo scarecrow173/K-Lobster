@@ -242,6 +242,109 @@ return function(test: Test)
 		assert(state.coins == #state.rows, "front bot lane cues are actionable")
 	end)
 
+	test("default Classic mode keeps the original row pattern and scoring fields", function()
+		local state = Round.new()
+		assert(state.mode == "Classic", "default mode is Classic")
+		assert(state.combo == 0, "classic combo starts empty")
+		assert(state.bonusScore == 0, "classic bonus starts empty")
+		assert(#state.rows == 24, "classic row count is unchanged")
+		local expected = { 1, 0, -1, 1 }
+		for index, target in expected do
+			local row = state.rows[index]
+			assert(row.targetLane == target, "classic target pattern is unchanged")
+			assert(row.coinLane == target, "classic coin remains on the target lane")
+			assert(row.bonusLane == nil, "classic rows have no bonus lane")
+			assert(#row.blocked == 2, "classic rows block both other lanes")
+		end
+	end)
+
+	test("routes geometry forms twelve forced-side and fork pairs", function()
+		local state = Round.new("Routes")
+		assert(state.mode == "Routes", "routes mode is stored")
+		assert(#state.rows == 24, "routes keeps 24 rows")
+		local expectedSides = { 1, -1, -1, 1, -1, 1, 1, 1, -1, -1, 1, -1 }
+		local forks = 0
+		for pair = 1, 12 do
+			local side = expectedSides[pair]
+			local forced = state.rows[pair * 2 - 1]
+			local fork = state.rows[pair * 2]
+			assert(forced.targetLane == side, "odd row forces its route side")
+			assert(forced.bonusLane == nil, "odd row has no bonus")
+			assert(#forced.blocked == 2, "odd row blocks both other lanes")
+			assert(table.find(forced.blocked, side) == nil, "forced side remains safe")
+			assert(fork.targetLane == 0, "even fork is safe at center")
+			assert(fork.bonusLane == -side, "even fork bonus is opposite the forced side")
+			forks += 1
+			assert(#fork.blocked == 1, "fork blocks only the previous side")
+			assert(fork.blocked[1] == side, "previous side is the blocked fork lane")
+		end
+		assert(forks == 12, "routes has twelve fork rows")
+	end)
+
+	local function driveRoutesOpening(choice: number): Round.State
+		local state = Round.new("Routes")
+		stepUntil(state, 0.1)
+		Round.input(state, "Rear", "Right")
+		Round.input(state, "Front", "PingRight")
+		stepUntil(state, state.attackTelegraphAt + 0.05)
+		Round.input(state, "Rear", "PingJump")
+		stepUntil(state, state.attackImpactAt - 0.2)
+		Round.input(state, "Front", "Jump")
+		stepUntil(state, state.attackImpactAt + 0.02)
+		if choice == 0 then
+			Round.input(state, "Rear", "Left")
+			Round.input(state, "Front", "PingCenter")
+		else
+			Round.input(state, "Rear", "Left")
+			Round.input(state, "Rear", "Left")
+			Round.input(state, "Front", "PingLeft")
+		end
+		stepUntil(state, state.rows[2].time + 0.02)
+		return state
+	end
+
+	test("routes first fork pays center or triple bonus after synchronized inputs", function()
+		local center = driveRoutesOpening(0)
+		assert(center.coins == 2, "center fork pays one additional coin")
+		assert(center.combo == 3, "row, defense and fork chain synchronize")
+		assert(center.bonusScore == 100, "third synchronized success awards a chain bonus")
+		assert(center.lives == Config.Lives, "center route avoids damage")
+
+		local bonus = driveRoutesOpening(-1)
+		assert(bonus.coins == 4, "opposite fork pays three additional coins")
+		assert(bonus.combo == 3, "bonus route keeps the same synchronization chain")
+		assert(bonus.bonusScore == 100, "bonus route awards the same chain bonus")
+		assert(bonus.lives == Config.Lives, "bonus route avoids damage")
+	end)
+
+	test("routes previous side at a fork damages and resets combo", function()
+		local state = Round.new("Routes")
+		stepUntil(state, 0.1)
+		Round.input(state, "Rear", "Right")
+		Round.input(state, "Front", "PingRight")
+		stepUntil(state, state.attackTelegraphAt + 0.05)
+		Round.input(state, "Rear", "PingJump")
+		stepUntil(state, state.attackImpactAt - 0.2)
+		Round.input(state, "Front", "Jump")
+		stepUntil(state, state.attackImpactAt + 0.02)
+		Round.input(state, "Front", "PingRight")
+		stepUntil(state, state.rows[2].time + 0.02)
+		assert(state.coins == 1, "only the first row coin is kept")
+		assert(state.lives == Config.Lives - 1, "previous side is blocked at the fork")
+		assert(state.combo == 0, "damage resets the routes combo")
+		assert(state.bonusScore == 0, "reset chain awards no bonus")
+	end)
+
+	test("routes safe lane without a matching ping earns no combo", function()
+		local state = Round.new("Routes")
+		stepUntil(state, 0.1)
+		Round.input(state, "Rear", "Right")
+		stepUntil(state, state.rows[1].time + 0.02)
+		assert(state.coins == 1, "safe lane still collects")
+		assert(state.combo == 0, "missing lane ping does not synchronize")
+		assert(state.bonusScore == 0, "missing ping awards no bonus")
+	end)
+
 	test("restart state is clean", function()
 		local state = Round.new()
 		state.lives = 0
@@ -253,5 +356,11 @@ return function(test: Test)
 		assert(restarted.coins == 0, "restart clears coins")
 		assert(restarted.elapsed == 0, "restart clears elapsed time")
 		assert(restarted.pings.Front.id == 0 and restarted.pings.Rear.id == 0, "restart clears cues")
+		assert(restarted.mode == "Classic", "restart defaults to classic")
+		assert(restarted.combo == 0, "restart clears combo")
+		assert(restarted.bonusScore == 0, "restart clears bonus score")
+		local routesRestart = Round.new("Routes")
+		assert(routesRestart.mode == "Routes", "routes restart keeps its mode")
+		assert(routesRestart.combo == 0 and routesRestart.bonusScore == 0, "routes restart chain is clean")
 	end)
 end

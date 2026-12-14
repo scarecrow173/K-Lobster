@@ -24,6 +24,9 @@ export type Snapshot = {
 	pingId: number,
 	pingText: string,
 	score: number,
+	mode: Round.Mode,
+	combo: number,
+	bonusScore: number,
 }
 
 local World = {}
@@ -46,13 +49,20 @@ local function laneZ(lane: number): number
 	return -lane * Config.LaneWidth
 end
 
-function World.new()
+function World.new(mode: Round.Mode?)
 	local self: any = setmetatable({}, World)
+	self.mode = mode or "Classic"
+	self:buildWorld()
+	return self
+end
+
+function World.buildWorld(self: any)
 	self.folder = Instance.new("Folder")
 	self.folder.Name = "TandemRailsLocalWorld"
 	self.folder.Parent = workspace
-	self.rows = Round.new().rows
+	self.rows = Round.new(self.mode).rows
 	self.coins = {}
+	self.bonusGems = {}
 	self.laneSpring = Spring.new(0.8, 7, 0, 0)
 	self.flash = 0
 	self.lastLives = Config.Lives
@@ -63,7 +73,15 @@ function World.new()
 	self:buildCat()
 	self.shield = part("GuardShield", Vector3.new(6, 5, 6), Color3.fromRGB(55, 170, 255), self.folder, 1)
 	self.shield.Shape = Enum.PartType.Ball
-	return self
+end
+
+function World.setMode(self: any, mode: Round.Mode)
+	if self.mode == mode then
+		return
+	end
+	self.mode = mode
+	self.folder:Destroy()
+	self:buildWorld()
 end
 
 function World.buildCourse(self: any)
@@ -100,6 +118,14 @@ function World.buildCourse(self: any)
 		coin.Shape = Enum.PartType.Cylinder
 		coin.CFrame = CFrame.new(x, 2.1, laneZ(row.coinLane)) * CFrame.Angles(0, 0, math.pi / 2)
 		self.coins[row.time] = coin
+		if row.bonusLane ~= nil then
+			local gem =
+				part(`BonusGem{row.time}`, Vector3.new(3.4, 3.4, 3.4), Color3.fromRGB(45, 240, 255), self.folder)
+			gem.Shape = Enum.PartType.Ball
+			gem.Material = Enum.Material.Neon
+			gem.CFrame = CFrame.new(x, 2.5, laneZ(row.bonusLane))
+			self.bonusGems[row.time] = gem
+		end
 	end
 	local goalX = -Config.Duration * Config.Speed
 	for z = -1, 1, 2 do
@@ -209,6 +235,10 @@ function World.update(self: any, snapshot: Snapshot, dt: number, camera: Camera)
 			coin.CFrame = CFrame.new(-row.time * Config.Speed, 2.1, laneZ(row.coinLane))
 				* CFrame.Angles(0, os.clock() * 4, math.pi / 2)
 			coin.Transparency = if row.time < elapsed then 1 else 0
+		end
+		local gem = self.bonusGems[row.time]
+		if gem then
+			gem.Transparency = if row.time < elapsed then 1 else 0
 		end
 	end
 
