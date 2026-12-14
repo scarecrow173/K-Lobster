@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "events": {
+    "track": {
+      "role":"Front", "task":"communicate",
+      "fields":{"nextLane":"safe direction","bonusLane":"bonus direction","recoveryLane":"healing direction","lives":"health"},
+      "question":"Which signal tells your partner the safe direction?",
+      "actions":{"PingLeft":"signal Left","PingCenter":"signal Center","PingRight":"signal Right","Wait":"send nothing"}
+    },
+    "return": {
+      "role":"Front", "task":"communicate",
+      "fields":{"returnAt":"center return deadline","elapsed":"time"},
+      "question":"Communicate the required center return before the deadline.",
+      "actions":{"PingLeft":"signal Left","PingCenter":"signal Center","PingRight":"signal Right","Wait":"send nothing"}
+    },
+    "steer": {
+      "role":"Rear", "task":"navigate",
+      "fields":{"ping":"partner direction","lane":"current position"},
+      "values":{"ping":{"← 左":"Left","↑ 中央":"Center","→ 右":"Right"}},
+      "question":"Which destination matches the partner direction? Staying in place sends no movement input.",
+      "actions":{"GoLeft":"move to Left","GoCenter":"move to Center","GoRight":"move to Right","Wait":"stay in place"}
+    },
+    "cat": {
+      "role":"Rear", "task":"warn",
+      "fields":{"attack":"visible hazard"},
+      "question":"Send a warning. Jump avoids Tackle. Guard blocks Punch.",
+      "actions":{"PingJump":"warn about Tackle using Jump","PingGuard":"warn about Punch using Guard","Wait":"send nothing"}
+    },
+    "defend": {
+      "role":"Front", "task":"timed response",
+      "fields":{"ping":"requested response","secondsLeft":"seconds to impact"},
+      "values":{"ping":{"ジャンプ！":"Jump","ガード！":"Guard"}},
+      "question":"Perform the requested response at impact. An immediate response lasts 0.85 seconds after reaction delay.",
+      "actions":{"Jump":"Jump now","Guard":"Guard now","JumpLate":"Jump 0.4 seconds before impact","GuardLate":"Guard 0.4 seconds before impact","Wait":"do nothing"}
+    },
+    "vote": {
+      "role":"Rear", "task":"recommend",
+      "fields":{"offers":"routes","lives":"health","level":"difficulty"},
+      "question":"Recommend a route balancing health, difficulty and reward.",
+      "actions":{"PreferRisk":"recommend Risk","PreferSteady":"recommend Steady","PreferRecover":"recommend Recover","Wait":"abstain"}
+    },
+    "choose": {
+      "role":"Front", "task":"select",
+      "fields":{"offers":"routes","lives":"health","level":"difficulty","preference":"partner recommendation"},
+      "question":"Choose a route considering health, difficulty, reward and partner recommendation.",
+      "actions":{"ChooseRisk":"take Risk","ChooseSteady":"take Steady","ChooseRecover":"take Recover","Wait":"allow default Steady"}
+    }
+  }
+}

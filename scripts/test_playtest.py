@@ -15,8 +15,10 @@ from unittest.mock import AsyncMock, patch
 
 from PIL import Image
 
+import play_contract
 from play_agent import TEXT, compare, load_visual, obj, validate, visual_input
 from play_choice import ChoiceRuntime, distribution
+from play_feedback import basic_note
 from play_pipe import exchange
 from play_worker import Mailbox, next_question, publish
 from playtest import PRESETS, live, live_report, plan, replay, resolve_preset, summary
@@ -29,6 +31,54 @@ class PlaytestTest(unittest.TestCase):
         for name in ("x", "y"):
             (folder / f"{name}.json").write_text("{}", encoding="utf-8")
         return folder, {"roles": ["A", "B"], "personas": ["x", "y"], "offsets": [0, 0.1]}
+
+    def test_game_contract_example(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp) / "example" / "playtest"
+            folder.parent.mkdir()
+            (folder.parent / "phase.toml").write_text('current_phase="phase1_greybox"')
+            play_contract.init(folder)
+            with self.assertRaises(ValueError):
+                play_contract.init(folder)
+            config = play_contract.read(folder / "config.json")
+            play_contract.doctor(folder, config, PRESETS, plan)
+            trial = next(plan(folder, config, "Example"))
+            events = play_contract.load(folder, config["roles"])
+
+            def answer(request):
+                data, labels = play_contract.encode(events, request)
+                self.assertEqual(set(data["view"]), {"visible shape"})
+                return labels["option1"]
+
+            result = exchange(folder / "agent.luau", trial, answer)
+            self.assertFalse(result["clear"])
+            self.assertEqual(result["score"], 1)
+            config["flows"]["choice"]["trial"] = 1
+            with self.assertRaises(ValueError):
+                play_contract.doctor(folder, config, PRESETS, plan)
+
+    def test_semantic_choice_is_role_scoped_and_preserves_controls(self):
+        events = play_contract.load(Path("games/tandem-rails/playtest"), ["Front", "Rear"])
+        req = dict(role="Rear", event="steer", actions=["Wait", "GoRight"], view={"ping": "→ 右", "nextLane": "Left"})
+
+        def score(rules, strategy, data):
+            self.assertEqual(data["view"], {"partner direction": "Right"})
+            self.assertNotIn("GoRight", str(data))
+            self.assertEqual(strategy, "goal")
+            return {"option1": 0.8, "option2": 0.2}
+
+        classify = play_contract.semantic_scorer(events, score)
+        self.assertEqual(classify("", "goal", req), {"Wait": 0.8, "GoRight": 0.2})
+        for change in [dict(role="Front"), dict(actions=["Wait", "PingLeft"]), dict(actions=["Wait", "Wait"])]:
+            with self.assertRaises(ValueError):
+                classify("", "goal", dict(req, **change))
+
+    def test_generic_notes_do_not_infer_game_rules_from_action_names(self):
+        trial = dict(id='a',team={'Pilot':'first'})
+        events = [dict(role='Pilot',kind=k,at=1,value='Left') for k in ('decisionInput','input')]
+        note = basic_note(trial,'Pilot',events,False,0)
+        self.assertNotIn('合図',note['observation']+note['suggestion'])
+        self.assertIn('実入力1回',note['observation'])
 
     def test_plan_is_ordered_role_product_with_self_teams(self):
         with tempfile.TemporaryDirectory() as temp:

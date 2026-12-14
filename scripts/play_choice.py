@@ -7,6 +7,8 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from functools import partial
 from http.client import HTTPConnection
 
+from play_contract import describe
+
 
 def distribution(reply, actions):
     if reply["truncated"] or reply["tokens_predicted"] != 1:
@@ -32,6 +34,10 @@ def classify(port, rules, strategy, request):
     question = request.get("question", "Which action best implements this strategy now?")
     prompt = (f"Game rules:\n{rules}\nYour strategy: {json.dumps(strategy, ensure_ascii=False)}\nCurrent observation: {state}\n"
               f"{question} Select one letter only.\n{options}")
+    if request.get("semantic"):
+        options = "\n".join(f"{label}. {criteria[action]}" for label, action in zip(labels, actions))
+        prompt = (f"{describe(request, strategy)}\n{question}\n{options}\n"
+                  "Choose the effect that fulfills the task given the observed facts. Reply with one letter.")
     conn = HTTPConnection("127.0.0.1", port, timeout=30)
     try:
         template = dict(messages=[dict(role="user", content=prompt)], chat_template_kwargs={"enable_thinking": False})

@@ -13,6 +13,7 @@ import subprocess
 from collections import defaultdict
 from pathlib import Path
 
+import play_contract
 from play_agent import run_agent
 from play_feedback import auto_note, export_notes, replay_notes
 from play_pipe import exchange
@@ -353,14 +354,16 @@ async def live(args, folder, trial, out):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["plan", "replay", "specs", "seat", "collect", "report", "agent"])
+    parser.add_argument("mode", choices=["plan", "replay", "specs", "seat", "collect", "report", "agent", "init", "doctor", "flow"])
     parser.add_argument("game")
-    parser.add_argument("run")
+    parser.add_argument("run", nargs="?")
     parser.add_argument("--baseline")
     parser.add_argument("--preset", choices=PRESETS)
+    parser.add_argument("--flow")
+    parser.add_argument("--encoding", choices=("raw", "semantic"))
     parser.add_argument("--resume-from")
     parser.add_argument("--variant")
-    parser.add_argument("--trial", type=int, default=0)
+    parser.add_argument("--trial", type=int)
     parser.add_argument("--role")
     parser.add_argument("--client")
     parser.add_argument("--clients", nargs="+", default=[])
@@ -373,16 +376,50 @@ def main():
     parser.add_argument("--clock", choices=("paused", "realtime"))
     parser.add_argument("--model", default="local")
     args = parser.parse_args()
+    if args.run == "":
+        parser.error("empty run")
+    for slug in [args.game, args.run or "none", args.flow or "none", args.baseline or "none", args.resume_from or "none"]:
+        if not re.fullmatch("[A-Za-z0-9_-]+", slug):
+            parser.error("use a simple name")
+    folder = Path("games") / args.game / "playtest"
+    if args.mode in ("init", "doctor"):
+        if args.run:
+            parser.error("no run name for init/doctor")
+        if args.mode == "init":
+            play_contract.init(folder)
+        config = read(folder / "config.json")
+        play_contract.doctor(folder, config, PRESETS, plan)
+        print(f"{folder}: definition checks passed")
+        return
+    if not args.run:
+        parser.error("run name required")
+    if args.mode == "flow":
+        if (not args.flow or any((args.preset, args.variant, args.brain, args.decision, args.clock, args.encoding))
+                or args.trial is not None):
+            parser.error("flow requires --flow NAME instead of explicit execution options")
+        config = read(folder / "config.json")
+        play_contract.doctor(folder, config, PRESETS, plan)
+        flow = config["flows"].get(args.flow)
+        if not flow:
+            parser.error("unknown flow")
+        args.mode = "agent"
+        args.preset = flow["preset"]
+        args.variant = flow["variant"]
+        args.trial = flow["trial"]
+        args.encoding = flow.get("encoding")
+    elif args.flow:
+        parser.error("--flow requires flow mode")
+    if args.trial is None:
+        args.trial = 0
+    args.encoding = args.encoding or "raw"
     try:
         resolve_preset(args)
     except ValueError as exc:
         parser.error(str(exc))
+    if args.encoding == "semantic" and (args.mode != "agent" or args.decision != "choice"):
+        parser.error("semantic encoding requires a hierarchical agent")
     if args.nanojev and (args.mode != "agent" or args.decision != "choice" or args.choice_port is not None):
         parser.error("--nanojev requires a hierarchical agent, without --choice-port")
-    for slug in [args.game, args.run, args.baseline or "none", args.resume_from or "none"]:
-        if not re.fullmatch("[A-Za-z0-9_-]+", slug):
-            parser.error("use a simple name")
-    folder = Path("games") / args.game / "playtest"
     config = read(folder / "config.json")
     if args.variant and args.variant not in config.get("variants", {}):
         parser.error(f"unknown variant; choose from {list(config.get('variants', {}))}")

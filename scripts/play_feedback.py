@@ -3,6 +3,15 @@ import json
 from collections import Counter
 
 
+def basic_note(trial, role, events, clear, score):
+    decisions = [e for e in events if e['role']==role and e['kind']=='decisionInput']
+    inputs = [e for e in events if e['role']==role and e['kind']=='input']
+    return dict(source='event-log',trialId=trial['id'],role=role,persona=trial['team'][role],
+                observation=f"{'成功' if clear else '失敗'}、{score}点。選択{len(decisions)}回、実入力{len(inputs)}回。",
+                suggestion='選択と実入力、その後の結果を照合する。',
+                evidenceSeconds=[e['at'] for e in decisions[:1]])
+
+
 def auto_note(trial, role, events, clear, score):
     inputs = Counter(e["value"] for e in events if e["kind"] == "input")
     choices = Counter(e["value"] for e in events if e["kind"] == "choice")
@@ -87,10 +96,10 @@ def export_notes(out, automatic, worker):
         temp.replace(target)
 
 
-def replay_notes(out, rows):
+def replay_notes(out, rows, note=auto_note):
     automatic = {}
     for trial, result in rows:
         for role in trial["team"]:
             events = [e for e in result["events"] if e["role"] in (role, "team")]
-            automatic[f"{trial['id']}/{role}"] = auto_note(trial, role, events, result["clear"], result["score"])
+            automatic[f"{trial['id']}/{role}"] = note(trial, role, events, result["clear"], result["score"])
     export_notes(out, automatic, {})

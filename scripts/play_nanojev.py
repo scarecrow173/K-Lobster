@@ -6,6 +6,8 @@ import sys
 import threading
 from pathlib import Path
 
+from play_contract import describe
+
 
 WEIGHTS = "f68c47d66998231b86b7e91b4ed5e82ae23acf104c8b7cd6d165c3ac7b7ffe1b"
 
@@ -60,7 +62,8 @@ class NanoJev:
         state = dict(role=request["role"], event=request["event"], strategy=strategy, **request["view"])
         question = dict(type="choice", instructions=request["question"],
                         criteria={a: request.get("criteria", {}).get(a, a) for a in actions})
-        payload = dict(states=[dict(id="turn", state=json.dumps(state, ensure_ascii=False),
+        observed = describe(request, strategy) if request.get("semantic") else json.dumps(state, ensure_ascii=False)
+        payload = dict(states=[dict(id="turn", state=observed,
                                     questions=dict(action=question))])
         with self.lock:
             self.process.stdin.write(json.dumps(payload).encode() + b"\n")

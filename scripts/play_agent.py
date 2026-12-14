@@ -5,13 +5,15 @@ import json
 import math
 import time
 from contextlib import ExitStack
+from functools import partial
 from http.client import HTTPConnection
 from pathlib import Path
 
 import play_choice
+import play_contract
 import play_nanojev
 import play_worker
-from play_feedback import replay_notes
+from play_feedback import auto_note, basic_note, replay_notes
 
 
 def obj(**fields):
@@ -169,7 +171,7 @@ DIMENSIONS = {
 def assess(model, rules, player, turns, outcome):
     evidence = [dict(id=i, event=t["event"], view=t["view"], options=t["actions"], action=t["action"],
                      missedDeadline=t.get("missedDeadline", False),
-                     nextLives=turns[i]["view"]["lives"] if i < len(turns) else outcome["lives"])
+                     nextLives=(turns[i]["view"] if i < len(turns) else outcome).get("lives"))
                 for i, t in enumerate(turns, 1)]
     data = dict(player=player, trajectory=evidence, outcome=outcome)
     for item, turn in zip(evidence, turns):
@@ -186,11 +188,11 @@ def assess(model, rules, player, turns, outcome):
     for start in (0, 6):
         batch = dict(list(DIMENSIONS.items())[start:start + 6])
         anchors = model.ask("各評価軸の根拠に最も適した局面のidを選ぶ。軌跡全体を読み、"
-                            "被弾、立て直し、分岐、合図への対応など各軸に関連する出来事を探す。",
+                             "選択、結果、状況の変化など各軸に関連する出来事を探す。",
                             dict(**data, axes=batch), obj(**dict.fromkeys(batch, rating["properties"]["turn"])), 128)
         examples = {k: evidence[i - 1] for k, i in anchors.items()}
         scores = model.ask(prompt + "\n各軸のexampleにある操作名と状況を引用して評価。負荷は強いほど高い。"
-                           "根拠が薄ければ不明と明記。ライフ変化を自分の操作だけに帰さない。",
+                            "根拠が薄ければ不明と明記。結果を自分の操作だけに帰さない。",
                            dict(player=player, axes=batch, example=examples, outcome=outcome),
                            obj(**dict.fromkeys(batch, obj(comment=TEXT, score=rating["properties"]["score"]))), 1600)
         axes.update({k: dict(turn=anchors[k], **v) for k, v in scores.items()})
@@ -251,6 +253,12 @@ def run_session(args, folder, trial, out, exchange, stack):
         runtime["classifier"] = LocalModel(choice_port, "choice").describe()
     visual = load_visual(folder) if args.observation != "data" else None
     protocol = hashlib.sha256()
+    vocabulary = None
+    if args.encoding == "semantic":
+        vocabulary = play_contract.load(folder, trial["team"])
+        protocol.update((folder / "decision.json").read_bytes())
+        protocol.update(Path(play_contract.__file__).read_bytes())
+        runtime["encoding"] = args.encoding
     if args.nanojev:
         protocol.update(Path(play_nanojev.__file__).read_bytes())
     if visual:
@@ -261,9 +269,9 @@ def run_session(args, folder, trial, out, exchange, stack):
     identity = dict(trial=trial, model=args.model if args.brain == "local" else "worker", runtime=runtime, driver="agent-lune",
                     brain=args.brain, decision=args.decision, clock=args.clock, observation=args.observation,
                     protocol=protocol.hexdigest())
+    config = play_contract.read(folder / "config.json")
     game = {name: hashlib.sha256((folder / name).read_bytes()).hexdigest()
-            for name in json.loads((folder / "config.json").read_text(encoding="utf-8"))["sources"]
-            if name.startswith("../")}
+            for name in config["sources"] if name.startswith("../")}
     before = None
     if args.baseline:
         path = out.parent / args.baseline / "agent" / trial["id"] / "assessment.json"
@@ -334,6 +342,8 @@ def run_session(args, folder, trial, out, exchange, stack):
             turn = (choice.act(request, history) if choice else
                     decide(models[role], rules, trial, {k: v for k, v in request.items() if k != "criteria"},
                            history, image))
+            if vocabulary:
+                turn["decisionInput"], turn["candidateMap"] = play_contract.encode(vocabulary, request)
         history.append(turn)
         with (root / f"{role}.jsonl").open("a", encoding="utf-8") as stream:
             print(json.dumps(turn, ensure_ascii=False), file=stream)
@@ -364,6 +374,8 @@ def run_session(args, folder, trial, out, exchange, stack):
                     nano = play_nanojev.NanoJev(args.nanojev)
                     playing.callback(nano.close)
                     scorer = nano.score
+                if vocabulary:
+                    scorer = play_contract.semantic_scorer(vocabulary, scorer or partial(play_choice.classify, choice_port))
                 choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan, scorer)
                 playing.callback(choice.close)
                 if not visual:
@@ -382,14 +394,16 @@ def run_session(args, folder, trial, out, exchange, stack):
                   if e["role"] == role and e["kind"] == "decisionInput"]
         if actual != [(t["role"], t["view"]["elapsed"], t["action"]) for t in turns]:
             raise ValueError("seat choices do not match the driver")
-    replay_notes(root, [(trial, result)])
+    replay_notes(root, [(trial, result)], auto_note if config.get("notes") == "tandem" else basic_note)
     outcome = {k: v for k, v in result.items() if k != "events"}
     outcome["shared"] = [e for e in result["events"] if e["role"] == "team"]
     seats = {}
+    metrics = "、".join(f"{label}{result[key]}" for key, label in (("hits", "被弾"), ("heals", "回復"))
+                       if key in result)
     lines = ["# 自律プレイの所見（AI評価・人間の測定ではありません）", "",
              f"{trial['variant']} / {runtime['weights']} / {args.decision} / {args.clock} / {args.observation} / {trial['id']}",
              f"[実入力と結果](result.json)　{'完走' if result['clear'] else '失敗'}、"
-             f"{result['score']}点、被弾{result['hits']}、回復{result['heals']}", ""]
+             f"{result['score']}点" + (f"、{metrics}" if metrics else ""), ""]
     for role, turns in histories.items():
         report = assess(models[role], rules, seat(trial, role), turns, outcome)
         seats[role] = report

@@ -1,9 +1,12 @@
 ---
 name: agentic-playtest
-description: K-Lobster で AgentBridge と複数 Worker を使い、Tandem Rails などの遊び方を計画・実行・回復・集計するときに使う。
+description: K-Lobster で新しいゲームの Agentic Playtest を導入し、ペルソナ・観測・操作・実行フローの定義、Worker やローカルモデルの試行、復元、比較を行う。
 ---
 
 # Agentic Playtest
+
+初めてのゲームへの導入、操作や観測の追加、モデルの比較には [ゲーム別アダプターの作り方](ADAPTER.md) を使う。
+既存の設定は `mise run playtest -- doctor <game>` で確認し、`mise run playtest -- flow <game> <run> --flow <name>` で呼び出す。
 
 体験評価は `agent` を使う。`replay` と Studio の `specs` / `seat` は固定ルールの AutoPlay。Worker が感想を書いても自律操作として数えない。
 
