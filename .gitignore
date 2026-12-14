@@ -26,3 +26,4 @@
 apm_modules/
 /captures/
 /scripts/__pycache__/
+/games/*/playtest/__pycache__/

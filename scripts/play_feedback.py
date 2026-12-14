@@ -14,6 +14,17 @@ def auto_note(trial, role, events, clear, score):
     moves = [e for e in events if e["kind"] == "input" and e["value"] in ("Left", "Right")]
     evidence = []
     observation = [f"チームは{'完走' if clear else '失敗'}、{score:,}点。"]
+    courses = [e for e in events if e["kind"] == "course"]
+    levels = [e["value"] for e in events if e["kind"] == "level"]
+    if courses:
+        names = {"Risk": "挑戦側", "Steady": "中央の選択肢", "Recover": "安全側"}
+        path = " → ".join(f"{names.get(e['value'], e['value'])} (Lv.{level})" for e, level in zip(courses, levels))
+        observation.append(f"確定した区間は{path}。")
+        preferences = [e["value"] for e in events if e["kind"] == "partnerVote"]
+        matching = sum(pref == e["value"] for pref, e in zip(preferences, courses))
+        if len(preferences) == len(courses) and all(preferences):
+            observation.append(f"後席の希望と一致したのは{len(courses)}区間中{matching}区間。")
+        evidence.extend(courses)
     if inputs["PingLeft"] + inputs["PingCenter"] + inputs["PingRight"]:
         observation.append(f"進路を合図したのは{sum(inputs[k] for k in ('PingLeft', 'PingCenter', 'PingRight'))}回。"
                            f"ジャンプ{inputs['Jump']}回、ガード{inputs['Guard']}回。")

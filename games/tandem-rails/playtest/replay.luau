@@ -23,7 +23,7 @@ local function play(trial)
 	while state.status == "Running" do
 		if tick % 2 == 0 then
 			local row = state.rows[state.nextRow]
-			local visible = row and row.time - state.elapsed <= 1.5 and not state.returnAt
+			local visible = row and row.time - state.elapsed <= Round.window(row) and not state.returnAt
 			local warning = state.elapsed >= state.attackTelegraphAt
 			local views = {
 				Front = {
@@ -31,13 +31,18 @@ local function play(trial)
 					bonusLane = if visible then row.bonusLane else nil,
 					recoveryLane = if visible then Round.recoveryLane(row, state.lives) else nil,
 					returnAt = state.returnAt,
-					lives = state.lives,
-					combo = state.combo,
 				},
 				Rear = { attack = if warning then state.attackKind else "" },
 			}
 			for role, view in views do
 				view.elapsed = state.elapsed
+				view.lives = state.lives
+				view.combo = state.combo
+				view.segment = state.segment
+				view.level = state.level
+				view.course = state.course
+				view.preference = state.preference
+				view.decision = Round.decision(state)
 				view.lane = state.lane
 				local ping = state.pings[role]
 				view.ping = ""
@@ -69,7 +74,7 @@ local function play(trial)
 				heals += state.lives - lives
 				record("team", "heal", state.lives - lives)
 			end
-			if state.mode == "Routes" then
+			if state.mode ~= "Classic" then
 				record("team", "combo", state.combo)
 				if row ~= state.nextRow and state.rows[row].bonusLane ~= nil then
 					record("team", "forkCoins", state.coins - coins)

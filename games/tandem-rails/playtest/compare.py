@@ -31,7 +31,7 @@ def summarize(folder, trials):
         hits = sum(e["value"] for e in hazards)
         heals = sum(e["value"] for e in events if e["kind"] == "heal")
         combos = [e["value"] for e in events if e["kind"] == "combo"]
-        if result["mode"] == "Routes":
+        if result["mode"] != "Classic":
             if len(combos) != len(hazards) or sum(v > 0 and v % 3 == 0 for v in combos) * 100 != result["bonusScore"]:
                 raise ValueError(f"Inconsistent combo score: {trial['id']}")
             counts["synced"] += sum(v > 0 for v in combos)
