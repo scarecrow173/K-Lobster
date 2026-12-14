@@ -35,6 +35,8 @@ mise run playtest -- specs tandem-rails pilot --trial 16 --clients <front-id> <r
 
 ## 集計と回復
 
+`replay` と `report` は各試行の席別所見を実行先の `feedback.md` と `feedback.json` に保存する。失敗したラウンドも含む。`seat` と `collect` はログ取得時点で `<役割>.auto.json` を保存する。これはイベントから自動作成した所見なので、Worker が書いた `<役割>.feedback.json` と区別する。試行後に `report` を実行すると、両方をまとめて読める。
+
 `mise run playtest -- report tandem-rails pilot` は `studio.json` を書く。`mise run playtest -- report tandem-rails pilot --baseline live-before` で完了した試行の ID が一致する場合だけ比較できる。Studio では障害の総数を記録しないため、被弾率ではなく被弾数を比較する。pending trial を繰り返す。arm 後に同じ session の client だけが切断されたときは、次の trial へ進む前に次で回収する。
 
 初回は進行中のラウンドが終わるまで seat が待機する。両席の準備中に Front が中断した場合は、同じクライアントで同じ seat コマンドを再実行する。再開時に送信済みの Restart は再送しない。collect は結果の読み取り専用。

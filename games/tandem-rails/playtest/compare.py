@@ -3,9 +3,13 @@ import argparse
 import hashlib
 import json
 import subprocess
+import sys
 from collections import Counter
 from copy import deepcopy
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+from play_feedback import replay_notes
 
 
 def load(path):
@@ -19,6 +23,7 @@ def write(path, data):
 def summarize(folder, trials):
     counts = Counter()
     outcomes = {}
+    rows = []
     for trial in trials:
         result = load(folder / (trial["id"] + ".json"))
         events = result["events"]
@@ -38,6 +43,7 @@ def summarize(folder, trials):
                 or result["clear"] != (result["lives"] > 0)):
             raise ValueError(f"Inconsistent trial: {folder}/{trial['id']}")
         outcomes[trial["id"]] = result["clear"]
+        rows.append((trial, result))
         counts.update(rounds=1, clears=int(result["clear"]), hits=hits, heals=heals,
                       hazards=len(hazards), score=result["score"], coins=result["coins"], bonusScore=result["bonusScore"])
         for event in events:
@@ -51,6 +57,7 @@ def summarize(folder, trials):
                 counts[kind + "Checks"] += 1
     counts["meanScore"] = counts.pop("score") / counts["rounds"]
     counts["meanBaseScore"] = counts["meanScore"] - counts["bonusScore"] / counts["rounds"]
+    replay_notes(folder, rows)
     return counts, outcomes
 
 

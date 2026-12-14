@@ -12,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from playtest import live, live_report, plan, summary
+from playtest import live, live_report, plan, replay, summary
 
 
 class PlaytestTest(unittest.TestCase):
@@ -122,6 +122,9 @@ class PlaytestTest(unittest.TestCase):
                 self.assertEqual(1, len(report["pending"]))
                 self.assertEqual({trial["id"] + "/B": note}, report["feedback"])
                 self.assertEqual([trial["id"] + "/A"], list(report["feedbackErrors"]))
+                self.assertEqual({trial['id'] + '/A', trial['id'] + '/B'}, set(report['automaticFeedback']))
+                self.assertIn('warn earlier', (root / 'feedback.md').read_text(encoding='utf-8'))
+                self.assertEqual(note, json.loads((run / 'B.feedback.json').read_text(encoding='utf-8')))
 
     def test_summary_weights_hazards_and_counts_self_team_persona_once(self):
         self_team = {"team": {"A": "x", "B": "x"}}
@@ -197,9 +200,13 @@ class PlaytestTest(unittest.TestCase):
             self.assertEqual('A', saved['client'])
             self.assertEqual(payload['player'], saved['player'])
             self.assertEqual(b'png', (run / 'A.png').read_bytes())
+            automatic = json.loads((run / 'A.auto.json').read_text(encoding='utf-8'))
+            self.assertEqual('A', automatic['role'])
+            self.assertEqual('x', automatic['persona'])
 
             (run / 'A.json').unlink()
             (run / 'A.png').unlink()
+            (run / 'A.auto.json').unlink()
             args.mode = 'collect'
             fake, mcp_call = connection([json.dumps(payload), b'png'])
             with patch('playtest.connect', fake):
@@ -213,6 +220,39 @@ class PlaytestTest(unittest.TestCase):
             self.assertNotIn('dispatch', poll_code)
             self.assertEqual('A', json.loads((run / 'A.json').read_text(encoding='utf-8'))['client'])
             self.assertEqual(b'png', (run / 'A.png').read_bytes())
+            regenerated = json.loads((run / 'A.auto.json').read_text(encoding='utf-8'))
+            self.assertEqual('A', regenerated['role'])
+            self.assertEqual('x', regenerated['persona'])
+
+    def test_replay_refreshes_existing_results_without_rerunning(self):
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            root = Path(temp)
+            folder, config = self.make_fixture(root)
+            config.update(sources=[], driver='unused')
+            trial = list(plan(folder, config))[0]
+            out = root / 'replay-out'
+            out.mkdir()
+            result = {
+                'id': trial['id'],
+                'clear': False,
+                'score': 10,
+                'hits': 1,
+                'hazards': 1,
+                'events': [
+                    {'role': 'A', 'at': 1, 'kind': 'input', 'value': 'go'},
+                    {'role': 'B', 'at': 2, 'kind': 'read', 'value': 'next'},
+                ],
+            }
+            (out / f"{trial['id']}.json").write_text(json.dumps(result), encoding='utf-8')
+            with patch('playtest.subprocess.run') as subprocess_run:
+                replay(folder, config, [trial], out, None)
+            subprocess_run.assert_not_called()
+            exported = json.loads((out / 'feedback.json').read_text(encoding='utf-8'))
+            automatic = exported['automaticFeedback']
+            self.assertEqual({trial['id'] + '/A', trial['id'] + '/B'}, set(automatic))
+            self.assertEqual([1], automatic[trial['id'] + '/A']['evidenceSeconds'])
+            self.assertEqual([2], automatic[trial['id'] + '/B']['evidenceSeconds'])
+            self.assertIn('失敗', (out / 'feedback.md').read_text(encoding='utf-8'))
 
     @staticmethod
     def write_seat(run: Path, trial, role: str, client: str, score: int = 100):

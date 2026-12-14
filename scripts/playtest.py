@@ -13,6 +13,7 @@ import subprocess
 from collections import defaultdict
 from pathlib import Path
 
+from play_feedback import auto_note, export_notes, replay_notes
 from play_studio import connect
 
 
@@ -122,6 +123,7 @@ def replay(folder, config, trials, out, baseline):
         subprocess.run(["lune", "run", folder / config["driver"], out / "pending.json", out], check=True)
         save(out / "pending.json", [])
     rows = [(t, result(out, t)) for t in trials]
+    replay_notes(out, rows)
     report = summary(rows)
     save(out / "summary.json", report)
     print("replay", report["all"])
@@ -134,6 +136,7 @@ def replay(folder, config, trials, out, baseline):
 
 def studio_results(trials, out):
     completed, pending, feedback = [], [], {}
+    automatic = {}
     feedback_errors = {}
     for trial in trials:
         run = out / trial["id"]
@@ -164,9 +167,10 @@ def studio_results(trials, out):
             continue
         for role, seat in seats.items():
             path = run / f"{role}.feedback.json"
+            key = f"{trial['id']}/{role}"
+            automatic[key] = auto_note(trial, role, seat["events"], status == "Clear", score)
             if not path.exists():
                 continue
-            key = f"{trial['id']}/{role}"
             try:
                 note = read(path)
                 times = [e["at"] for e in seat["events"]]
@@ -182,7 +186,8 @@ def studio_results(trials, out):
                 feedback_errors[key] = str(exc)
     by_id = {t["id"]: t for t in trials}
     totals = summary([(by_id[row["id"]], row) for row in completed])
-    return dict(completed=completed, pending=pending, feedback=feedback, feedbackErrors=feedback_errors, summary=totals)
+    return dict(completed=completed, pending=pending, feedback=feedback, feedbackErrors=feedback_errors,
+                automaticFeedback=automatic, summary=totals)
 
 
 def live_report(trials, out, baseline=None):
@@ -199,10 +204,12 @@ def live_report(trials, out, baseline=None):
         if report["pending"]:
             print(f"Partial comparison: {len(completed)}/{len(trials)} matched trials; not a full-plan estimate")
         report["delta"] = difference(report["summary"], prior["summary"])
+    export_notes(out, report["automaticFeedback"], report["feedback"])
     save(out / "studio.json", report)
     for key, problem in report["feedbackErrors"].items():
         print(f"Excluded feedback {key}: {problem}")
-    print(f"Studio: {len(completed)} complete, {len(report['pending'])} pending, {len(report['feedback'])} feedback files")
+    print(f"Studio: {len(completed)} complete, {len(report['pending'])} pending")
+    print(f"Feedback: {len(report['automaticFeedback'])} automatic reports, {len(report['feedback'])} Worker originals")
     return report
 
 
@@ -308,6 +315,7 @@ async def live(args, folder, trial, out):
             raise ValueError(str(data.get("error") or "invalid run"))
         path = run / f"{role}.json"
         save(path, dict(trial=trial, client=args.client, **data))
+        save(run / f"{role}.auto.json", auto_note(trial, role, data["events"], data["result"]["status"] == "Clear", data["result"]["score"]))
         image = await call("screen_capture", studio_id=args.client, capture_id=f"KL-{out.name}-{role}")
         (run / f"{role}.png").write_bytes(image)
         if args.mode == "seat":
