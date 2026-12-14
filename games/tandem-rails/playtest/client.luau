@@ -42,6 +42,9 @@ return function(role, persona, offset, policy, token)
 		local ok, problem = pcall(function()
 			assert(not v.solo and v.role == role, "pair changed")
 			assert(if last then v.elapsed >= last else v.elapsed < 1, "missed start or restart")
+			if not last then
+				output:SetAttribute("Started", true)
+			end
 			now = v.elapsed
 			last = now
 			bridge:Invoke("observe")

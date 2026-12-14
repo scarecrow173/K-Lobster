@@ -2,14 +2,17 @@
 # requires-python = ">=3.11"
 # dependencies = ["mcp>=1.12,<2"]
 # ///
+import asyncio
 import io
 import json
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import asynccontextmanager, redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
-from playtest import plan, live_report, summary
+from playtest import live, live_report, plan, summary
 
 
 class PlaytestTest(unittest.TestCase):
@@ -64,6 +67,27 @@ class PlaytestTest(unittest.TestCase):
         self.assertEqual([], report["completed"])
         self.assertEqual({trials[0]["id"], trials[1]["id"]}, {row["id"] for row in report["pending"]})
 
+    def test_bad_feedback_does_not_discard_results_or_partner_evidence(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            folder, config = self.make_fixture(root)
+            trials = list(plan(folder, config))[:2]
+            trial = trials[0]
+            run = root / trial["id"]
+            run.mkdir()
+            for role in trial["team"]:
+                self.write_seat(run, trial, role, client=role)
+            note = dict(role="B", persona="x", observation="hit", suggestion="warn earlier", evidenceSeconds=[1])
+            (run / "B.feedback.json").write_text(json.dumps(note), encoding="utf-8")
+            for invalid in ("{", json.dumps(dict(note, role="A", evidenceSeconds=[99]))):
+                (run / "A.feedback.json").write_text(invalid, encoding="utf-8")
+                with redirect_stdout(io.StringIO()):
+                    report = live_report(trials, root)
+                self.assertEqual(1, report["summary"]["all"]["rounds"])
+                self.assertEqual(1, len(report["pending"]))
+                self.assertEqual({trial["id"] + "/B": note}, report["feedback"])
+                self.assertEqual([trial["id"] + "/A"], list(report["feedbackErrors"]))
+
     def test_summary_weights_hazards_and_counts_self_team_persona_once(self):
         self_team = {"team": {"A": "x", "B": "x"}}
         mixed_team = {"team": {"A": "x", "B": "y"}}
@@ -88,6 +112,72 @@ class PlaytestTest(unittest.TestCase):
                 self.assertEqual(1, len(live_report(trials, root / name)['completed']))
             with self.assertRaises(ValueError):
                 live_report(trials, root / 'after', root / 'before')
+
+    def test_live_resumes_seat_and_collects_without_rearming(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            folder, config = self.make_fixture(root)
+            real = Path(__file__).resolve().parents[1] / 'games/tandem-rails/playtest'
+            for name in ('client.luau', 'policy.luau'):
+                (folder / name).write_bytes((real / name).read_bytes())
+            trial = list(plan(folder, config))[0]
+            out = root / 'studio'
+            out.mkdir()
+            run = out / trial['id']
+            run.mkdir()
+            for seat_role, player in (('A', 'Player1'), ('B', 'Player2')):
+                marker = {'client': seat_role, 'player': player, 'trial': trial}
+                (run / f'{seat_role}.ready').write_text(json.dumps(marker), encoding='utf-8')
+            (run / 'B.png').write_bytes(b'png')
+
+            payload_run = root / 'payload'
+            payload_run.mkdir()
+            self.write_seat(payload_run, trial, 'A', client='A')
+            payload = json.loads((payload_run / 'A.json').read_text(encoding='utf-8'))
+            del payload['trial']
+            del payload['client']
+
+            def connection(responses):
+                mcp_call = AsyncMock(side_effect=responses)
+
+                @asynccontextmanager
+                async def fake_connect():
+                    yield mcp_call
+
+                return fake_connect, mcp_call
+
+            args = SimpleNamespace(mode='seat', run='pilot', role='A', client='A', view='TandemView', restart='Restart')
+            fake, mcp_call = connection(['requested', 'running', json.dumps(payload), b'png'])
+            with patch('playtest.connect', fake):
+                asyncio.run(live(args, folder, trial, out))
+
+            lua_calls = [c.kwargs['code'] for c in mcp_call.call_args_list if c.args[0] == 'execute_luau']
+            self.assertEqual(3, len(lua_calls))
+            self.assertIn('if log:GetAttribute("Requested") then return "requested" end;', lua_calls[0])
+            self.assertLess(lua_calls[0].index('GetAttribute("Requested")'), lua_calls[0].index('dispatch'))
+            self.assertIn('return if log.Value~="" or log:GetAttribute("Started") then "running"', lua_calls[1])
+            self.assertFalse(any('local start=' in code or 'JSONDecode' in code for code in lua_calls))
+            saved = json.loads((run / 'A.json').read_text(encoding='utf-8'))
+            self.assertEqual(trial, saved['trial'])
+            self.assertEqual('A', saved['client'])
+            self.assertEqual(payload['player'], saved['player'])
+            self.assertEqual(b'png', (run / 'A.png').read_bytes())
+
+            (run / 'A.json').unlink()
+            (run / 'A.png').unlink()
+            args.mode = 'collect'
+            fake, mcp_call = connection([json.dumps(payload), b'png'])
+            with patch('playtest.connect', fake):
+                asyncio.run(live(args, folder, trial, out))
+
+            invocations = [c.args[0] for c in mcp_call.call_args_list]
+            self.assertEqual(['execute_luau', 'screen_capture'], invocations)
+            poll_code = mcp_call.call_args_list[0].kwargs['code']
+            self.assertIn('GetAttribute("Trial")', poll_code)
+            self.assertNotIn('TandemView', poll_code)
+            self.assertNotIn('dispatch', poll_code)
+            self.assertEqual('A', json.loads((run / 'A.json').read_text(encoding='utf-8'))['client'])
+            self.assertEqual(b'png', (run / 'A.png').read_bytes())
 
     @staticmethod
     def write_seat(run: Path, trial, role: str, client: str, score: int = 100):

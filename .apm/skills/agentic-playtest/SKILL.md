@@ -37,11 +37,13 @@ mise run playtest -- specs tandem-rails pilot --trial 16 --clients <front-id> <r
 
 `mise run playtest -- report tandem-rails pilot` は `studio.json` を書く。`mise run playtest -- report tandem-rails pilot --baseline live-before` で完了した試行の ID が一致する場合だけ比較できる。Studio では障害の総数を記録しないため、被弾率ではなく被弾数を比較する。pending trial を繰り返す。arm 後に同じ session の client だけが切断されたときは、次の trial へ進む前に次で回収する。
 
+初回は進行中のラウンドが終わるまで seat が待機する。両席の準備中に Front が中断した場合は、同じクライアントで同じ seat コマンドを再実行する。再開時に送信済みの Restart は再送しない。collect は結果の読み取り専用。
+
 ```sh
 mise run playtest -- collect tandem-rails pilot --trial 16 --role Rear --client <rear-id>
 ```
 
-それ以外の失敗や client 不明時は、fresh run と fresh multiplayer test にする。終了するときは自分の server だけを次で止める。
+それ以外の失敗や、同じクライアントで再開できない場合は、fresh run と fresh multiplayer test にする。終了するときは自分の server だけを次で止める。
 
 ```luau
 local t=game:GetService("StudioTestService"); assert(t:GetTestArgs()=="KL-play"); t:EndTest("done")

@@ -106,6 +106,7 @@ def replay(folder, config, trials, out, baseline):
 
 def studio_results(trials, out):
     completed, pending, feedback = [], [], {}
+    feedback_errors = {}
     for trial in trials:
         run = out / trial["id"]
         roles = trial["team"]
@@ -133,16 +134,23 @@ def studio_results(trials, out):
             path = run / f"{role}.feedback.json"
             if not path.exists():
                 continue
-            note = read(path)
-            times = [e["at"] for e in seat["events"]]
-            if (note["role"] != role or note["persona"] != roles[role] or not note["observation"]
-                    or not note["suggestion"] or not note["evidenceSeconds"]
-                    or any(not any(abs(t - at) < 0.05 for at in times) for t in note["evidenceSeconds"])):
-                raise ValueError(f"unsubstantiated feedback: {path}")
-            feedback[f"{trial['id']}/{role}"] = note
+            key = f"{trial['id']}/{role}"
+            try:
+                note = read(path)
+                times = [e["at"] for e in seat["events"]]
+                evidence = note["evidenceSeconds"]
+                if (note["role"] != role or note["persona"] != roles[role]
+                        or not all(isinstance(note[k], str) and note[k].strip() for k in ("observation", "suggestion"))
+                        or not isinstance(evidence, list) or not evidence
+                        or any(type(t) not in (int, float) or not any(abs(t - at) < 0.05 for at in times)
+                               for t in evidence)):
+                    raise ValueError("feedback does not match the seat or its events")
+                feedback[key] = note
+            except (OSError, KeyError, ValueError, TypeError, OverflowError) as exc:
+                feedback_errors[key] = str(exc)
     by_id = {t["id"]: t for t in trials}
     totals = summary([(by_id[row["id"]], row) for row in completed])
-    return dict(completed=completed, pending=pending, feedback=feedback, summary=totals)
+    return dict(completed=completed, pending=pending, feedback=feedback, feedbackErrors=feedback_errors, summary=totals)
 
 
 def live_report(trials, out, baseline=None):
@@ -156,6 +164,8 @@ def live_report(trials, out, baseline=None):
         report["delta"] = {key: {name: v - prior["summary"][key][name] for name, v in group.items()}
                            for key, group in report["summary"].items()}
     save(out / "studio.json", report)
+    for key, problem in report["feedbackErrors"].items():
+        print(f"Excluded feedback {key}: {problem}")
     print(f"Studio: {len(completed)} complete, {len(report['pending'])} pending, {len(report['feedback'])} feedback files")
     return report
 
@@ -205,25 +215,27 @@ async def live(args, folder, trial, out):
     run = out / trial["id"]
     run.mkdir(exist_ok=True)
     marker = run / f"{role}.ready"
-    if marker.exists() and args.mode != "collect":
-        raise ValueError("already armed; use a fresh run and clients")
+    resuming = marker.exists()
     token = quote(f"{args.run}/{trial['id']}")
     prefix = (f'local r=game.ReplicatedStorage; local v=r[{quote(args.view)}]:Invoke(); '
               f'assert(v.role=={quote(role)} and not v.solo,"wrong seat"); ')
     persona = quote(quote(trial["players"][role]))
     code = (f'local p=game.HttpService:JSONDecode({persona}); local start={module("client")}; '
             f'return start(v.role,p,{trial["offset"]},{module("policy")},{token})')
+    log_check = (f'local log=game.ReplicatedStorage.PlayLog; assert(log:GetAttribute("Trial")=={token},"different trial"); ')
     async with connect() as call:
         async def execute(body):
-            return await call("execute_luau", studio_id=args.client, datamodel_type="Client", code=prefix + body)
+            return await call("execute_luau", studio_id=args.client, datamodel_type="Client", code=body)
 
-        if args.mode == "collect":
+        if args.mode == 'collect' or resuming:
             seat = read(marker)
             if seat["trial"] != trial or seat["client"] != args.client:
                 raise ValueError("not the original client or trial")
             player = seat["player"]
         else:
-            player = await execute(code)
+            while await execute(prefix + 'return v.status') == 'Running':
+                await asyncio.sleep(1)
+            player = await execute(prefix + code)
             if not re.fullmatch(r"Player\d+", player):
                 raise ValueError(f"failed to arm {role}: {player}")
             save(marker, dict(client=args.client, player=player, trial=trial))
@@ -234,18 +246,27 @@ async def live(args, folder, trial, out):
             seats = [read(m) for m in markers]
             if len({s["player"] for s in seats}) != len(seats) or any(s["trial"] != trial for s in seats):
                 raise ValueError("inconsistent seats")
-            started = await execute('local b=r.__K_LOBSTER_AGENT; for _,x in {true,false} do '
-                                    f'assert(b:Invoke("dispatch",{quote(args.restart)},x),"rejected") end; return "started"')
-            if started != "started":
+            started = await execute(log_check + 'if log.Value~="" or log:GetAttribute("Started") then return "running" end; '
+                                    'if log:GetAttribute("Requested") then return "requested" end; ' + prefix +
+                                    'if v.status=="Running" then return "running" end; log:SetAttribute("Requested",true); '
+                                    'local b=r.__K_LOBSTER_AGENT; for _,x in {true,false} do '
+                                    f'assert(b:Invoke("dispatch",{quote(args.restart)},x),"rejected") end; return "requested"')
+            if started not in ("requested", "running"):
                 raise RuntimeError(started)
+            for _ in range(20):
+                if await execute(log_check + 'return if log.Value~="" or log:GetAttribute("Started") then "running" else "waiting"') == 'running':
+                    break
+                await asyncio.sleep(0.5)
+            else:
+                raise RuntimeError("restart not observed; check the clients before starting a fresh test")
         while True:
-            text = await execute(f'assert(r.PlayLog:GetAttribute("Trial")=={token},"different trial"); '
-                                 'return if r.PlayLog.Value=="" then "waiting" else r.PlayLog.Value')
+            text = await execute(log_check + 'return if log.Value=="" then "waiting" else log.Value')
             if text != "waiting":
                 break
             await asyncio.sleep(2)
         data = json.loads(text)
-        if data.get("error") or data["player"] != player or data["result"]["role"] != role or not data["events"]:
+        if (data.get("error") or data["player"] != player or data["result"]["solo"]
+                or data["result"]["role"] != role or not data["events"]):
             raise ValueError(str(data.get("error") or "invalid run"))
         path = run / f"{role}.json"
         save(path, dict(trial=trial, client=args.client, **data))
