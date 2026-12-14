@@ -8,7 +8,7 @@ local Config = require("../src/shared/GameConfig")
 local policy = require("./policy")
 
 local function play(trial)
-	local state = Round.new()
+	local state = Round.new(trial.variant)
 	local events, players = {}, {}
 	local hazards = 0
 	local function record(role, kind, value)
@@ -25,7 +25,12 @@ local function play(trial)
 			local row = state.rows[state.nextRow]
 			local warning = state.elapsed >= state.attackTelegraphAt
 			local views = {
-				Front = { nextLane = if row and row.time - state.elapsed <= 1.5 then row.targetLane else nil },
+				Front = {
+					nextLane = if row and row.time - state.elapsed <= 1.5 then row.targetLane else nil,
+					bonusLane = if row and row.time - state.elapsed <= 1.5 then row.bonusLane else nil,
+					lives = state.lives,
+					combo = state.combo,
+				},
 				Rear = { attack = if warning then state.attackKind else "" },
 			}
 			for role, view in views do
@@ -48,17 +53,25 @@ local function play(trial)
 				end)
 			end
 		end
-		local lives, row, attack = state.lives, state.nextRow, state.attackIndex
+		local lives, row, attack, coins = state.lives, state.nextRow, state.attackIndex, state.coins
 		Round.step(state, 1 / 30, nil)
 		if row ~= state.nextRow or attack ~= state.attackIndex then
 			hazards += 1
 			record("team", if row ~= state.nextRow then "row" else "attack", lives - state.lives)
+			if state.mode == "Routes" then
+				record("team", "combo", state.combo)
+				if row ~= state.nextRow and state.rows[row].bonusLane ~= nil then
+					record("team", "forkCoins", state.coins - coins)
+				end
+			end
 		end
 		tick += 1
 		assert(state.elapsed <= Config.Duration and tick <= Config.Duration * 30 + 1, "round exceeded duration")
 	end
 	return {
 		id = trial.id,
+		mode = state.mode,
+		bonusScore = state.bonusScore,
 		clear = state.status == "Clear",
 		score = Round.score(state),
 		hits = Config.Lives - state.lives,

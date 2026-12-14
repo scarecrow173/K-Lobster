@@ -42,6 +42,29 @@ class PlaytestTest(unittest.TestCase):
         self.assertIn(("x", "x"), {(trial["team"]["A"], trial["team"]["B"]) for trial in trials})
         self.assertIn(("y", "y"), {(trial["team"]["A"], trial["team"]["B"]) for trial in trials})
 
+    def test_variant_comparison_requires_matching_conditions_and_actual_mode(self):
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            root = Path(temp)
+            folder, config = self.make_fixture(root)
+            for mode in ("Classic", "Routes"):
+                trial = next(plan(folder, config, mode))
+                run = root / mode / trial["id"]
+                run.mkdir(parents=True)
+                (run.parent / "plan.json").write_text(json.dumps([trial]), encoding="utf-8")
+                for role in trial["team"]:
+                    self.write_seat(run, trial, role, client=role)
+                    path = run / f"{role}.json"
+                    seat = json.loads(path.read_text(encoding="utf-8"))
+                    seat["result"]["mode"] = mode
+                    path.write_text(json.dumps(seat), encoding="utf-8")
+            report = live_report([trial], root / "Routes", root / "Classic")
+            self.assertEqual(0, report["delta"]["all"]["meanScore"])
+            with self.assertRaisesRegex(ValueError, "different trial plans"):
+                live_report([dict(trial, offset=1)], root / "Routes", root / "Classic")
+            seat["result"]["mode"] = "Classic"
+            path.write_text(json.dumps(seat), encoding="utf-8")
+            self.assertFalse(live_report([trial], root / "Routes")["completed"])
+
     def test_incomplete_and_mismatched_live_seats_never_count(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

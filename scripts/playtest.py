@@ -26,7 +26,7 @@ def save(path, data):
     temp.replace(path)
 
 
-def plan(folder, config):
+def plan(folder, config, variant=None):
     roles = config["roles"]
     names = config["personas"]
     if not roles or len(set(roles)) != len(roles) or not names or len(set(names)) != len(names):
@@ -36,8 +36,11 @@ def plan(folder, config):
     profiles = {name: read(folder / f"{name}.json") for name in names}
     for team in itertools.product(names, repeat=len(roles)):
         for index, offset in enumerate(config["offsets"]):
-            yield dict(id="-".join((*team, str(index))), offset=offset,
-                       team=dict(zip(roles, team)), players=dict(zip(roles, (profiles[n] for n in team))))
+            trial = dict(id="-".join((*team, str(index))), offset=offset,
+                         team=dict(zip(roles, team)), players=dict(zip(roles, (profiles[n] for n in team))))
+            if variant:
+                trial["variant"] = variant
+            yield trial
 
 
 def summary(records):
@@ -63,6 +66,10 @@ def summary(records):
     return report
 
 
+def conditions(trials):
+    return [{k: v for k, v in trial.items() if k != "variant"} for trial in trials]
+
+
 def replay(folder, config, trials, out, baseline):
     sources = [folder / name for name in config["sources"]]
     hashes = {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
@@ -70,13 +77,15 @@ def replay(folder, config, trials, out, baseline):
     manifest_file = out / "manifest.json"
     if manifest_file.exists() and read(manifest_file) != manifest:
         raise ValueError("inputs changed; choose a new run name")
-    if baseline and read(baseline / "manifest.json")["trials"] != trials:
+    previous = read(baseline / "manifest.json")["trials"] if baseline else []
+    if baseline and conditions(previous) != conditions(trials):
         raise ValueError("different trial plans")
     save(manifest_file, manifest)
 
     def result(directory, trial):
         row = read(directory / (trial["id"] + ".json"))
-        if (row["id"] != trial["id"] or type(row["clear"]) is not bool or not row["events"]
+        if (row["id"] != trial["id"] or ("variant" in trial and row.get("mode") != trial["variant"])
+                or type(row["clear"]) is not bool or not row["events"]
                 or row["hazards"] <= 0 or not 0 <= row["hits"] <= row["hazards"]
                 or row["score"] < 0):
             raise ValueError(f"invalid result for {trial['id']}")
@@ -97,7 +106,7 @@ def replay(folder, config, trials, out, baseline):
     save(out / "summary.json", report)
     print("replay", report["all"])
     if baseline:
-        before = summary([(t, result(baseline, t)) for t in trials])
+        before = summary([(t, result(baseline, t)) for t in previous])
         delta = {k: {metric: v - before[k][metric] for metric, v in group.items()}
                  for k, group in report.items()}
         save(out / "comparison.json", dict(baseline=baseline.name, delta=delta))
@@ -118,6 +127,7 @@ def studio_results(trials, out):
             for role, seat in seats.items():
                 view = seat["result"]
                 if (seat["trial"] != trial or seat.get("error") or view["solo"] or view["role"] != role
+                        or ("variant" in trial and view.get("mode") != trial["variant"])
                         or view["status"] not in ("Failed", "Clear") or not seat["events"]):
                     raise ValueError(f"invalid {role} play")
                 hits = sum(e["value"] for e in seat["events"] if e["kind"] == "damage")
@@ -157,7 +167,10 @@ def live_report(trials, out, baseline=None):
     report = studio_results(trials, out)
     completed = report["completed"]
     if baseline:
-        prior = studio_results(trials, baseline)
+        previous = read(baseline / "plan.json") if (baseline / "plan.json").exists() else trials
+        if conditions(previous) != conditions(trials):
+            raise ValueError("different trial plans")
+        prior = studio_results(previous, baseline)
         if not completed or {r["id"] for r in prior["completed"]} != {r["id"] for r in completed}:
             raise ValueError("only compare identical non-empty sets of completed Studio trials")
         report["baseline"] = baseline.name
@@ -172,6 +185,7 @@ def live_report(trials, out, baseline=None):
 
 def worker_specs(args, folder, trial, out):
     roles = list(trial["team"])
+    variant = f" --variant {trial['variant']}" if "variant" in trial else ""
     if len(args.clients) != len(roles) or len(set(args.clients)) != len(roles):
         raise ValueError("supply a distinct client ID for each role in plan order")
     run = out / trial["id"]
@@ -189,7 +203,7 @@ def worker_specs(args, folder, trial, out):
             "Read that persona and .apm/skills/studio-connect/SKILL.md. The local multiplayer "
             "session is already running. Do not change Studio, code or git. Run only your seat "
             "with a 330 second timeout. Your client executes the persona policy in real time.\n"
-            f"mise run playtest -- seat {args.game} {args.run} --trial {args.trial} --role {role} --client {client}\n"
+            f"mise run playtest -- seat {args.game} {args.run} --trial {args.trial} --role {role} --client {client}{variant}\n"
             f"Read only your own {run.as_posix()}/{role}.json and {role}.png. "
             f"Write {run.as_posix()}/{role}.feedback.json as UTF-8 JSON with keys "
             f'role ("{role}"), persona ("{name}"), observation, evidenceSeconds (array of actual numeric event times), suggestion. '
@@ -266,6 +280,7 @@ async def live(args, folder, trial, out):
             await asyncio.sleep(2)
         data = json.loads(text)
         if (data.get("error") or data["player"] != player or data["result"]["solo"]
+                or ("variant" in trial and data["result"].get("mode") != trial["variant"])
                 or data["result"]["role"] != role or not data["events"]):
             raise ValueError(str(data.get("error") or "invalid run"))
         path = run / f"{role}.json"
@@ -286,6 +301,7 @@ def main():
     parser.add_argument("game")
     parser.add_argument("run")
     parser.add_argument("--baseline")
+    parser.add_argument("--variant")
     parser.add_argument("--trial", type=int, default=0)
     parser.add_argument("--role")
     parser.add_argument("--client")
@@ -297,11 +313,15 @@ def main():
             parser.error("use a simple name")
     folder = Path("games") / args.game / "playtest"
     config = read(folder / "config.json")
-    trials = list(plan(folder, config))
+    if args.variant and args.variant not in config.get("variants", {}):
+        parser.error(f"unknown variant; choose from {list(config.get('variants', {}))}")
+    trials = list(plan(folder, config, args.variant))
     if not trials or len({t["id"] for t in trials}) != len(trials):
         parser.error("empty or ambiguous plan")
     out = Path("captures/playtest") / args.game / args.run
     out.mkdir(parents=True, exist_ok=True)
+    if (out / "plan.json").exists() and read(out / "plan.json") != trials:
+        parser.error("different plan or variant; choose a new run name")
     if args.mode == "plan":
         save(out / "plan.json", trials)
         print(out, len(trials))
@@ -315,7 +335,7 @@ def main():
         worker_specs(args, folder, trials[args.trial], out)
     else:
         args.view = config["view"]
-        args.restart = config["restart"]
+        args.restart = config["variants"][args.variant] if args.variant else config["restart"]
         if not args.client or not args.role or not 0 <= args.trial < len(trials):
             parser.error("live commands require --client, --role and a valid --trial index")
         asyncio.run(asyncio.wait_for(live(args, folder, trials[args.trial], out), 300))

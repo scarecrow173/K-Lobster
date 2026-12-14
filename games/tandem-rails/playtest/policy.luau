@@ -8,6 +8,11 @@ return function(role, persona, offset, log)
 	return function(view, send)
 		local now = view.elapsed
 		local signal = if role == "Front" then laneActions[view.nextLane] else nil
+		if role == "Front" and view.bonusLane ~= nil then
+			local trust = if persona.recheck then 3 else 1
+			local takeBonus = view.lives >= 3 and view.combo >= trust
+			signal = laneActions[if takeBonus then view.bonusLane else view.nextLane]
+		end
 		if role == "Rear" and view.attack ~= "" then
 			signal = if view.attack == "Tackle" then "PingJump" else "PingGuard"
 		end
@@ -16,6 +21,9 @@ return function(role, persona, offset, log)
 			cueAt = now + persona.cue + offset
 		end
 		if cue and cueAt and now >= cueAt then
+			if role == "Front" and view.bonusLane ~= nil then
+				log("choice", if cue == laneActions[view.bonusLane] then "bonus" else "safe")
+			end
 			send(cue)
 			cueAt = nil
 		end
