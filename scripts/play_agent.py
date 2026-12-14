@@ -101,7 +101,8 @@ Use Git Bash single quotes around JSON, not an extra wrapper. All numeric eviden
 Each reply waits for your next question. Use a long timeout and read the same process output if backgrounded.
 Never resend a response on timeout. After the first question, action requests show only id and current.
 Continue through the post-game evaluation, even on a loss. Use only actual own-seat evidence.
-When done=true, report your experience, outcome and any problems. On error report it rather than inventing results.
+When done=true, report your experience, outcome and any problems. failed=true means interrupted, not completion.
+On error report it rather than inventing results.
 """
 
 
@@ -232,6 +233,20 @@ def run_session(args, folder, trial, out, exchange, stack):
     histories = {role: [] for role in trial["team"]}
     models = {}
     choice = None
+    prefix = {}
+    manifest = dict(identity=identity, game=game, baseline=args.baseline)
+    if args.resume_from:
+        source = out.parent / args.resume_from / "agent" / trial["id"]
+        previous = json.loads((source / "identity.json").read_text(encoding="utf-8"))
+        old = previous["identity"]
+        if ((source / "result.json").exists() or previous["game"] != game
+                or any(old[key] != identity[key] for key in identity if key != "protocol")):
+            raise ValueError("resume requires an interrupted Worker Direct run with the same game and trial")
+        for role in histories:
+            log = source / f"{role}.jsonl"
+            prefix[role] = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
+        manifest["restored"] = dict(run=args.resume_from, protocol=old["protocol"],
+                                    counts={role: len(rows) for role, rows in prefix.items()})
 
     def plan(role, request, recent):
         data = dict(player=seat(trial, role), current=request,
@@ -245,14 +260,20 @@ def run_session(args, folder, trial, out, exchange, stack):
     def act(request):
         role = request["role"]
         history = histories[role]
-        turn = (choice.act(request, history) if choice else
-                decide(models[role], rules, trial, request, history))
+        if len(history) < len(prefix.get(role, [])):
+            turn = prefix[role][len(history)]
+            if any(turn[key] != value for key, value in request.items()) or turn["action"] not in request["actions"]:
+                raise ValueError("cannot restore: seat observation or legal actions changed")
+        else:
+            if any(len(histories[r]) < len(rows) for r, rows in prefix.items()):
+                raise ValueError("cannot restore: seat order changed")
+            turn = (choice.act(request, history) if choice else
+                    decide(models[role], rules, trial, request, history))
         history.append(turn)
         with (root / f"{role}.jsonl").open("a", encoding="utf-8") as stream:
             print(json.dumps(turn, ensure_ascii=False), file=stream)
         return turn["action"]
 
-    manifest = dict(identity=identity, game=game, baseline=args.baseline)
     if root.exists():
         if ((root / "assessment.json").exists() or not (root / "result.json").exists()
                 or json.loads((root / "identity.json").read_text(encoding="utf-8")) != manifest):
@@ -266,9 +287,8 @@ def run_session(args, folder, trial, out, exchange, stack):
         write(root / "identity.json", manifest)
     for role in histories:
         if args.brain == "worker":
-            box = play_worker.Mailbox(root / "workers" / role)
+            box = stack.enter_context(play_worker.Mailbox(root / "workers" / role))
             (box.path / "spec.md").write_text(worker_brief(box.path, role), encoding="utf-8")
-            stack.callback(box.close)
             models[role] = WorkerModel(box)
         else:
             models[role] = local
@@ -279,6 +299,8 @@ def run_session(args, folder, trial, out, exchange, stack):
                 playing.callback(choice.close)
                 choice.start(histories)
             result = exchange(folder / "agent.luau", trial, act)
+            if any(len(histories[r]) < len(rows) for r, rows in prefix.items()):
+                raise ValueError("cannot restore: round ended early")
             write(root / "result.json", result)
             if choice and choice.realtime:
                 time.sleep(max(0, choice.origin + result["elapsed"] - time.monotonic()))

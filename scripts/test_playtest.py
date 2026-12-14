@@ -16,7 +16,7 @@ from unittest.mock import AsyncMock, patch
 from play_agent import TEXT, compare, obj, validate
 from play_choice import distribution
 from play_pipe import exchange
-from play_worker import Mailbox, next_question
+from play_worker import Mailbox, next_question, publish
 from playtest import live, live_report, plan, replay, summary
 
 
@@ -376,6 +376,49 @@ class PlaytestTest(unittest.TestCase):
         for tokens in [[('A', 1)], [('A', .5), ('A', .5)], [('A', .5), ('B', .1)], [('A', 1), ('The', 0)]]:
             with self.assertRaises(ValueError):
                 score(tokens)
+
+    def test_worker_mailbox_response_gets_next_question_then_failure(self):
+        with tempfile.TemporaryDirectory() as temp:
+            box = Mailbox(Path(temp) / "front")
+
+            def produce():
+                with box:
+                    box.ask("first", {}, {}, 32)
+                    box.ask("second", {}, {}, 32)
+                    raise RuntimeError("worker stack failed")
+
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                producer = pool.submit(produce)
+                first = next_question(box.path, timeout=2)
+                second_reply = pool.submit(next_question, box.path, first["id"], dict(step=1), 2)
+                second = second_reply.result(timeout=2)
+                self.assertNotEqual(first["id"], second["id"])
+                self.assertEqual("second", second["system"])
+
+                failure_reply = pool.submit(next_question, box.path, second["id"], dict(step=2), 2)
+                failure = failure_reply.result(timeout=2)
+                self.assertTrue(failure["failed"])
+                self.assertFalse(failure["done"])
+                with self.assertRaisesRegex(RuntimeError, "worker stack failed"):
+                    producer.result(timeout=2)
+
+    def test_worker_publish_retries_windows_replace_contention(self):
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "question.json"
+            real_replace = Path.replace
+            calls = 0
+
+            def flaky_replace(self, destination):
+                nonlocal calls
+                calls += 1
+                if calls == 1:
+                    raise PermissionError("locked by reader")
+                return real_replace(self, destination)
+
+            with patch.object(Path, "replace", flaky_replace):
+                publish(target, {"ok": True})
+            self.assertEqual(2, calls)
+            self.assertEqual({"ok": True}, json.loads(target.read_text(encoding="utf-8")))
 
     @staticmethod
     def write_seat(run: Path, trial, role: str, client: str, score: int = 100):

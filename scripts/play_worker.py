@@ -10,7 +10,14 @@ from pathlib import Path
 def publish(path, data):
     temp = path.with_suffix("." + uuid.uuid4().hex + ".tmp")
     temp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    temp.replace(path)
+    for attempt in range(8):
+        try:
+            temp.replace(path)
+            return
+        except PermissionError:
+            if attempt == 7:
+                raise
+            time.sleep(0.025 * (attempt + 1))
 
 
 def wait(path, timeout=600):
@@ -25,15 +32,28 @@ def wait(path, timeout=600):
 class Mailbox:
     def __init__(self, path):
         self.path = path
+        self.previous = None
         path.mkdir(parents=True, exist_ok=True)
+
+    def notify(self, question):
+        publish(self.path / "question.json", question)
+        if self.previous:
+            publish(self.path / (self.previous + ".next"), question)
+        self.previous = question.get("id")
 
     def ask(self, system, data, schema, limit, temperature=0):
         token = uuid.uuid4().hex
-        publish(self.path / "question.json", dict(id=token, system=system, data=data, schema=schema))
+        self.notify(dict(id=token, system=system, data=data, schema=schema))
         return wait(self.path / (token + ".json"))
 
-    def close(self):
-        publish(self.path / "question.json", dict(done=True))
+    def close(self, failed=False):
+        self.notify(dict(done=not failed, failed=failed))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close(failed=exc_type is not None)
 
 
 def next_question(path, token=None, answer=None, timeout=600):
@@ -44,13 +64,7 @@ def next_question(path, token=None, answer=None, timeout=600):
         raise ValueError("stale question")
     (path / (token + ".claim")).mkdir()
     publish(path / (token + ".json"), answer)
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        question = wait(path / "question.json", timeout)
-        if question.get("id") != token:
-            return question
-        time.sleep(0.1)
-    raise TimeoutError("no new question")
+    return wait(path / (token + ".next"), timeout)
 
 
 def read_answer(source):
@@ -79,6 +93,8 @@ def main():
         result = dict(id=result['id'], current=result['data']['current'])
     sys.stdout.reconfigure(encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
+    if result.get("failed"):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

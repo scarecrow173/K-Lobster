@@ -334,6 +334,7 @@ def main():
     parser.add_argument("game")
     parser.add_argument("run")
     parser.add_argument("--baseline")
+    parser.add_argument("--resume-from")
     parser.add_argument("--variant")
     parser.add_argument("--trial", type=int, default=0)
     parser.add_argument("--role")
@@ -347,7 +348,7 @@ def main():
     parser.add_argument("--clock", choices=("paused", "realtime"), default="paused")
     parser.add_argument("--model", default="local")
     args = parser.parse_args()
-    for slug in [args.game, args.run, args.baseline or "none"]:
+    for slug in [args.game, args.run, args.baseline or "none", args.resume_from or "none"]:
         if not re.fullmatch("[A-Za-z0-9_-]+", slug):
             parser.error("use a simple name")
     folder = Path("games") / args.game / "playtest"
@@ -362,6 +363,8 @@ def main():
     if (out / "plan.json").exists() and read(out / "plan.json") != trials:
         parser.error("different plan or variant; choose a new run name")
     if args.mode == "agent":
+        if args.resume_from and (args.brain != "worker" or args.decision != "direct"):
+            parser.error("resume-from requires Worker Direct")
         if args.clock == "realtime" and args.decision != "choice":
             parser.error("realtime requires choice")
         if not args.variant or not 0 <= args.trial < len(trials) or not (folder / "agent.luau").is_file():
