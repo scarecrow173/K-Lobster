@@ -58,6 +58,10 @@ local descriptions = {
 	Wait = "Skip this opportunity without acting",
 }
 
+local function defenseDelay(action, delay, secondsLeft)
+	return if string.match(action, "Late$") then math.max(delay, secondsLeft - 0.4) else delay
+end
+
 local function ask(role, event, actions, extra, delay)
 	local view = {
 		elapsed = math.round(state.elapsed * 1000) / 1000,
@@ -80,6 +84,17 @@ local function ask(role, event, actions, extra, delay)
 			then `Level {offer.level}, coins per row {offer.coinsPerNormalRow}, healing rows {offer.healingRows}`
 			else descriptions[action]
 	end
+	local windows = nil
+	if event == "defend" then
+		windows = {}
+		for _, candidate in actions do
+			if candidate ~= "Wait" then
+				local start = defenseDelay(candidate, delay, view.secondsLeft)
+				local duration = if string.match(candidate, "^Jump") then Config.JumpDuration else Config.GuardDuration
+				windows[candidate] = { start = start, duration = duration }
+			end
+		end
+	end
 	local junctionOpen = Round.decision(state)
 	print(serde.encode("json", {
 		role = role,
@@ -88,6 +103,7 @@ local function ask(role, event, actions, extra, delay)
 		criteria = criteria,
 		view = view,
 		actions = actions,
+		actionWindows = windows,
 		budget = delay,
 		epoch = math.max(junctionOpen, state.segment),
 		replan = junctionOpen > 0,
@@ -99,7 +115,7 @@ local function ask(role, event, actions, extra, delay)
 		return
 	end
 	if action == "JumpLate" or action == "GuardLate" then
-		delay = math.max(delay, view.secondsLeft - 0.4)
+		delay = defenseDelay(action, delay, view.secondsLeft)
 		action = string.gsub(action, "Late$", "")
 	end
 	local count = 1

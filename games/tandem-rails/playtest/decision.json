@@ -30,8 +30,10 @@
       "role":"Front", "task":"timed response",
       "fields":{"ping":"requested response","secondsLeft":"seconds to impact"},
       "values":{"ping":{"ジャンプ！":"Jump","ガード！":"Guard"}},
-      "question":"Perform the requested response at impact. An immediate response lasts 0.85 seconds after reaction delay.",
-      "actions":{"Jump":"Jump now","Guard":"Guard now","JumpLate":"Jump 0.4 seconds before impact","GuardLate":"Guard 0.4 seconds before impact","Wait":"do nothing"}
+      "windowTarget":"secondsLeft",
+      "targetLabel":"impact",
+      "question":"Which matching response has the greatest safety margin on both sides of impact?",
+      "actions":{"Jump":"Jump","Guard":"Guard","JumpLate":"Jump","GuardLate":"Guard","Wait":"do nothing"}
     },
     "vote": {
       "role":"Rear", "task":"recommend",

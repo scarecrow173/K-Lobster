@@ -56,6 +56,10 @@ def load(folder, roles):
                 or not isinstance(event.get("actions"), dict) or not names(event["actions"])
                 or not 2 <= len(event["actions"]) <= 26 or not all(map(text, event["actions"].values()))):
             raise ValueError(f"decision.json: invalid role, fields, task, question or actions for {name}")
+        if 'windowTarget' in event and (not text(event['windowTarget']) or event['windowTarget'] not in event['fields']):
+            raise ValueError(f'invalid windowTarget for {name}')
+        if 'targetLabel' in event and not text(event['targetLabel']):
+            raise ValueError(f'invalid targetLabel for {name}')
         for field, mapping in event.get("values", {}).items():
             if field not in event["fields"] or not isinstance(mapping, dict) or not all(map(text, mapping.values())):
                 raise ValueError(f"decision.json: invalid value aliases for {name}.{field}")
@@ -124,8 +128,32 @@ def encode(events, request):
     if not observed:
         raise ValueError(f"no declared observations for {request['event']}")
     labels = {f"option{i}": action for i, action in enumerate(actions, 1)}
+    criteria = {k: spec['actions'][v] for k, v in labels.items()}
+    windows = request.get('actionWindows', {})
+    if not isinstance(windows, dict) or not windows.keys() <= set(actions):
+        raise ValueError('invalid action windows')
+    target = None
+    if 'windowTarget' in spec:
+        target = view.get(spec['windowTarget'])
+        if not windows or type(target) not in (int, float) or not math.isfinite(target):
+            raise ValueError('missing or invalid window target')
+    for key, action in labels.items():
+        if action in windows:
+            w = windows[action]
+            if not isinstance(w, dict) or any(type(w.get(k)) not in (int,float) or not math.isfinite(w[k]) or w[k] < 0 for k in ('start','duration')) or not w['duration']:
+                raise ValueError('invalid action timing')
+            start = w['start']
+            end = start + w['duration']
+            if target is None:
+                criteria[key] += f' (active [{start:.3f}, {end:.3f}) s)'
+            else:
+                label = spec.get('targetLabel', 'target')
+                def relative(value):
+                    direction = 'before' if value <= target else 'after'
+                    return f'{abs(value-target)*1000:.0f} ms {direction} {label}'
+                criteria[key] += f': starts {relative(start)}, ends {relative(end)}'
     return dict(role=request["role"], event=spec["task"], view=observed, actions=list(labels), semantic=True,
-                question=spec["question"], criteria={k: spec["actions"][v] for k, v in labels.items()}), labels
+                question=spec["question"], criteria=criteria), labels
 
 
 def describe(request, strategy):

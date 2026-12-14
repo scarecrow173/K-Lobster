@@ -100,15 +100,18 @@ class ChoiceRuntime:
             self.plans[role] = self.plan(role, request, history[-4:])
         strategy = self.plans[role]
         start = time.monotonic()
-        job = self.pool.submit(self.scorer, self.rules, strategy, request)
+        pending = sum(not future.done() for _, future in self.updates.values())
         deadline = self.origin + at + request["budget"] if self.realtime else None
-        try:
-            probs = job.result(timeout=max(0, deadline - start) if self.realtime else None)
-        except TimeoutError:
-            if job.done() and not job.cancelled():
-                job.result()
-            job.cancel()
-            probs = None
+        expired = self.realtime and start >= deadline
+        probs = None
+        if not expired:
+            job = self.pool.submit(self.scorer, self.rules, strategy, request)
+            try:
+                probs = job.result(timeout=max(0, deadline - time.monotonic()) if self.realtime else None)
+            except TimeoutError:
+                if job.done() and not job.cancelled():
+                    job.result()
+                job.cancel()
         now = time.monotonic()
         if probs is not None and (set(probs) != set(request["actions"])
                                   or not all(type(p) in (int, float) and 0 <= p <= 1 for p in probs.values())
@@ -122,4 +125,7 @@ class ChoiceRuntime:
             self.updates[role] = (request.get("epoch"), self.pool.submit(self.plan, role, request, history[-4:]))
         return dict(**request, action=action, strategy=strategy, probabilities=probs,
                     confidence=None if missed else probs[action], missedDeadline=missed,
+                    pendingStrategies=pending,
+                    startLagSeconds=round(start - self.origin - at, 4) if self.realtime else None,
+                    deadlineCause=("lateStart" if expired else "scoring") if missed else None,
                     inferenceSeconds=round(now - start, 4))

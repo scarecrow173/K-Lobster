@@ -5,11 +5,13 @@
 import asyncio
 import io
 import json
+import math
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager, redirect_stdout
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -315,6 +317,7 @@ class PlaytestTest(unittest.TestCase):
         folder = Path("games/tandem-rails/playtest")
         config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
         trial = next(plan(folder, config, "Hybrid"))
+        decision_events = play_contract.load(folder, config["roles"])
 
         def play(wrong):
             seen = []
@@ -333,6 +336,51 @@ class PlaytestTest(unittest.TestCase):
                 if req["event"] == "cat":
                     return "PingJump" if view["attack"] == "Tackle" else "PingGuard"
                 if req["event"] == "defend":
+                    delay = req["budget"]
+                    seconds_left = view["secondsLeft"]
+                    windows = req["actionWindows"]
+                    late_start = max(delay, seconds_left - 0.4)
+                    self.assertAlmostEqual(late_start, windows["JumpLate"]["start"])
+                    self.assertAlmostEqual(late_start, windows["GuardLate"]["start"])
+                    self.assertAlmostEqual(delay, windows["Jump"]["start"])
+                    encoded, _ = play_contract.encode(decision_events, req)
+                    self.assertNotIn("actionWindows", encoded)
+                    self.assertNotIn("JumpLate", str(encoded["criteria"]))
+                    late = windows["JumpLate"]
+                    end = late["start"] + late["duration"]
+                    if seconds_left - 0.4 >= delay:
+                        self.assertAlmostEqual(0.4, seconds_left - late["start"])
+                        self.assertIn("starts 400 ms before impact, ends 450 ms after impact",
+                                      encoded["criteria"]["option3"])
+                    else:
+                        def relative(value):
+                            direction = "before" if value <= seconds_left else "after"
+                            return f"{abs(value - seconds_left) * 1000:.0f} ms {direction} impact"
+
+                        expected = f"starts {relative(late['start'])}, ends {relative(end)}"
+                        self.assertIn(expected, encoded["criteria"]["option3"])
+
+                    absolute_events = json.loads(json.dumps(decision_events))
+                    del absolute_events["defend"]["windowTarget"]
+                    del absolute_events["defend"]["targetLabel"]
+                    absolute, _ = play_contract.encode(absolute_events, req)
+                    timing = f"(active [{late['start']:.3f}, {end:.3f}) s)"
+                    self.assertIn(timing, absolute["criteria"]["option3"])
+                    missing = dict(req, view={k: v for k, v in view.items() if k != "secondsLeft"})
+                    with self.assertRaises(ValueError):
+                        play_contract.encode(decision_events, missing)
+
+                    def invalid_timing(**changes):
+                        invalid = dict(req)
+                        invalid["actionWindows"] = {k: dict(v) for k, v in windows.items()}
+                        invalid["actionWindows"]["Jump"].update(changes)
+                        with self.assertRaises(ValueError):
+                            play_contract.encode(decision_events, invalid)
+
+                    invalid_timing(start=-0.1)
+                    invalid_timing(start=math.nan)
+                    invalid_timing(duration=-0.1)
+                    invalid_timing(duration=math.inf)
                     if wrong:
                         return "Wait"
                     return "JumpLate" if "ジャンプ" in view["ping"] else "GuardLate"
@@ -560,6 +608,60 @@ class PlaytestTest(unittest.TestCase):
         runtime.scorer = lambda *args: {'Unknown':1.0}
         with self.assertRaises(ValueError):
             runtime.act(req,[])
+
+    def test_realtime_late_start_skips_scoring(self):
+        calls = []
+
+        def classify(rules, strategy, request):
+            calls.append(request)
+            return {"Wait": 1.0}
+
+        runtime = ChoiceRuntime(0, "rules", True, lambda *args: "goal", classify)
+        self.addCleanup(runtime.close)
+        runtime.start(["seat"])
+        runtime.origin -= 10
+        req = dict(role="seat", view={"elapsed": 1}, actions=["Wait"], budget=0.5)
+        turn = runtime.act(req, [])
+        self.assertEqual([], calls)
+        self.assertEqual("Wait", turn["action"])
+        self.assertTrue(turn["missedDeadline"])
+        self.assertEqual("lateStart", turn["deadlineCause"])
+        self.assertIsNone(turn["probabilities"])
+        self.assertGreater(turn["startLagSeconds"], 8)
+
+    def test_realtime_pending_strategy_and_stale_update(self):
+        entered, release = Event(), Event()
+
+        def plan(role, request, recent):
+            if request is None:
+                return "initial"
+            entered.set()
+            release.wait(2)
+            return "updated"
+
+        scored = []
+
+        def classify(rules, strategy, request):
+            scored.append(strategy)
+            return {"Wait": 0.5, "Go": 0.5}
+
+        runtime = ChoiceRuntime(0, "rules", True, plan, classify)
+        self.addCleanup(runtime.close)
+        runtime.start(["seat"])
+        base = dict(role="seat", view={"elapsed": 0}, actions=["Go", "Wait"], budget=5, epoch=1, replan=True)
+        runtime.act(dict(base), [])
+        self.assertTrue(entered.wait(1))
+        second = runtime.act(dict(base, view={"elapsed": 0.1}, replan=False), [])
+        self.assertEqual(1, second["pendingStrategies"])
+        self.assertEqual("initial", second["strategy"])
+        future = runtime.updates["seat"][1]
+        release.set()
+        self.assertEqual("updated", future.result(timeout=2))
+        stale = runtime.act(dict(base, view={"elapsed": 0.2}, replan=False, epoch=2), [])
+        self.assertEqual(0, stale["pendingStrategies"])
+        self.assertEqual("initial", stale["strategy"])
+        self.assertEqual("initial", runtime.plans["seat"])
+        self.assertEqual(["initial", "initial", "initial"], scored)
 
     @staticmethod
     def write_seat(run: Path, trial, role: str, client: str, score: int = 100):

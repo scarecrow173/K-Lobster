@@ -1,6 +1,8 @@
 """Compare scorers on identical seat observations, without teaching them the recorded actions."""
 import argparse
+import hashlib
 import json
+import math
 import statistics
 import time
 from collections import Counter
@@ -39,12 +41,19 @@ def restore(folder, run):
     return trial, cases
 
 
+def openjev_score(engine, rules, strategy, request):
+    result = engine.predict(play_nanojev.choice_input(rules, strategy, request))
+    return result["answers"]["action"]["probabilities"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="game playtest folder")
     parser.add_argument("reference", type=Path, help="completed Worker Direct trial folder")
     parser.add_argument("output", type=Path)
-    parser.add_argument("--nanojev", type=Path)
+    models = parser.add_mutually_exclusive_group()
+    models.add_argument("--nanojev", type=Path)
+    models.add_argument("--openjev", type=Path, help="local OpenJev artifact; run in its inference environment")
     parser.add_argument("--port", type=int, default=18087)
     args = parser.parse_args()
     if args.output.exists():
@@ -53,7 +62,16 @@ def main():
     events = play_contract.load(args.folder, trial["team"])
     rules = (args.folder / "agent.txt").read_text(encoding="utf-8")
     with ExitStack() as stack:
-        if args.nanojev:
+        if args.openjev:
+            if not (args.openjev / "manifest.json").is_file():
+                parser.error("--openjev requires a local model directory with manifest.json")
+            from openjev.runtime.engine import DecisionEngine
+
+            engine = DecisionEngine(str(args.openjev.resolve()), execution_mode="expanded")
+            score = partial(openjev_score, engine)
+            runtime = dict(weights="OpenJev", execution="expanded",
+                           manifestSha256=hashlib.sha256((args.openjev / "manifest.json").read_bytes()).hexdigest())
+        elif args.nanojev:
             model = play_nanojev.NanoJev(args.nanojev)
             stack.callback(model.close)
             score = model.score
@@ -71,6 +89,10 @@ def main():
                 start = time.perf_counter()
                 probs = scorer(rules, goal, request)
                 ms = 1000 * (time.perf_counter() - start)
+                if (not isinstance(probs, dict) or set(probs) != set(request["actions"])
+                        or not all(type(p) in (int, float) and 0 <= p <= 1 for p in probs.values())
+                        or not math.isclose(sum(probs.values()), 1, abs_tol=1e-5)):
+                    raise ValueError(f"invalid distribution at case {i} ({encoding})")
                 action = max(probs, key=probs.get)
                 rows.append(dict(index=i, role=role, event=request["event"], encoding=encoding,
                                  reference=reference, selected=action, probabilities=probs, ms=round(ms, 3)))

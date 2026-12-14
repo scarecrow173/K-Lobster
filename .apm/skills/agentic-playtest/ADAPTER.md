@@ -42,6 +42,13 @@
 - 戻った操作IDが候補内か確認する。`events` には `{role, at, kind, value}` の形で選択 `decisionInput` と実入力 `input` を別々に記録する。全席に見せる結果だけ `role="team"` にする。全席に少なくとも1回の判断機会を用意する。
 - 最終行は `{"result":{"mode":"Example","elapsed":2,"clear":true,"score":2,"events":[...]}}`。ライフや被弾数は必須ではない。失敗も評価対象にし、自動所見と本人の評価は分ける。
 
+## 時刻と診断フィールド
+
+- Tandem Rails の Lune アダプターは 1/30 秒刻みで進行する。`view.elapsed` はゲーム開始からの予定時刻で、実時間方式ではランタイムの開始時刻にこの相対秒を足したものを予定の実時刻として扱う。`startLagSeconds` は採点開始の実時刻から予定時刻を引いた秒で、30Hz の予定進行より採点が遅れたかを示す。
+- 時間制限のある操作では `actionWindows` を判断 JSON の最上位に置く。`start` と `duration` はその判断が表示された時点からの秒。`view` には入れず、semantic 変換では操作IDや生の対応表を送らず効果の説明へ時間だけを追加する。`windowTarget` と `targetLabel` があるときは impact などの目標時刻を使い `starts 400 ms before impact, ends 450 ms after impact` のような相対表示にし、なければ `[開始, 終了) s` の絶対区間にする。
+- 判断ログの `pendingStrategies` は採点開始時点で未完了の非同期戦略更新数、`deadlineCause` は期限超過の分類。`lateStart` は採点前に期限を過ぎ、`scoring` は採点が期限に間に合わなかったか完了が期限を超えた場合。`missedDeadline` が false の通常入力では `deadlineCause` は null。
+- `pendingStrategies` だけからGPUやWorkerの競合と断定しない。戦略生成の長さ、OS scheduling、下位推論、Python の待機などでも値は変わる。`startLagSeconds`、`inferenceSeconds`、サーバー側の応答時間を一緒に確認する。
+
 ## 学習せずに表現を比較する
 
 `doctor` は静的検査。席別の情報漏洩や操作の対応はテストと実走でも確認する。下位の採点を比較するときは完了済みの Worker Direct 試行を使う。
@@ -54,6 +61,15 @@ ref=captures/playtest/tandem-rails/worker-direct-v2/agent/novice-child-regular-a
 uv run scripts/play_probe.py games/tandem-rails/playtest "$ref" build/qwen-01.json
 uv run scripts/play_probe.py games/tandem-rails/playtest "$ref" build/nano-01.json --nanojev build/nanojev
 ```
+
+OpenJev は記録の比較専用。別環境に `ejhshen/OpenJev` (`0a651ed670ce38ff9908285b4396d3b8d5eabe29`) を入れ、`shenjunhao/OpenJev-4B` (`c02e46226549a64cc814716ad3b8e658ed977330`) をローカルに配置し、`python -m openjev.cli validate-artifact build/openjev/model` で検証する。`expanded` 方式で採点する。GPU メモリを空けてから実行する。
+
+```sh
+HF_HUB_OFFLINE=1 mise exec -- build/openjev/venv/Scripts/python.exe scripts/play_probe.py games/tandem-rails/playtest "$ref" build/openjev-01.json --openjev build/openjev/model
+mise exec -- python scripts/play_reserve.py captures/playtest/split-01.json --development "$ref" --reserved "$reserved"
+```
+
+分割は試行単位。ゲームと席別のペルソナの組が同じなら、モードや時差が違っても両側に入れない。評価用の判断内容を調整に使う前に、ファイルのハッシュを保存する。Local Direct は Worker の回答ではない。新しいゲームへの汎化を検証する場合は、そのゲーム全体を評価用に残す。
 
 記録済み操作で同じ観測と最終結果を再現できないときは比較を中止する。採点時は記録された選択や事後の意図を渡さず、自席の動機を固定する。`raw` と `semantic` を交互に先に呼ぶ。出力は新しいファイル名を使う。
 

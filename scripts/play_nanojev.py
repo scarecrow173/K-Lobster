@@ -34,6 +34,14 @@ def serve(directory):
         print(json.dumps(predict(model, json.loads(line)), allow_nan=False), flush=True)
 
 
+def choice_input(rules, strategy, request):
+    state = dict(role=request["role"], event=request["event"], strategy=strategy, **request["view"])
+    question = dict(type="choice", instructions=request["question"],
+                    criteria={a: request.get("criteria", {}).get(a, a) for a in request["actions"]})
+    observed = describe(request, strategy) if request.get("semantic") else json.dumps(state, ensure_ascii=False)
+    return dict(state=observed, questions=dict(action=question))
+
+
 class NanoJev:
     def __init__(self, directory):
         model = directory / "model"
@@ -58,13 +66,7 @@ class NanoJev:
         self.process.stdout.close()
 
     def score(self, rules, strategy, request):
-        actions = request["actions"]
-        state = dict(role=request["role"], event=request["event"], strategy=strategy, **request["view"])
-        question = dict(type="choice", instructions=request["question"],
-                        criteria={a: request.get("criteria", {}).get(a, a) for a in actions})
-        observed = describe(request, strategy) if request.get("semantic") else json.dumps(state, ensure_ascii=False)
-        payload = dict(states=[dict(id="turn", state=observed,
-                                    questions=dict(action=question))])
+        payload = dict(states=[dict(id="turn", **choice_input(rules, strategy, request))])
         with self.lock:
             self.process.stdin.write(json.dumps(payload).encode() + b"\n")
             self.process.stdin.flush()
