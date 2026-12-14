@@ -22,6 +22,14 @@ local ready: { [Player]: boolean } = {}
 local accumulator = 0
 local snapshotClock = 0
 
+local startModes: { [string]: Round.Mode } = {
+	StartClassic = "Classic",
+	StartRoutes = "Routes",
+	StartPurpose = "Purpose",
+	StartDifficulty = "Difficulty",
+	StartHybrid = "Hybrid",
+}
+
 local function configureInput(player: Player)
 	player.DevTouchMovementMode = Enum.DevTouchMovementMode.Scriptable
 	player.DevComputerMovementMode = Enum.DevComputerMovementMode.Scriptable
@@ -131,7 +139,10 @@ local function sendSnapshot(player: Player)
 		state.mode,
 		state.combo,
 		state.bonusScore,
-		state.returnAt or 0
+		state.returnAt or 0,
+		state.history,
+		state.selection,
+		state.preference
 	)
 end
 
@@ -156,10 +167,16 @@ Network.Input.On(function(player, action)
 		end
 		return
 	end
-	if action == "StartRoutes" or action == "StartClassic" then
+	if action == "ModeMenu" then
+		if state.status ~= "Running" and state.status ~= "Choosing" and (role == "Front" or currentBot() ~= nil) then
+			state = lobby()
+		end
+		return
+	end
+	local startMode = startModes[action]
+	if startMode ~= nil then
 		if state.status ~= "Running" and (role == "Front" or currentBot() ~= nil) then
-			local mode: Round.Mode = if action == "StartRoutes" then "Routes" else "Classic"
-			restart(mode)
+			restart(startMode)
 		end
 		return
 	end

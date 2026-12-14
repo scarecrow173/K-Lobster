@@ -30,6 +30,34 @@ local function pingForLane(lane: number): string
 end
 
 return function(test: Test)
+	local function prepareDecision(mode: Round.Mode): Round.State
+		local state = Round.new(mode)
+		state.elapsed = 10.99
+		state.nextRow = 4
+		state.attackTelegraphAt = 998.2
+		state.attackImpactAt = 1000
+		return state
+	end
+
+	local function lockWith(state: Round.State, choiceAction: string?, preferenceAction: string?)
+		stepUntil(state, 11.1)
+		assert(Round.decision(state) == 1, "first decision window is active")
+		if preferenceAction ~= nil then
+			Round.input(state, "Rear", preferenceAction)
+		end
+		if choiceAction ~= nil then
+			Round.input(state, "Front", choiceAction)
+		end
+		stepUntil(state, 15.05)
+	end
+
+	local function laneTo(state: Round.State, lane: number)
+		state.lane = lane
+		state.lanePosition = lane
+		state.transitionFrom = lane
+		state.transitionElapsed = Config.LaneTime
+	end
+
 	test("rear steering clamps at the outer lanes", function()
 		local state = Round.new()
 		Round.input(state, "Rear", "Right")
@@ -481,6 +509,254 @@ return function(test: Test)
 		assert(state.coins > #state.rows, "bonus returns add coins beyond the row count")
 	end)
 
+	test("course mode selections lock once and reject wrong roles or midsegment changes", function()
+		local cases = {
+			{ choose = "ChooseRisk", prefer = "PreferRisk", course = "Risk", letter = "R" },
+			{ choose = "ChooseSteady", prefer = "PreferSteady", course = "Steady", letter = "S" },
+			{ choose = "ChooseRecover", prefer = "PreferRecover", course = "Recover", letter = "H" },
+		}
+		for _, case in cases do
+			local state = prepareDecision("Purpose")
+			stepUntil(state, 11.1)
+			Round.input(state, "Rear", case.choose)
+			Round.input(state, "Front", case.prefer)
+			assert(state.selection == "", "front cannot submit a rear preference action")
+			assert(state.preference == "", "rear cannot submit a front selection action")
+			Round.input(state, "Rear", case.prefer)
+			Round.input(state, "Front", case.choose)
+			assert(state.preference == case.course, "rear preference is visible before lock")
+			assert(state.selection == case.course, "front selection is visible before lock")
+			Round.input(state, "Rear", "Left")
+			stepUntil(state, 15.05)
+			assert(state.history == case.letter, "locked choice is appended to history")
+			assert(state.course == case.course, "locked course is stored")
+			assert(state.segment == 1, "first segment is locked")
+			assert(state.selection == "" and state.preference == "", "lock clears pending votes")
+			Round.input(state, "Front", "ChooseRecover")
+			step(state, 0.1)
+			assert(state.course == case.course, "lane-period input cannot change a locked course")
+			assert(state.history == case.letter, "midsegment input cannot rewrite history")
+		end
+	end)
+
+	test("course timeout defaults to steady and three locks accumulate distinct history", function()
+		local state = prepareDecision("Difficulty")
+		stepUntil(state, 15.05)
+		assert(state.history == "S", "missing selection defaults to steady")
+		assert(state.course == "Steady" and state.level == 3, "steady keeps the starting level")
+		state.nextRow = #state.rows + 1
+		state.elapsed = 30.99
+		stepUntil(state, 31.1)
+		Round.input(state, "Rear", "PreferRecover")
+		Round.input(state, "Front", "ChooseRisk")
+		assert(state.preference == "Recover" and state.selection == "Risk", "second window accepts both votes")
+		stepUntil(state, 35.05)
+		assert(state.history == "SR", "second lock appends without rewriting the first")
+		assert(state.course == "Risk" and state.level == 4, "risk raises the cumulative difficulty")
+		state.nextRow = #state.rows + 1
+		state.elapsed = 50.99
+		stepUntil(state, 51.1)
+		Round.input(state, "Front", "ChooseRecover")
+		stepUntil(state, 55.05)
+		assert(state.history == "SRH", "third lock completes the three-segment history")
+		assert(state.segment == 3 and state.course == "Recover", "third locked course is visible")
+		assert(state.level == 3, "recovery lowers cumulative difficulty by one")
+	end)
+
+	test("course histories produce distinct cumulative levels and caps", function()
+		local purposeRisk = Round.courseInfo("Purpose", "R")
+		local purposeSteady = Round.courseInfo("Purpose", "S")
+		local purposeRecover = Round.courseInfo("Purpose", "H")
+		assert(purposeRisk.level == 5, "purpose risk is fixed at level five")
+		assert(purposeSteady.level == 3, "purpose steady is fixed at level three")
+		assert(purposeRecover.level == 1, "purpose recover is fixed at level one")
+		assert(Round.courseInfo("Difficulty", "RRR").level == 5, "difficulty risk chain caps at five")
+		assert(Round.courseInfo("Difficulty", "HHH").level == 1, "difficulty recovery chain caps at one")
+		assert(Round.courseInfo("Difficulty", "RHR").level == 4, "difficulty history is cumulative")
+		assert(Round.courseInfo("Hybrid", "RRR").level == 5, "hybrid difficulty uses the same cumulative cap")
+		assert(Round.courseInfo("Hybrid", "RSH").course == "Recover", "course comes from the last locked trit")
+	end)
+
+	test("generated segment rows encode level count timing rewards healing and lane variety", function()
+		local riskRows = Round.courseRows("Purpose", "R")
+		local riskSegment = {}
+		for _, row in riskRows do
+			if row.segment == 1 then
+				table.insert(riskSegment, row)
+			end
+		end
+		assert(#riskSegment == 8, "level five uses eight rows")
+		assert(math.abs(riskSegment[1].time - 17.5) < 0.001, "first locked row starts 2.5 seconds after lock")
+		assert(riskSegment[#riskSegment].time <= 30, "segment rows finish before the next decision")
+		for index, row in riskSegment do
+			assert(row.reward == 3, "level five rows use the highest reward tier")
+			assert(row.heal == false, "level five rows have no heal pickups")
+			assert(math.abs((row.window or 0) - 1.35) < 0.001, "level five uses the shortest preview")
+			if index > 1 then
+				assert(row.targetLane ~= riskSegment[index - 1].targetLane, "consecutive rows do not reuse a lane")
+				assert(row.time - riskSegment[index - 1].time > (row.window or 0), "preview windows do not overlap")
+			end
+		end
+		local recoverRows = Round.courseRows("Purpose", "H")
+		local recoverSegment = {}
+		for _, row in recoverRows do
+			if row.segment == 1 then
+				table.insert(recoverSegment, row)
+			end
+		end
+		assert(#recoverSegment == 4, "level one uses four rows")
+		assert(recoverSegment[1].heal == true and recoverSegment[2].heal == true, "level one starts with two heals")
+		assert(recoverSegment[3].heal == false, "later level-one rows are ordinary rewards")
+		assert(recoverSegment[1].reward == 1, "level one uses the lowest reward tier")
+		assert(math.abs((recoverSegment[1].window or 0) - 1.75) < 0.001, "level one uses the longest preview")
+		local hybridRecovery = Round.courseRows("Hybrid", "H")
+		local hybridFirst = nil
+		for _, row in hybridRecovery do
+			if row.segment == 1 then
+				hybridFirst = row
+				break
+			end
+		end
+		assert(hybridFirst ~= nil and hybridFirst.heal == true, "hybrid keeps immediate recovery healing")
+		assert(
+			#hybridRecovery < #Round.courseRows("Hybrid", "R"),
+			"hybrid obstacles still follow cumulative difficulty"
+		)
+	end)
+
+	test("course rows contain no hazards during decisions including attacks", function()
+		local rows = Round.courseRows("Hybrid", "RRR")
+		for _, row in rows do
+			for _, start in { 11, 31, 51 } do
+				assert(not (row.time >= start and row.time < start + 4), "rows never resolve inside a decision window")
+			end
+		end
+		for _, impact in Config.SegmentAttackImpacts do
+			local telegraph = impact - Config.TelegraphDuration
+			for _, start in { 11, 31, 51 } do
+				local finish = start + 4
+				assert(impact < start or impact >= finish, "attack impacts avoid decision windows")
+				assert(telegraph >= finish or impact <= start, "attack telegraphs do not overlap decision windows")
+			end
+		end
+		assert((Round.new("Purpose")).attackImpactAt == 4.5, "course modes use the fixed opening attack")
+	end)
+
+	test("purpose rows pay level rewards and recovery heals only with a fresh matching ping", function()
+		local risk = prepareDecision("Purpose")
+		lockWith(risk, "ChooseRisk", "PreferRisk")
+		local riskRow = risk.rows[risk.nextRow]
+		assert(riskRow.segment == 1, "first unresolved row is in the locked segment")
+		laneTo(risk, riskRow.targetLane)
+		stepUntil(risk, riskRow.time - 0.2)
+		Round.input(risk, "Front", pingForLane(riskRow.targetLane))
+		stepUntil(risk, riskRow.time + 0.02)
+		assert(risk.coins == 3, "risk level-five row pays three coins")
+		assert(risk.combo == 1, "matching course row ping starts linked combo")
+
+		local heal = prepareDecision("Purpose")
+		lockWith(heal, "ChooseRecover", "PreferRecover")
+		local healRow = heal.rows[heal.nextRow]
+		laneTo(heal, healRow.targetLane)
+		heal.lives = 4
+		stepUntil(heal, healRow.time - 0.2)
+		Round.input(heal, "Front", pingForLane(healRow.targetLane))
+		stepUntil(heal, healRow.time + 0.02)
+		assert(heal.lives == 5, "fresh matching recovery ping heals one life")
+		assert(heal.coins == 0, "heal pickup grants no coins")
+
+		local unpinged = prepareDecision("Purpose")
+		lockWith(unpinged, "ChooseRecover", nil)
+		local row = unpinged.rows[unpinged.nextRow]
+		laneTo(unpinged, row.targetLane)
+		unpinged.lives = 4
+		stepUntil(unpinged, row.time + 0.02)
+		assert(unpinged.lives == 4, "unpinged recovery pickup does not heal")
+		assert(unpinged.status == "Running", "unpinged recovery pickup is safe")
+
+		local precise = prepareDecision("Purpose")
+		lockWith(precise, "ChooseRecover", nil)
+		local preciseRow = precise.rows[precise.nextRow]
+		laneTo(precise, preciseRow.targetLane)
+		precise.lives = 4
+		stepUntil(precise, preciseRow.time - Round.window(preciseRow))
+		Round.input(precise, "Front", pingForLane(preciseRow.targetLane))
+		stepUntil(precise, preciseRow.time + 0.02)
+		assert(precise.lives == 5, "ping exactly at the course window opening counts as fresh")
+	end)
+
+	test("course bots vote by state and front bot follows rear preference", function()
+		local rear = prepareDecision("Purpose")
+		stepUntil(rear, 11.05, "Rear")
+		assert(rear.preference == "Steady", "rear bot defaults to steady")
+		rear.preference = ""
+		rear.lives = 3
+		Round.step(rear, 0.025, "Rear")
+		assert(rear.preference == "Recover", "rear bot prefers recovery at three lives")
+
+		local front = prepareDecision("Purpose")
+		stepUntil(front, 11.05)
+		front.preference = "Risk"
+		Round.step(front, 0.025, "Front")
+		assert(front.selection == "Risk", "front bot follows supplied rear preference")
+
+		local fallback = prepareDecision("Purpose")
+		stepUntil(fallback, 14.5, "Front")
+		assert(fallback.selection == "Steady", "front bot falls back to steady near timeout")
+		fallback.selection = ""
+		fallback.combo = 2
+		Round.step(fallback, 0.025, "Front")
+		assert(fallback.selection == "Risk", "front bot uses risk once combo is established")
+	end)
+
+	test("server state rows remain identical to deterministic client rows for the same history", function()
+		for _, mode in { "Purpose", "Difficulty", "Hybrid" } do
+			local state = prepareDecision(mode :: Round.Mode)
+			lockWith(state, "ChooseRisk", "PreferSteady")
+			local expected = Round.courseRows(mode :: Round.Mode, state.history)
+			assert(#state.rows == #expected, "server and client row counts match")
+			for index, row in expected do
+				local actual = state.rows[index]
+				assert(actual.time == row.time, "row timing is deterministic")
+				assert(actual.targetLane == row.targetLane, "row target is deterministic")
+				assert(actual.window == row.window, "row preview is deterministic")
+				assert(actual.reward == row.reward, "row reward is deterministic")
+				assert(actual.heal == row.heal, "row healing is deterministic")
+			end
+		end
+	end)
+
+	test("all course modes can be completed through ordinary lane defense and selection inputs", function()
+		for _, mode in { "Purpose", "Difficulty", "Hybrid" } do
+			local state = Round.new(mode :: Round.Mode)
+			local lastAttack = 0
+			while state.status == "Running" do
+				local decision = Round.decision(state)
+				if decision > 0 then
+					Round.input(state, "Rear", "PreferSteady")
+					Round.input(state, "Front", "ChooseSteady")
+				end
+				local row = state.rows[state.nextRow]
+				if row and row.time - state.elapsed <= 1.2 then
+					if state.lane < row.targetLane then
+						Round.input(state, "Rear", "Right")
+					elseif state.lane > row.targetLane then
+						Round.input(state, "Rear", "Left")
+					end
+				end
+				if state.attackIndex ~= lastAttack and state.attackImpactAt - state.elapsed <= 0.75 then
+					lastAttack = state.attackIndex
+					Round.input(state, "Front", if state.attackKind == "Tackle" then "Jump" else "Guard")
+				end
+				Round.step(state, 0.025)
+			end
+			assert(state.status == "Clear", "course round reaches the finish")
+			assert(state.lives == Config.Lives, "correct ordinary inputs avoid all course damage")
+			assert(state.history == "SSS", "three steady selections lock over the round")
+			assert(state.coins > 0, "steady course pays row rewards")
+		end
+	end)
+
 	test("restart state is clean", function()
 		local state = Round.new()
 		state.lives = 0
@@ -497,6 +773,14 @@ return function(test: Test)
 		assert(restarted.bonusScore == 0, "restart clears bonus score")
 		assert(restarted.returnAt == nil, "restart clears return challenge")
 		assert(restarted.botReturnAt == nil, "restart clears bot return cue state")
+		local purposeRestart = Round.new("Purpose")
+		assert(purposeRestart.segment == 0 and purposeRestart.level == 3, "course restart resets segment and level")
+		assert(purposeRestart.course == "" and purposeRestart.history == "", "course restart clears locked history")
+		assert(
+			purposeRestart.selection == "" and purposeRestart.preference == "",
+			"course restart clears pending votes"
+		)
+		assert(#purposeRestart.rows == 3, "course restart keeps only opening rows")
 		local routesRestart = Round.new("Routes")
 		assert(routesRestart.mode == "Routes", "routes restart keeps its mode")
 		assert(routesRestart.combo == 0 and routesRestart.bonusScore == 0, "routes restart chain is clean")

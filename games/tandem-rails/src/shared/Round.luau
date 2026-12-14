@@ -3,7 +3,7 @@
 local Config = require("./GameConfig")
 
 export type Role = "Front" | "Rear"
-export type Mode = "Classic" | "Routes"
+export type Mode = "Classic" | "Routes" | "Purpose" | "Difficulty" | "Hybrid"
 export type Status = "Choosing" | "Running" | "Clear" | "Failed"
 export type Row = {
 	time: number,
@@ -11,6 +11,11 @@ export type Row = {
 	blocked: { number },
 	coinLane: number,
 	bonusLane: number?,
+	window: number?,
+	reward: number?,
+	heal: boolean?,
+	segment: number?,
+	course: string?,
 }
 export type Ping = {
 	id: number,
@@ -27,6 +32,12 @@ export type State = {
 	bonusScore: number,
 	returnAt: number?,
 	botReturnAt: number?,
+	segment: number,
+	level: number,
+	course: string,
+	preference: string,
+	selection: string,
+	history: string,
 	elapsed: number,
 	lane: number,
 	lanePosition: number,
@@ -63,9 +74,23 @@ local function clampLane(lane: number): number
 	return math.clamp(lane, -1, 1)
 end
 
+function Round.isCourseMode(mode: Mode): boolean
+	return mode == "Purpose" or mode == "Difficulty" or mode == "Hybrid"
+end
+
 local routeSides = { 1, -1, -1, 1, -1, 1, 1, 1, -1, -1, 1, -1 }
 
-local function rows(mode: Mode): { Row }
+local function blockedExcept(targetLane: number, extraOpen: number?): { number }
+	local blocked = {}
+	for lane = -1, 1 do
+		if lane ~= targetLane and lane ~= extraOpen then
+			table.insert(blocked, lane)
+		end
+	end
+	return blocked
+end
+
+local function legacyRows(mode: Mode): { Row }
 	local result = {}
 	local index = 0
 	for time = Config.RowInterval, Config.Duration - 1, Config.RowInterval do
@@ -74,16 +99,10 @@ local function rows(mode: Mode): { Row }
 		local fork = mode == "Routes" and index % 2 == 0
 		local targetLane = if mode == "Classic" then ((index * 2) % 3) - 1 elseif fork then 0 else side
 		local bonusLane = if fork then -side else nil
-		local blocked = {}
-		for lane = -1, 1 do
-			if lane ~= targetLane and lane ~= bonusLane then
-				table.insert(blocked, lane)
-			end
-		end
 		table.insert(result, {
 			time = time,
 			targetLane = targetLane,
-			blocked = blocked,
+			blocked = blockedExcept(targetLane, bonusLane),
 			coinLane = targetLane,
 			bonusLane = bonusLane,
 		})
@@ -91,12 +110,200 @@ local function rows(mode: Mode): { Row }
 	return result
 end
 
+local function validChoice(choice: string): boolean
+	return choice == "Risk" or choice == "Steady" or choice == "Recover"
+end
+
+local function purposeLevel(choice: string): number
+	if choice == "Risk" then
+		return Config.PurposeLevels.Risk
+	end
+	if choice == "Recover" then
+		return Config.PurposeLevels.Recover
+	end
+	return Config.PurposeLevels.Steady
+end
+
+local function courseDelta(choice: string): number
+	if choice == "Risk" then
+		return Config.CourseDeltas.Risk
+	end
+	if choice == "Recover" then
+		return Config.CourseDeltas.Recover
+	end
+	return Config.CourseDeltas.Steady
+end
+
+function Round.projectedLevel(mode: Mode, currentLevel: number, choice: string): (number, number)
+	if mode == "Purpose" then
+		local level = purposeLevel(choice)
+		return level, level
+	end
+	local difficultyLevel = math.clamp(currentLevel + courseDelta(choice), 1, 5)
+	local rewardLevel = difficultyLevel
+	if mode == "Hybrid" then
+		rewardLevel = purposeLevel(choice)
+	end
+	return difficultyLevel, rewardLevel
+end
+
+local function decodeChoice(token: string): string?
+	if token == "R" then
+		return "Risk"
+	end
+	if token == "S" then
+		return "Steady"
+	end
+	if token == "H" then
+		return "Recover"
+	end
+	return nil
+end
+
+local function choiceLetter(choice: string): string
+	if choice == "Risk" then
+		return "R"
+	end
+	if choice == "Recover" then
+		return "H"
+	end
+	return "S"
+end
+
+type CourseStage = {
+	index: number,
+	choice: string,
+	level: number,
+	rewardLevel: number,
+}
+
+local function courseStages(mode: Mode, history: string): { CourseStage }
+	local stages = {}
+	local level = 3
+	for token in string.gmatch(history, ".") do
+		local choice = decodeChoice(token)
+		if choice ~= nil then
+			local difficultyLevel, rewardLevel = Round.projectedLevel(mode, level, choice)
+			level = difficultyLevel
+			table.insert(stages, {
+				index = #stages + 1,
+				choice = choice,
+				level = difficultyLevel,
+				rewardLevel = rewardLevel,
+			})
+		end
+	end
+	return stages
+end
+
+function Round.courseInfo(mode: Mode, history: string): { segment: number, level: number, course: string }
+	local stages = courseStages(mode, history)
+	local last = stages[#stages]
+	return {
+		segment = #stages,
+		level = if last then last.level else 3,
+		course = if last then last.choice else "",
+	}
+end
+
+local lanePatterns = {
+	{ 0, 0, 0, 1, 0, 0, -1, 0 },
+	{ 0, 1, 0, 0, -1, 0, 1, 0 },
+	{ 0, 1, 0, -1, 0, 1, 0, -1 },
+	{ 1, 0, -1, 1, 0, -1, 1, 0 },
+	{ 1, -1, 1, -1, 1, -1, 1, -1 },
+}
+
+function Round.courseRows(mode: Mode, history: string): { Row }
+	if not Round.isCourseMode(mode) then
+		return legacyRows(mode)
+	end
+	local result = {}
+	local previousLane: number? = nil
+	local function targetFor(level: number, segment: number, index: number): number
+		local pattern = lanePatterns[level]
+		local target = pattern[((index - 1) % #pattern) + 1]
+		if target ~= 0 and segment % 2 == 0 then
+			target = -target
+		end
+		if target == previousLane then
+			if target == 0 then
+				target = if segment % 2 == 0 then -1 else 1
+			else
+				target = -target
+			end
+		end
+		previousLane = target
+		return target
+	end
+	local function addRow(
+		time: number,
+		level: number,
+		rewardLevel: number,
+		segment: number,
+		course: string,
+		index: number
+	)
+		local targetLane = targetFor(level, segment, index)
+		local healCount = Config.SegmentHealRows[rewardLevel]
+		table.insert(result, {
+			time = time,
+			targetLane = targetLane,
+			blocked = blockedExcept(targetLane, nil),
+			coinLane = targetLane,
+			bonusLane = nil,
+			window = Config.SegmentPreviewWindows[level],
+			reward = Config.SegmentRewards[rewardLevel],
+			heal = index <= healCount,
+			segment = segment,
+			course = course,
+		})
+	end
+	for index, time in { 3, 6, 9 } do
+		addRow(time, 3, 3, 0, "", index)
+	end
+	for _, stage in courseStages(mode, history) do
+		local count = Config.SegmentRowCounts[stage.level]
+		for index = 1, count do
+			local offset = 2.5 + (index - 1) * (12.5 / (count - 1))
+			local time = math.floor((Config.SegmentLocks[stage.index] + offset) * 100 + 0.5) / 100
+			addRow(time, stage.level, stage.rewardLevel, stage.index, stage.choice, index)
+		end
+	end
+	table.sort(result, function(left, right)
+		return left.time < right.time
+	end)
+	return result
+end
+
+function Round.decision(state: State): number
+	if not Round.isCourseMode(state.mode) then
+		return 0
+	end
+	for index, lockTime in Config.SegmentLocks do
+		if state.elapsed >= lockTime - 4 and state.elapsed < lockTime then
+			return index
+		end
+	end
+	return 0
+end
+
+function Round.decisionEnd(index: number): number
+	return Config.SegmentLocks[index] or 0
+end
+
+function Round.window(row: Row): number
+	return row.window or 1.5
+end
+
 function Round.recoveryLane(row: Row, lives: number): number?
 	return if row.bonusLane ~= nil and lives < Config.Lives then -row.bonusLane else nil
 end
 
-local function attackAt(index: number): (string, number, number)
-	local impact = Config.FirstAttackImpact + (index - 1) * Config.AttackInterval
+local function attackAt(mode: Mode, index: number): (string, number, number)
+	local impact = if Round.isCourseMode(mode)
+		then Config.SegmentAttackImpacts[index] or 1000
+		else Config.FirstAttackImpact + (index - 1) * Config.AttackInterval
 	return if index % 2 == 1 then "Tackle" else "Punch", impact - Config.TelegraphDuration, impact
 end
 
@@ -119,7 +326,7 @@ local function defensePingText(action: string): string
 end
 
 local function sync(state: State, matched: boolean)
-	if state.mode ~= "Routes" then
+	if state.mode == "Classic" then
 		return
 	end
 	state.combo = if matched then state.combo + 1 else 0
@@ -128,14 +335,29 @@ local function sync(state: State, matched: boolean)
 	end
 end
 
+local function refreshCourse(state: State)
+	local info = Round.courseInfo(state.mode, state.history)
+	state.segment = info.segment
+	state.level = info.level
+	state.course = info.course
+	state.rows = Round.courseRows(state.mode, state.history)
+end
+
 function Round.new(mode: Mode?): State
-	local kind, telegraphAt, impactAt = attackAt(1)
+	local roundMode: Mode = mode or "Classic"
+	local kind, telegraphAt, impactAt = attackAt(roundMode, 1)
 	return {
-		mode = mode or "Classic",
+		mode = roundMode,
 		combo = 0,
 		bonusScore = 0,
 		returnAt = nil,
 		botReturnAt = nil,
+		segment = 0,
+		level = 3,
+		course = "",
+		preference = "",
+		selection = "",
+		history = "",
 		elapsed = 0,
 		lane = 0,
 		lanePosition = 0,
@@ -153,7 +375,7 @@ function Round.new(mode: Mode?): State
 		attackTelegraphAt = telegraphAt,
 		attackImpactAt = impactAt,
 		attackResolved = false,
-		rows = rows(mode or "Classic"),
+		rows = Round.courseRows(roundMode, ""),
 		nextRow = 1,
 		pingSerial = 0,
 		pings = {
@@ -226,6 +448,32 @@ local function scheduleBotPingResponse(state: State, recipient: Role, action: st
 	end
 end
 
+local function choiceAction(action: string): string?
+	if action == "ChooseRisk" then
+		return "Risk"
+	end
+	if action == "ChooseSteady" then
+		return "Steady"
+	end
+	if action == "ChooseRecover" then
+		return "Recover"
+	end
+	return nil
+end
+
+local function preferenceAction(action: string): string?
+	if action == "PreferRisk" then
+		return "Risk"
+	end
+	if action == "PreferSteady" then
+		return "Steady"
+	end
+	if action == "PreferRecover" then
+		return "Recover"
+	end
+	return nil
+end
+
 function Round.input(state: State, role: Role, action: string, bot: Role?)
 	if state.status ~= "Running" then
 		return
@@ -234,6 +482,19 @@ function Round.input(state: State, role: Role, action: string, bot: Role?)
 		return
 	end
 	if bot == role then
+		return
+	end
+
+	local choice = choiceAction(action)
+	local preference = preferenceAction(action)
+	if choice ~= nil or preference ~= nil then
+		if Round.decision(state) > 0 then
+			if role == "Front" and choice ~= nil then
+				state.selection = choice
+			elseif role == "Rear" and preference ~= nil then
+				state.preference = preference
+			end
+		end
 		return
 	end
 
@@ -278,8 +539,31 @@ local function resolveRow(state: State, row: Row)
 	local actual = currentLane(state)
 	local ping = state.pings.Rear
 	local windowStart = row.time - Config.RowInterval
+	if Round.isCourseMode(state.mode) then
+		windowStart = row.time - Round.window(row)
+	end
 	local timely = if windowStart <= 0 then ping.at >= 0 else ping.at > windowStart
+	if Round.isCourseMode(state.mode) then
+		timely = ping.at >= windowStart
+	end
 	local matched = ping.id > 0 and ping.text == lanePingText(actual) and timely
+	if Round.isCourseMode(state.mode) then
+		if actual == row.coinLane then
+			if row.heal == true then
+				if matched then
+					state.lives = math.min(Config.Lives, state.lives + 1)
+				end
+			else
+				state.coins += row.reward or 1
+			end
+			sync(state, matched)
+		else
+			damage(state)
+			sync(state, false)
+		end
+		state.nextRow += 1
+		return
+	end
 	local recoveryLane = Round.recoveryLane(row, state.lives)
 	if recoveryLane ~= nil and actual == recoveryLane then
 		if matched then
@@ -322,7 +606,7 @@ end
 
 local function advanceAttack(state: State)
 	local nextIndex = state.attackIndex + 1
-	local kind, telegraphAt, impactAt = attackAt(nextIndex)
+	local kind, telegraphAt, impactAt = attackAt(state.mode, nextIndex)
 	state.attackIndex = nextIndex
 	state.attackKind = kind
 	state.attackTelegraphAt = telegraphAt
@@ -340,7 +624,29 @@ local function updateLane(state: State, dt: number)
 	state.lanePosition = state.transitionFrom + (state.lane - state.transitionFrom) * alpha
 end
 
+local function botCourseChoice(state: State): string
+	if state.lives <= 3 then
+		return "Recover"
+	end
+	if state.combo >= 2 then
+		return "Risk"
+	end
+	return "Steady"
+end
+
 local function botCues(state: State, bot: Role)
+	local decision = Round.decision(state)
+	if decision > 0 then
+		if bot == "Rear" and state.preference == "" then
+			state.preference = botCourseChoice(state)
+		elseif bot == "Front" then
+			if state.preference ~= "" then
+				state.selection = state.preference
+			elseif Round.decisionEnd(decision) - state.elapsed <= 0.7 then
+				state.selection = botCourseChoice(state)
+			end
+		end
+	end
 	if bot == "Front" then
 		if state.returnAt ~= nil then
 			if state.botReturnAt ~= state.returnAt then
@@ -350,7 +656,7 @@ local function botCues(state: State, bot: Role)
 			return
 		end
 		local row = state.rows[state.nextRow]
-		if row ~= nil and state.botCueRow < state.nextRow and row.time - state.elapsed <= 1.5 then
+		if row ~= nil and state.botCueRow < state.nextRow and row.time - state.elapsed <= Round.window(row) then
 			state.botCueRow = state.nextRow
 			local cueLane = row.targetLane
 			local recoveryLane = Round.recoveryLane(row, state.lives)
@@ -391,8 +697,28 @@ function Round.clearPartner(state: State)
 	state.botCueRow = 0
 	state.botCueAttack = 0
 	state.botReturnAt = nil
+	state.preference = ""
+	state.selection = ""
 	state.pings.Front = emptyPing()
 	state.pings.Rear = emptyPing()
+end
+
+local function lockDecision(state: State)
+	if not Round.isCourseMode(state.mode) then
+		return
+	end
+	local nextIndex = string.len(state.history) + 1
+	if nextIndex > 3 or state.elapsed < Config.SegmentLocks[nextIndex] then
+		return
+	end
+	local choice = state.selection
+	if not validChoice(choice) then
+		choice = "Steady"
+	end
+	state.history ..= choiceLetter(choice)
+	state.selection = ""
+	state.preference = ""
+	refreshCourse(state)
 end
 
 function Round.step(state: State, dt: number, bot: Role?)
@@ -408,6 +734,7 @@ function Round.step(state: State, dt: number, bot: Role?)
 	end
 
 	state.elapsed = math.min(Config.Duration, state.elapsed + dt)
+	lockDecision(state)
 	updateLane(state, dt)
 
 	while state.status == "Running" and state.nextRow <= #state.rows do

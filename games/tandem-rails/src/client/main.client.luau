@@ -28,6 +28,16 @@ local schema = {
 	Restart = "button",
 	StartRoutes = "button",
 	StartClassic = "button",
+	StartPurpose = "button",
+	StartDifficulty = "button",
+	StartHybrid = "button",
+	ModeMenu = "button",
+	ChooseRisk = "button",
+	ChooseSteady = "button",
+	ChooseRecover = "button",
+	PreferRisk = "button",
+	PreferSteady = "button",
+	PreferRecover = "button",
 }
 local bus = ActionBus.new(schema, 173)
 
@@ -52,6 +62,13 @@ local snapshot = {
 	mode = "Classic" :: Round.Mode,
 	combo = 0,
 	bonusScore = 0,
+	segment = 0,
+	level = 3,
+	course = "",
+	preference = "",
+	selection = "",
+	decision = 0,
+	history = "",
 	nextLane = nil :: number?,
 	bonusLane = nil :: number?,
 	recoveryLane = nil :: number?,
@@ -83,7 +100,7 @@ local function updateRouteCue()
 	for _, row in world.rows do
 		local remaining = row.time - snapshot.elapsed
 		if remaining > 0 then
-			if remaining <= 1.5 then
+			if remaining <= Round.window(row) then
 				snapshot.nextLane = row.targetLane
 				snapshot.bonusLane = row.bonusLane
 				snapshot.recoveryLane = Round.recoveryLane(row, snapshot.lives)
@@ -146,11 +163,48 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		dispatchAction("Restart")
 		return
 	end
+	if input.KeyCode == Enum.KeyCode.M then
+		dispatchAction("ModeMenu")
+		return
+	end
 	if gameProcessed then
 		return
 	end
-	local roleBinds = keybinds[snapshot.role]
-	local action = if roleBinds then roleBinds[input.KeyCode] else nil
+	if snapshot.status == "Choosing" then
+		local menuBinds = {
+			[Enum.KeyCode.One] = "StartClassic",
+			[Enum.KeyCode.Two] = "StartRoutes",
+			[Enum.KeyCode.Three] = "StartPurpose",
+			[Enum.KeyCode.Four] = "StartDifficulty",
+			[Enum.KeyCode.Five] = "StartHybrid",
+		}
+		local menuAction = menuBinds[input.KeyCode]
+		if menuAction then
+			dispatchAction(menuAction)
+		end
+		return
+	end
+	local action = nil
+	if snapshot.decision > 0 then
+		if snapshot.role == "Front" then
+			local frontDecisions = {
+				[Enum.KeyCode.Q] = "ChooseRisk",
+				[Enum.KeyCode.W] = "ChooseSteady",
+				[Enum.KeyCode.E] = "ChooseRecover",
+			}
+			action = frontDecisions[input.KeyCode]
+		elseif snapshot.role == "Rear" then
+			local rearDecisions = {
+				[Enum.KeyCode.One] = "PreferRisk",
+				[Enum.KeyCode.Two] = "PreferSteady",
+				[Enum.KeyCode.Three] = "PreferRecover",
+			}
+			action = rearDecisions[input.KeyCode]
+		end
+	else
+		local roleBinds = keybinds[snapshot.role]
+		action = if roleBinds then roleBinds[input.KeyCode] else nil
+	end
 	if action and snapshot.status == "Running" then
 		dispatchAction(action)
 	end
@@ -179,7 +233,10 @@ Network.Snapshot.On(
 		mode,
 		combo,
 		bonusScore,
-		returnAtWire
+		returnAtWire,
+		history,
+		selection,
+		preference
 	)
 		if not sentReady then
 			sentReady = true
@@ -206,14 +263,27 @@ Network.Snapshot.On(
 		snapshot.pingId = pingId
 		snapshot.pingText = pingText
 		snapshot.score = score
-		local roundMode: Round.Mode = if mode == "Routes" then "Routes" else "Classic"
-		if snapshot.mode ~= roundMode then
-			world:setMode(roundMode)
+		local roundMode: Round.Mode = if mode == "Routes"
+			then "Routes"
+			elseif mode == "Purpose" then "Purpose"
+			elseif mode == "Difficulty" then "Difficulty"
+			elseif mode == "Hybrid" then "Hybrid"
+			else "Classic"
+		if snapshot.mode ~= roundMode or snapshot.history ~= history then
+			world:setCourse(roundMode, history)
 		end
 		snapshot.mode = roundMode
+		snapshot.history = history
+		snapshot.selection = selection
+		snapshot.preference = preference
+		local info = Round.courseInfo(roundMode, history)
+		snapshot.segment = info.segment
+		snapshot.level = info.level
+		snapshot.course = info.course
 		snapshot.combo = combo
 		snapshot.bonusScore = bonusScore
 		snapshot.returnAt = if returnAtWire > 0 then returnAtWire else nil
+		snapshot.decision = Round.decision(snapshot :: any)
 		updateRouteCue()
 		if pingId ~= lastPing then
 			lastPing = pingId
@@ -242,6 +312,12 @@ if RunService:IsStudio() then
 			mode = snapshot.mode,
 			combo = snapshot.combo,
 			bonusScore = snapshot.bonusScore,
+			segment = snapshot.segment,
+			level = snapshot.level,
+			course = snapshot.course,
+			preference = snapshot.preference,
+			selection = snapshot.selection,
+			decision = snapshot.decision,
 			lane = snapshot.lane,
 			nextLane = snapshot.nextLane,
 			bonusLane = snapshot.bonusLane,

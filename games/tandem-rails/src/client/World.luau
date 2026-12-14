@@ -28,6 +28,13 @@ export type Snapshot = {
 	combo: number,
 	bonusScore: number,
 	returnAt: number?,
+	segment: number,
+	level: number,
+	course: string,
+	preference: string,
+	selection: string,
+	decision: number,
+	history: string,
 }
 
 local World = {}
@@ -50,9 +57,57 @@ local function laneZ(lane: number): number
 	return -lane * Config.LaneWidth
 end
 
-function World.new(mode: Round.Mode?)
+local function smoothstep(alpha: number): number
+	alpha = math.clamp(alpha, 0, 1)
+	return alpha * alpha * (3 - 2 * alpha)
+end
+
+local forkOptions = {
+	{ token = "R", direction = -1, color = Color3.fromRGB(235, 75, 55), name = "Risk" },
+	{ token = "S", direction = 0, color = Color3.fromRGB(65, 180, 235), name = "Steady" },
+	{ token = "H", direction = 1, color = Color3.fromRGB(55, 220, 105), name = "Recover" },
+}
+
+local function directionForToken(token: string): number
+	if token == "R" then
+		return -1
+	end
+	if token == "H" then
+		return 1
+	end
+	return 0
+end
+
+local function pathOffsetAt(history: string, time: number): number
+	local offset = 0
+	local index = 0
+	for token in string.gmatch(history, ".") do
+		index += 1
+		local lockTime = Config.SegmentLocks[index]
+		if lockTime ~= nil then
+			local target = directionForToken(token) * 48
+			local flatEnd = lockTime + 17
+			local rejoinEnd = lockTime + 20
+			if time >= lockTime and time < lockTime + 3 then
+				offset += target * smoothstep((time - lockTime) / 3)
+			elseif time >= lockTime + 3 and time < flatEnd then
+				offset += target
+			elseif time >= flatEnd and time < rejoinEnd then
+				offset += target * (1 - smoothstep((time - flatEnd) / 3))
+			end
+		end
+	end
+	return offset
+end
+
+local function trackAngle(span: number, deltaZ: number): number
+	return math.atan2(deltaZ, span)
+end
+
+function World.new(mode: Round.Mode?, history: string?)
 	local self: any = setmetatable({}, World)
 	self.mode = mode or "Classic"
+	self.history = history or ""
 	self:buildWorld()
 	return self
 end
@@ -61,11 +116,15 @@ function World.buildWorld(self: any)
 	self.folder = Instance.new("Folder")
 	self.folder.Name = "TandemRailsLocalWorld"
 	self.folder.Parent = workspace
-	self.rows = Round.new(self.mode).rows
+	self.rows = {}
 	self.coins = {}
 	self.bonusGems = {}
 	self.blockers = {}
 	self.recoveryPickups = {}
+	self.healPickups = {}
+	self.rowFolder = Instance.new("Folder")
+	self.rowFolder.Name = "CourseRows"
+	self.rowFolder.Parent = self.folder
 	self.returnBlockers = {}
 	for lane = -1, 1, 2 do
 		local blocker = part(`ReturnBlocker{lane}`, Vector3.new(4, 3, 5.5), Color3.fromRGB(220, 35, 35), self.folder, 1)
@@ -83,17 +142,29 @@ function World.buildWorld(self: any)
 	self.shield.Shape = Enum.PartType.Ball
 end
 
-function World.setMode(self: any, mode: Round.Mode)
-	if self.mode == mode then
+function World.setCourse(self: any, mode: Round.Mode, history: string)
+	if self.mode == mode and self.history == history then
 		return
 	end
+	local familyChanged = Round.isCourseMode(self.mode) ~= Round.isCourseMode(mode)
 	self.mode = mode
-	self.folder:Destroy()
-	self:buildWorld()
+	self.history = history
+	if familyChanged then
+		self.folder:Destroy()
+		self:buildWorld()
+	else
+		self:refreshRowObjects()
+	end
 end
 
-function World.buildCourse(self: any)
-	local length = Config.Duration * Config.Speed + 100
+function World.courseOffset(self: any, time: number): number
+	if not Round.isCourseMode(self.mode) then
+		return 0
+	end
+	return pathOffsetAt(self.history, time)
+end
+
+function World.buildStraightTrack(self: any, length: number)
 	for start = 0, length - 1, 1000 do
 		local span = math.min(1000, length - start)
 		local centerX = 30 - start - span / 2
@@ -116,33 +187,139 @@ function World.buildCourse(self: any)
 				CFrame.new(x, 2.5, laneZ(-1) + 9)
 		end
 	end
+end
+
+function World.buildForks(self: any)
+	for junctionIndex, lockTime in Config.SegmentLocks do
+		local junctionX = -lockTime * Config.Speed
+		for _, option in forkOptions do
+			local target = option.direction * 48
+			local function addPiece(distance: number, span: number, centerOffset: number, deltaZ: number)
+				local x = junctionX - distance
+				local angle = trackAngle(span, deltaZ)
+				local length = math.sqrt(span * span + deltaZ * deltaZ)
+				local root = CFrame.new(x, -0.1, centerOffset) * CFrame.Angles(0, angle, 0)
+				local tieCount = math.max(1, math.floor(span / 32))
+				for tie = 1, tieCount do
+					local localX = (tie - 0.5) / tieCount * span - span / 2
+					part("ForkSleeper", Vector3.new(0.8, 0.18, 30), Color3.fromRGB(76, 55, 37), self.folder, 0.22).CFrame = root
+						* CFrame.new(localX, 0.08, 0)
+				end
+				for lane = -1, 1 do
+					part(
+						`Fork{junctionIndex}{option.name}Lane{lane}`,
+						Vector3.new(length + 0.3, 0.16, 6.8),
+						Color3.fromRGB(34, 39, 45),
+						self.folder,
+						0.3
+					).CFrame = CFrame.new(
+						x,
+						-0.1,
+						laneZ(lane) + centerOffset
+					) * CFrame.Angles(0, angle, 0)
+					for side = -1, 1, 2 do
+						part(
+							"ForkRail",
+							Vector3.new(length + 0.3, 0.28, 0.38),
+							Color3.fromRGB(125, 130, 137),
+							self.folder,
+							0.18
+						).CFrame = CFrame.new(
+							x,
+							0.13,
+							laneZ(lane) + side * 2.2 + centerOffset
+						) * CFrame.Angles(0, angle, 0)
+					end
+				end
+			end
+			for piece = 0, 8 do
+				local span = 20
+				local distance = (piece + 0.5) * span
+				local alpha1 = smoothstep((piece * span) / 180)
+				local alpha2 = smoothstep(((piece + 1) * span) / 180)
+				addPiece(distance, span, target * (alpha1 + alpha2) / 2, target * (alpha2 - alpha1))
+			end
+			for piece = 0, 2 do
+				addPiece(320 + piece * 280, 280, target, 0)
+			end
+			for piece = 0, 8 do
+				local span = 20
+				local startDistance = 1020 + piece * span
+				local distance = startDistance + span / 2
+				local alpha1 = smoothstep((startDistance - 1020) / 180)
+				local alpha2 = smoothstep((startDistance + span - 1020) / 180)
+				addPiece(distance, span, target * (1 - (alpha1 + alpha2) / 2), -target * (alpha2 - alpha1))
+			end
+			local gateX = junctionX - 150
+			local gateZ = target * smoothstep(150 / 180)
+			for side = -1, 1, 2 do
+				part("CourseGatePost", Vector3.new(1.2, 9, 1.2), option.color, self.folder).CFrame =
+					CFrame.new(gateX, 4.5, gateZ + side * 17)
+			end
+			part("CourseGateBeam", Vector3.new(1.2, 1.2, 35), option.color, self.folder).CFrame =
+				CFrame.new(gateX, 9, gateZ)
+			part("CourseGatePad", Vector3.new(12, 0.22, 31), option.color, self.folder, 0.55).CFrame =
+				CFrame.new(gateX, 0.02, gateZ)
+		end
+	end
+end
+
+function World.refreshRowObjects(self: any)
+	self.rowFolder:Destroy()
+	self.rowFolder = Instance.new("Folder")
+	self.rowFolder.Name = "CourseRows"
+	self.rowFolder.Parent = self.folder
+	self.rows = Round.courseRows(self.mode, self.history)
+	self.coins = {}
+	self.bonusGems = {}
+	self.blockers = {}
+	self.recoveryPickups = {}
+	self.healPickups = {}
+	self:buildRowObjects()
+end
+
+function World.buildRowObjects(self: any)
 	for _, row in self.rows do
 		local x = -row.time * Config.Speed
+		local offset = self:courseOffset(row.time)
 		self.blockers[row.time] = {}
 		for _, lane in row.blocked do
-			local blocker = part("BlockedRail", Vector3.new(4, 3, 5.5), Color3.fromRGB(220, 35, 35), self.folder)
-			blocker.CFrame = CFrame.new(x, 1.5, laneZ(lane))
+			local blocker = part("BlockedRail", Vector3.new(4, 3, 5.5), Color3.fromRGB(220, 35, 35), self.rowFolder)
+			blocker.CFrame = CFrame.new(x, 1.5, laneZ(lane) + offset)
 			self.blockers[row.time][lane] = blocker
 		end
-		local coin = part(`Coin{row.time}`, Vector3.new(1.4, 2.8, 0.5), Color3.fromRGB(255, 205, 35), self.folder)
-		coin.Shape = Enum.PartType.Cylinder
-		coin.CFrame = CFrame.new(x, 2.1, laneZ(row.coinLane)) * CFrame.Angles(0, 0, math.pi / 2)
-		self.coins[row.time] = coin
-		if row.bonusLane ~= nil then
-			local gem =
-				part(`BonusGem{row.time}`, Vector3.new(3.4, 3.4, 3.4), Color3.fromRGB(45, 240, 255), self.folder)
-			gem.Shape = Enum.PartType.Ball
-			gem.Material = Enum.Material.Neon
-			gem.CFrame = CFrame.new(x, 2.5, laneZ(row.bonusLane))
-			self.bonusGems[row.time] = gem
+		if row.heal == true then
 			local heal =
-				part(`RecoveryPickup{row.time}`, Vector3.new(3, 3, 3), Color3.fromRGB(45, 235, 105), self.folder, 1)
+				part(`HealPickup{row.time}`, Vector3.new(3, 3, 3), Color3.fromRGB(45, 235, 105), self.rowFolder)
 			heal.Shape = Enum.PartType.Ball
 			heal.Material = Enum.Material.Neon
-			heal.CFrame = CFrame.new(x, 2.5, laneZ(-row.bonusLane))
+			heal.CFrame = CFrame.new(x, 2.5, laneZ(row.coinLane) + offset)
+			self.healPickups[row.time] = heal
+		else
+			local coin =
+				part(`Coin{row.time}`, Vector3.new(1.4, 2.8, 0.5), Color3.fromRGB(255, 205, 35), self.rowFolder)
+			coin.Shape = Enum.PartType.Cylinder
+			coin.CFrame = CFrame.new(x, 2.1, laneZ(row.coinLane) + offset) * CFrame.Angles(0, 0, math.pi / 2)
+			self.coins[row.time] = coin
+		end
+		if row.bonusLane ~= nil then
+			local gem =
+				part(`BonusGem{row.time}`, Vector3.new(3.4, 3.4, 3.4), Color3.fromRGB(45, 240, 255), self.rowFolder)
+			gem.Shape = Enum.PartType.Ball
+			gem.Material = Enum.Material.Neon
+			gem.CFrame = CFrame.new(x, 2.5, laneZ(row.bonusLane) + offset)
+			self.bonusGems[row.time] = gem
+			local heal =
+				part(`RecoveryPickup{row.time}`, Vector3.new(3, 3, 3), Color3.fromRGB(45, 235, 105), self.rowFolder, 1)
+			heal.Shape = Enum.PartType.Ball
+			heal.Material = Enum.Material.Neon
+			heal.CFrame = CFrame.new(x, 2.5, laneZ(-row.bonusLane) + offset)
 			self.recoveryPickups[row.time] = heal
 		end
 	end
+end
+
+function World.buildGoal(self: any)
 	local goalX = -Config.Duration * Config.Speed
 	for z = -1, 1, 2 do
 		part("GoalPost", Vector3.new(2, 14, 2), Color3.fromRGB(35, 210, 90), self.folder).CFrame =
@@ -150,6 +327,17 @@ function World.buildCourse(self: any)
 	end
 	part("GoalBeam", Vector3.new(2, 2, Config.LaneWidth * 2 + 18), Color3.fromRGB(35, 210, 90), self.folder).CFrame =
 		CFrame.new(goalX, 14, 0)
+end
+
+function World.buildCourse(self: any)
+	if Round.isCourseMode(self.mode) then
+		self:buildStraightTrack(Config.SegmentLocks[1] * Config.Speed + 30)
+		self:buildForks()
+	else
+		self:buildStraightTrack(Config.Duration * Config.Speed + 100)
+	end
+	self:refreshRowObjects()
+	self:buildGoal()
 end
 
 function World.buildCart(self: any)
@@ -223,12 +411,14 @@ function World.update(self: any, snapshot: Snapshot, dt: number, camera: Camera)
 	end
 
 	self.laneSpring:setGoal(laneZ(snapshot.lanePosition))
-	local z = self.laneSpring:step(dt)
+	local laneOffset = self.laneSpring:step(dt)
 	local elapsed = snapshot.elapsed
 	if snapshot.status == "Running" then
 		elapsed += math.min(math.max(0, os.clock() - snapshot.receivedAt), 0.1)
 	end
 	local x = -elapsed * Config.Speed
+	local pathOffset = self:courseOffset(elapsed)
+	local z = laneOffset + pathOffset
 	local jumpHeight = if snapshot.jumpTimer > 0
 		then math.sin(math.pi * (1 - snapshot.jumpTimer / Config.JumpDuration)) * 5
 		else 0
@@ -246,11 +436,17 @@ function World.update(self: any, snapshot: Snapshot, dt: number, camera: Camera)
 	self.shield.Transparency = if snapshot.guardTimer > 0 then 0.35 else 1
 
 	for _, row in self.rows do
+		local rowOffset = self:courseOffset(row.time)
 		local coin = self.coins[row.time]
 		if coin then
-			coin.CFrame = CFrame.new(-row.time * Config.Speed, 2.1, laneZ(row.coinLane))
+			coin.CFrame = CFrame.new(-row.time * Config.Speed, 2.1, laneZ(row.coinLane) + rowOffset)
 				* CFrame.Angles(0, os.clock() * 4, math.pi / 2)
 			coin.Transparency = if row.time < elapsed then 1 else 0
+		end
+		local healPickup = self.healPickups[row.time]
+		if healPickup then
+			healPickup.CFrame = CFrame.new(-row.time * Config.Speed, 2.5, laneZ(row.coinLane) + rowOffset)
+			healPickup.Transparency = if row.time < elapsed then 1 else 0
 		end
 		local gem = self.bonusGems[row.time]
 		if gem then

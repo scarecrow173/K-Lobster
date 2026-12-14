@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.GameConfig)
+local Round = require(ReplicatedStorage.Shared.Round)
 
 export type Dispatch = (name: string) -> ()
 
@@ -72,6 +73,14 @@ local function button(
 	return instance
 end
 
+local modeChoices = {
+	{ name = "ClassicChoice", action = "StartClassic", text = "通常モード 1", x = 0.12, y = 0.55 },
+	{ name = "RoutesChoice", action = "StartRoutes", text = "分岐モード 2", x = 0.385, y = 0.55 },
+	{ name = "PurposeChoice", action = "StartPurpose", text = "A 目的別 3", x = 0.65, y = 0.55 },
+	{ name = "DifficultyChoice", action = "StartDifficulty", text = "B 難易度 4", x = 0.25, y = 0.65 },
+	{ name = "HybridChoice", action = "StartHybrid", text = "C 複合 5", x = 0.52, y = 0.65 },
+}
+
 function Hud.new(dispatch: Dispatch)
 	local self: any = setmetatable({}, Hud)
 	self.dispatch = dispatch
@@ -96,7 +105,7 @@ function Hud.new(dispatch: Dispatch)
 	self.role = label(self.gui, "Role", UDim2.fromScale(0.38, 0.025), UDim2.fromScale(0.24, 0.07), 300, 70, 28)
 	self.modeLabel = label(self.gui, "Mode", UDim2.fromScale(0.38, 0.098), UDim2.fromScale(0.24, 0.05), 300, 50, 18)
 	self.hint = label(self.gui, "Hint", UDim2.fromScale(0.68, 0.025), UDim2.fromScale(0.305, 0.13), 380, 125, 20)
-	self.fork = label(self.gui, "Fork", UDim2.fromScale(0.3, 0.79), UDim2.fromScale(0.4, 0.065), 430, 65, 26)
+	self.fork = label(self.gui, "Fork", UDim2.fromScale(0.3, 0.79), UDim2.fromScale(0.4, 0.065), 430, 130, 22)
 	self.fork.BackgroundColor3 = Color3.fromRGB(18, 62, 70)
 	self.fork.Visible = false
 	self.ping = label(self.gui, "Ping", UDim2.fromScale(0.3, 0.16), UDim2.fromScale(0.4, 0.09), 500, 90, 38)
@@ -130,7 +139,6 @@ function Hud.new(dispatch: Dispatch)
 		end
 	)
 	self.restartButton.Text = "リスタート R"
-	self.switchAction = "StartRoutes"
 	self.modeSwitch = button(
 		self.gui,
 		"ModeSwitch",
@@ -139,23 +147,27 @@ function Hud.new(dispatch: Dispatch)
 		340,
 		74,
 		function()
-			self.dispatch(self.switchAction)
+			self.dispatch("ModeMenu")
 		end
 	)
 	self.modeSwitch.Visible = false
-	self.classicChoice = button(
-		self.gui,
-		"ClassicChoice",
-		UDim2.fromScale(0.2, 0.55),
-		UDim2.fromScale(0.27, 0.075),
-		280,
-		74,
-		function()
-			self.dispatch("StartClassic")
-		end
-	)
-	self.classicChoice.Text = "通常モード"
-	self.classicChoice.Visible = false
+	self.modeButtons = {}
+	for _, choice in modeChoices do
+		local item = button(
+			self.gui,
+			choice.name,
+			UDim2.fromScale(choice.x, choice.y),
+			UDim2.fromScale(0.23, 0.075),
+			240,
+			74,
+			function()
+				self.dispatch(choice.action)
+			end
+		)
+		item.Text = choice.text
+		item.Visible = false
+		table.insert(self.modeButtons, item)
+	end
 	self.choiceTitle =
 		label(self.gui, "ChoiceTitle", UDim2.fromScale(0.225, 0.28), UDim2.fromScale(0.55, 0.1), 520, 95, 30)
 	self.choiceTitle.BackgroundColor3 = Color3.fromRGB(18, 48, 32)
@@ -187,7 +199,30 @@ function Hud.new(dispatch: Dispatch)
 	return self
 end
 
-local function actionText(role: string): ({ string }, { string }, string)
+local courseLabels: { [string]: { [string]: string } } = {
+	Purpose = { Risk = "挑戦", Steady = "標準", Recover = "回復" },
+	Difficulty = { Risk = "上げる", Steady = "維持", Recover = "下げる" },
+	Hybrid = { Risk = "挑戦", Steady = "維持", Recover = "回復" },
+}
+
+local function decisionLabels(mode: string): { [string]: string }
+	return courseLabels[mode] or { Risk = "挑戦", Steady = "標準", Recover = "回復" }
+end
+
+local function actionText(role: string, decision: number, mode: string): ({ string }, { string }, string)
+	if decision > 0 then
+		local course = decisionLabels(mode)
+		if role == "Rear" then
+			return { "PreferRisk", "PreferSteady", "PreferRecover" },
+				{ `1 {course.Risk}希望`, `2 {course.Steady}希望`, `3 {course.Recover}希望` },
+				"後ろ担当: 1/2/3で進路の希望を出す"
+		end
+		if role == "Front" then
+			return { "ChooseRisk", "ChooseSteady", "ChooseRecover" },
+				{ `Q {course.Risk}`, `W {course.Steady}`, `E {course.Recover}` },
+				"前担当: Q/W/Eで次の進路を選ぶ"
+		end
+	end
 	if role == "Rear" then
 		return { "Left", "Right", "PingJump", "PingGuard" },
 			{ "A 進行左", "D 進行右", "1 跳躍合図", "2 防御合図" },
@@ -225,6 +260,41 @@ local function isDefense(text: string): boolean
 	return text == "ジャンプ！" or text == "ガード！"
 end
 
+local function modeDisplayName(mode: string): string
+	if mode == "Routes" then
+		return "分岐モード"
+	end
+	if mode == "Purpose" then
+		return "A 目的別"
+	end
+	if mode == "Difficulty" then
+		return "B 難易度"
+	end
+	if mode == "Hybrid" then
+		return "C 複合"
+	end
+	return "通常モード"
+end
+
+local function courseDisplayName(mode: string, course: string): string
+	local labels = courseLabels[mode]
+	if labels ~= nil and labels[course] ~= nil then
+		return labels[course]
+	end
+	return "未選択"
+end
+
+local function projectedChoiceText(mode: string, level: number, choice: string, labelText: string): string
+	local difficultyLevel, rewardLevel = Round.projectedLevel(mode :: Round.Mode, level, choice)
+	local reward = Config.SegmentRewards[rewardLevel]
+	local heals = Config.SegmentHealRows[rewardLevel]
+	local benefit = if heals > 0 then `回復{heals}` else `+{reward}コイン`
+	if mode == "Hybrid" then
+		return string.format("%s Lv%d/報酬Lv%d %s", labelText, difficultyLevel, rewardLevel, benefit)
+	end
+	return string.format("%s Lv%d %s", labelText, difficultyLevel, benefit)
+end
+
 function Hud.update(self: any, snapshot: any)
 	if self.lastLives ~= nil and snapshot.lives < self.lastLives then
 		self.damageToken += 1
@@ -248,7 +318,17 @@ function Hud.update(self: any, snapshot: any)
 	local botText = if snapshot.solo then " + BOT" else ""
 	self.role.Text = `{snapshot.role}{botText}`
 	self.swapButton.Visible = snapshot.solo
-	if snapshot.mode == "Routes" then
+	if Round.isCourseMode(snapshot.mode) then
+		self.modeLabel.Text = string.format(
+			"%s Lv%d 区間%d/3\n進路 %s  連携 %d",
+			modeDisplayName(snapshot.mode),
+			snapshot.level,
+			snapshot.segment,
+			courseDisplayName(snapshot.mode, snapshot.course),
+			snapshot.combo
+		)
+		self.modeLabel.TextColor3 = Color3.fromRGB(255, 205, 90)
+	elseif snapshot.mode == "Routes" then
 		self.modeLabel.Text =
 			string.format("分岐モード\n連携 %d  ボーナス %d", snapshot.combo, snapshot.bonusScore)
 		self.modeLabel.TextColor3 = Color3.fromRGB(96, 231, 218)
@@ -256,7 +336,7 @@ function Hud.update(self: any, snapshot: any)
 		self.modeLabel.Text = "通常モード"
 		self.modeLabel.TextColor3 = Color3.new(1, 1, 1)
 	end
-	local actions, labelsText, hintText = actionText(snapshot.role)
+	local actions, labelsText, hintText = actionText(snapshot.role, snapshot.decision or 0, snapshot.mode)
 	self.actions = actions
 	self.hint.Text = string.format(
 		"%s\n現在レーン: %s / レーン表記は進行方向基準",
@@ -279,12 +359,28 @@ function Hud.update(self: any, snapshot: any)
 	if not running then
 		self.ping.Visible = false
 	end
+	local deciding = running and (snapshot.decision or 0) > 0
 	local showFork = snapshot.mode == "Routes"
 		and snapshot.role == "Front"
 		and running
 		and (snapshot.returnAt ~= nil or (snapshot.nextLane ~= nil and snapshot.bonusLane ~= nil))
-	self.fork.Visible = showFork
-	if showFork then
+	self.fork.Visible = deciding or showFork
+	if deciding then
+		self.fork.Position = UDim2.fromScale(0.22, 0.67)
+		self.fork.Size = UDim2.fromScale(0.56, 0.22)
+		local remaining = math.max(0, Round.decisionEnd(snapshot.decision) - snapshot.elapsed)
+		self.fork.Text = string.format(
+			"進路決定 残り%.1f秒\n%s\n%s\n%s\n選択 %s / 後席の希望 %s",
+			remaining,
+			projectedChoiceText(snapshot.mode, snapshot.level, "Risk", decisionLabels(snapshot.mode).Risk),
+			projectedChoiceText(snapshot.mode, snapshot.level, "Steady", decisionLabels(snapshot.mode).Steady),
+			projectedChoiceText(snapshot.mode, snapshot.level, "Recover", decisionLabels(snapshot.mode).Recover),
+			courseDisplayName(snapshot.mode, snapshot.selection),
+			courseDisplayName(snapshot.mode, snapshot.preference)
+		)
+	elseif showFork then
+		self.fork.Position = UDim2.fromScale(0.3, 0.79)
+		self.fork.Size = UDim2.fromScale(0.4, 0.065)
 		if snapshot.returnAt ~= nil then
 			self.fork.Text =
 				string.format("中央へ合図！ W  残り%.1f秒", math.max(0, snapshot.returnAt - snapshot.elapsed))
@@ -307,22 +403,23 @@ function Hud.update(self: any, snapshot: any)
 		self.choiceGuide.Visible = true
 		self.choiceTitle.Text = "モード選択"
 		if canChooseMode then
-			self.choiceGuide.Text = "通常: コインを集める\n分岐: 合図で連携しボーナス"
+			self.choiceGuide.Text =
+				"1 通常 / 2 分岐 / 3 A目的別 / 4 B難易度 / 5 C複合\nタッチでも選べます"
 		elseif snapshot.role == "Rear" then
 			self.choiceGuide.Text = "前席がモードを選んでいます"
 		else
 			self.choiceGuide.Text = "モード選択を待っています"
 		end
-		self.classicChoice.Visible = canChooseMode
-		self.modeSwitch.Visible = canChooseMode
-		self.modeSwitch.Position = UDim2.fromScale(0.53, 0.55)
-		self.modeSwitch.Size = UDim2.fromScale(0.27, 0.075)
-		self.modeSwitch.Text = "分岐モード"
-		self.switchAction = "StartRoutes"
+		for _, item in self.modeButtons do
+			item.Visible = canChooseMode
+		end
+		self.modeSwitch.Visible = false
 	else
 		self.choiceTitle.Visible = false
 		self.choiceGuide.Visible = false
-		self.classicChoice.Visible = false
+		for _, item in self.modeButtons do
+			item.Visible = false
+		end
 		self.modeSwitch.Position = UDim2.fromScale(0.325, 0.55)
 		self.modeSwitch.Size = UDim2.fromScale(0.35, 0.075)
 		local ended = not running
@@ -341,13 +438,7 @@ function Hud.update(self: any, snapshot: any)
 		local canSwitchMode = ended and canChooseMode
 		self.modeSwitch.Visible = canSwitchMode
 		if canSwitchMode then
-			if snapshot.mode == "Routes" then
-				self.modeSwitch.Text = "通常モードで出発"
-				self.switchAction = "StartClassic"
-			else
-				self.modeSwitch.Text = "分岐モードで出発"
-				self.switchAction = "StartRoutes"
-			end
+			self.modeSwitch.Text = "モード選択へ M"
 		end
 	end
 	if snapshot.timeToImpact > 0 and isDefense(snapshot.pingText) then
