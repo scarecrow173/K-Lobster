@@ -165,12 +165,61 @@ def metrics(rows):
                 p95Ms=times[math.ceil(len(times) * 0.95) - 1])
 
 
+def experiment_scores(rows, policy):
+    check(isinstance(policy, dict) and set(policy) == {"hypothesis", "primary", "guardrails"}
+          and play_contract.text(policy["hypothesis"]) and isinstance(policy["guardrails"], list),
+          "experiment requires hypothesis, primary and guardrails")
+    scores = {}
+    for metric in [policy["primary"], *policy["guardrails"]]:
+        check(play_contract.text(metric) and metric not in scores, "invalid or repeated metric")
+        kind, _, event = metric.partition(":")
+        subset = [r for r in rows if r["request"]["event"] == event]
+        if kind == "accept":
+            values = {r["id"]: int(r["selected"] in r["judge"]["accept"])
+                      for r in subset if "accept" in r["judge"]}
+        elif kind == "contrast":
+            pairs = defaultdict(dict)
+            for row in subset:
+                if "target" in row["judge"]:
+                    pairs[row["step"]][row["condition"]] = int(row["selected"] == row["judge"]["target"])
+            values = {key: pair["high"] - pair["low"] for key, pair in pairs.items()}
+        else:
+            raise ValueError(f"unknown metric: {metric}")
+        check(values, f"no matching cases for {metric}")
+        scores[metric] = values
+    return scores
+
+
+def experiments(folder, cases):
+    policies = play_contract.read(folder / "experiments.json")
+    check(isinstance(policies, dict) and play_contract.names(policies), "expected named experiments")
+    sample = [dict(c, selected=c["request"]["actions"][0]) for c in cases]
+    for policy in policies.values():
+        experiment_scores(sample, policy)
+    return policies
+
+
+def evaluate_policy(left, right, policy):
+    first, second = [experiment_scores(rows, policy) for rows in (left, right)]
+    results = {}
+    for metric, scores in first.items():
+        other = second[metric]
+        check(scores.keys() == other.keys(), "unmatched metric cases")
+        results[metric] = dict(before=statistics.mean(scores.values()), after=statistics.mean(other.values()),
+                               count=len(scores), lost=[k for k in scores if scores[k] > other[k]],
+                               gained=[k for k in scores if scores[k] < other[k]])
+    if any(item["lost"] for item in results.values()):
+        return "FAIL", results
+    return ("PASS" if results[policy["primary"]]["gained"] else "INCONCLUSIVE"), results
+
+
 def compare(before, after):
     check(before["protocol"] == after["protocol"], "different benchmark inputs or game; remeasure baseline")
     for run in (before, after):
         check(digest(run["rows"]) == run["traceHash"], "corrupt benchmark trace")
     left, right = before["rows"], after["rows"]
     check(len(left) == len(right) and all(a["id"] == b["id"] and a["request"] == b["request"]
+          and a["step"] == b["step"] and a["condition"] == b["condition"]
           and a["strategy"] == b["strategy"] and a["judge"] == b["judge"] for a, b in zip(left, right)),
           "unmatched observations, goals or labels")
     a, b = metrics(left), metrics(right)
@@ -185,7 +234,13 @@ def compare(before, after):
         verdict = "FAIL"
     elif any(d > 0 for d in primary):
         verdict = "PASS"
-    return dict(verdict=verdict, gained=gains, lost=losses, pairedEffectChanges=directional,
+    policy = before.get("experiment")
+    check(policy == after.get("experiment"), "different experiment plans; remeasure baseline")
+    details = None
+    if policy is not None:
+        verdict, details = evaluate_policy(left, right, policy)
+    return dict(verdict=verdict, experiment=policy, measurements=details,
+                gained=gains, lost=losses, pairedEffectChanges=directional,
                 acceptedBefore=a["accepted"], acceptedAfter=b["accepted"], checked=a["checked"],
                 targetProbabilityChanges={k: b["effects"][k]["probabilityDelta"] - v["probabilityDelta"]
                                           for k, v in a["effects"].items()},
@@ -222,6 +277,10 @@ def run(folder, spec, cases, args):
     paths += [folder / name for name in play_contract.read(folder / "config.json")["sources"]]
     hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     protocol = digest([hashes, cases])
+    policy = None
+    if args.experiment:
+        policy = experiments(folder, cases)[args.experiment]
+        protocol = digest([protocol, args.experiment, policy])
     factor = None
     if args.factor:
         factors = play_contract.read(folder / "factors.json")
@@ -242,7 +301,9 @@ def run(folder, spec, cases, args):
             rows = measure(cases, process.score, blind=args.reference == "blind", aliases=aliases, factor=factor)
     code = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
             for p in map(Path, (__file__, play_nanojev.__file__, play_decider.__file__))}
-    return dict(version=1, protocol=protocol, hashes=hashes, code=code, hypothesis=spec["hypothesis"],
+    return dict(version=1, protocol=protocol, hashes=hashes, code=code,
+                experimentName=args.experiment, experiment=policy,
+                hypothesis=policy["hypothesis"] if policy else spec["hypothesis"],
                 factorName=args.factor, factor=factor,
                 split=spec["split"], model=model, reference=args.reference, aliases=args.aliases, metrics=metrics(rows),
                 traceHash=digest(rows), rows=rows)
@@ -258,6 +319,7 @@ def main(argv):
         parser.add_argument("--baseline", required=True)
         parser.add_argument("--save", action="store_true")
     if mode == "bench":
+        parser.add_argument("--experiment")
         variant = parser.add_mutually_exclusive_group()
         variant.add_argument("--aliases", action="store_true")
         variant.add_argument("--reference", choices=REFERENCES)
@@ -285,6 +347,8 @@ def main(argv):
             return
         spec, cases = suite(folder)
         if mode == "bench-doctor":
+            if (folder / "experiments.json").exists():
+                experiments(folder, cases)
             if (folder / "factors.json").exists():
                 factors = play_contract.read(folder / "factors.json")
                 check(isinstance(factors, dict) and play_contract.names(factors), "expected named factors")

@@ -31,6 +31,18 @@ from playtest import PRESETS, live, live_report, plan, replay, resolve_preset, s
 
 
 class PlaytestTest(unittest.TestCase):
+    def test_experiment_primary_is_not_a_guardrail_gain(self):
+        _, cases = play_bench.suite(Path("games/tandem-rails/playtest"))
+        policies = play_bench.experiments(Path("games/tandem-rails/playtest"), cases)
+        wait = play_bench.measure(cases, play_bench.reference("wait"))
+        fixed = [dict(r, selected=r["judge"]["accept"][0]) if r["request"]["event"] == "steer"
+                 else r for r in wait]
+        self.assertEqual(play_bench.evaluate_policy(wait, fixed, policies["steering"])[0], "PASS")
+        self.assertEqual(play_bench.evaluate_policy(wait, fixed, policies["goals"])[0], "INCONCLUSIVE")
+        self.assertEqual(play_bench.evaluate_policy(fixed, wait, policies["goals"])[0], "FAIL")
+        with self.assertRaisesRegex(ValueError, "no matching"):
+            play_bench.experiment_scores(wait, dict(policies["goals"], primary="accept:vote"))
+
     def test_benchmark_factor_changes_only_sent_question(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp) / "playtest"

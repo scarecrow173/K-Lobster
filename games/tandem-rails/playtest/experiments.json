@@ -1,0 +1,12 @@
+{
+  "steering": {
+    "hypothesis": "Clarifying the ping improves destination selection without losing other signals or goal sensitivity.",
+    "primary": "accept:steer",
+    "guardrails": ["accept:track", "accept:cat", "contrast:vote"]
+  },
+  "goals": {
+    "hypothesis": "Explicit priorities increase the reward-versus-survival choice contrast without losing signals.",
+    "primary": "contrast:vote",
+    "guardrails": ["accept:track", "accept:cat", "accept:steer"]
+  }
+}
