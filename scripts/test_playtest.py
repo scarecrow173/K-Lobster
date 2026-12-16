@@ -6,6 +6,7 @@ import asyncio
 import io
 import json
 import math
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -31,6 +32,19 @@ from playtest import PRESETS, live, live_report, plan, replay, resolve_preset, s
 
 
 class PlaytestTest(unittest.TestCase):
+    def test_defense_and_human_controls(self):
+        audit = runpy.run_path('games/tandem-rails/playtest/audit.py')
+        turn = dict(role='Front', event='defend', view={'secondsLeft': 1.0}, budget=0.5,
+                    actions=['Jump', 'Wait'], action='Jump')
+        self.assertEqual([], audit['timing']([turn], 0)['newlyBlocked'])
+        self.assertEqual([1], audit['timing']([turn], 0.6)['newlyBlocked'])
+        sample = dict(turn, turn=1, reactionSeconds=0.3)
+        result = audit['calibrate']([turn, turn], [sample, dict(sample, turn=2, action='Wait')])
+        self.assertEqual(0.5, result['agreement'])
+        self.assertEqual({'defend': 0.3}, result['suggestedSeconds'])
+        for invalid in (dict(sample, role='Rear'), dict(sample, reactionSeconds=-1), dict(sample, view={})):
+            with self.assertRaises(ValueError):
+                audit['calibrate']([turn], [invalid])
     def test_intent_probe_boundaries(self):
         folder = Path('games/tandem-rails/playtest')
         _, cases = play_bench.suite(folder)
