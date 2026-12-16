@@ -105,6 +105,8 @@ def measure(cases, score, blind=False, aliases=None, factor=None):
         if factor and request["event"] == factor["event"]:
             if factor["field"] == "rememberAction":
                 remember = factor["value"]
+            elif factor["field"] == "criteria":
+                request = dict(request, criteria={a: factor["value"][a] for a in request["actions"]})
             else:
                 request = {**request, factor["field"]: factor["value"]}
         if aliases:
@@ -199,6 +201,23 @@ def experiments(folder, cases):
     return policies
 
 
+def paired_stats(scores, other):
+    # Conditions and successive steps share a scenario, not independent trials.
+    groups = defaultdict(list)
+    for key, value in scores.items():
+        groups[key.split("/")[0]].append(other[key] - value)
+    deltas = {name: statistics.mean(values) for name, values in groups.items()}
+    wins = sum(d > 0 for d in deltas.values())
+    losses = sum(d < 0 for d in deltas.values())
+    n = wins + losses
+    p = None
+    if n >= 2:
+        tail = sum(math.comb(n, k) for k in range(min(wins, losses) + 1))
+        p = min(1, 2 * tail / 2**n)
+    return dict(scenarioDeltas=deltas, nonTiedScenarios=n, twoSidedSignP=p,
+                meanPairedDelta=statistics.mean(deltas.values()))
+
+
 def evaluate_policy(left, right, policy):
     first, second = [experiment_scores(rows, policy) for rows in (left, right)]
     results = {}
@@ -206,6 +225,7 @@ def evaluate_policy(left, right, policy):
         other = second[metric]
         check(scores.keys() == other.keys(), "unmatched metric cases")
         results[metric] = dict(before=statistics.mean(scores.values()), after=statistics.mean(other.values()),
+                               paired=paired_stats(scores, other),
                                count=len(scores), lost=[k for k in scores if scores[k] > other[k]],
                                gained=[k for k in scores if scores[k] < other[k]])
     if any(item["lost"] for item in results.values()):
@@ -272,11 +292,21 @@ def harness(cases):
 
 
 def run(folder, spec, cases, args):
+    if args.order_seed is not None:
+        # Stable permutations within an event, shared across all paired goals.
+        cases = [dict(c, request=dict(c["request"], actions=sorted(
+            c["request"]["actions"], key=lambda a: digest([args.order_seed, c["request"]["event"], a]))))
+                 for c in cases]
+        for c in cases:
+            req = c["request"]
+            req["criteria"] = {a: req["criteria"][a] for a in req["actions"]}
     paths = [folder / name for name in ("benchmark.json", "decision.json", "config.json", "motives.json",
                                         "agent.luau", "agent.txt")]
     paths += [folder / name for name in play_contract.read(folder / "config.json")["sources"]]
     hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     protocol = digest([hashes, cases])
+    if args.order_seed is not None:
+        protocol = digest([protocol, args.order_seed])
     policy = None
     if args.experiment:
         policy = experiments(folder, cases)[args.experiment]
@@ -302,7 +332,7 @@ def run(folder, spec, cases, args):
     code = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
             for p in map(Path, (__file__, play_nanojev.__file__, play_decider.__file__))}
     return dict(version=1, protocol=protocol, hashes=hashes, code=code,
-                experimentName=args.experiment, experiment=policy,
+                experimentName=args.experiment, experiment=policy, orderSeed=args.order_seed,
                 hypothesis=policy["hypothesis"] if policy else spec["hypothesis"],
                 factorName=args.factor, factor=factor,
                 split=spec["split"], model=model, reference=args.reference, aliases=args.aliases, metrics=metrics(rows),
@@ -320,6 +350,7 @@ def main(argv):
         parser.add_argument("--save", action="store_true")
     if mode == "bench":
         parser.add_argument("--experiment")
+        parser.add_argument("--order-seed", type=int)
         variant = parser.add_mutually_exclusive_group()
         variant.add_argument("--aliases", action="store_true")
         variant.add_argument("--reference", choices=REFERENCES)

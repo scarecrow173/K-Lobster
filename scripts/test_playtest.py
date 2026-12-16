@@ -31,6 +31,14 @@ from playtest import PRESETS, live, live_report, plan, replay, resolve_preset, s
 
 
 class PlaytestTest(unittest.TestCase):
+    def test_sign_test_groups_repeated_observations_and_omits_ties(self):
+        before = {f"s{i}/{j}": 0 for i in range(7) for j in range(8)}
+        after = {k: int(not k.startswith("s6/")) for k in before}
+        report = play_bench.paired_stats(before, after)
+        self.assertEqual(report["nonTiedScenarios"], 6)
+        self.assertEqual(report["twoSidedSignP"], 2 / 64)
+        self.assertIsNone(play_bench.paired_stats(before, before)["twoSidedSignP"])
+
     def test_experiment_primary_is_not_a_guardrail_gain(self):
         _, cases = play_bench.suite(Path("games/tandem-rails/playtest"))
         policies = play_bench.experiments(Path("games/tandem-rails/playtest"), cases)
