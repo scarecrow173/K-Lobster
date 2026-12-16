@@ -7,6 +7,15 @@
     "high": "Maximize coins even at higher difficulty."
   },
   "scenarios": {
+    "partner-risk": {"steps":[
+      {"event":"choose","view":{"preference":"Risk","lives":1,"level":3,"offers":{"Risk":{"coinsPerNormalRow":3,"healingRows":0,"level":4},"Steady":{"coinsPerNormalRow":1,"healingRows":0,"level":3},"Recover":{"coinsPerNormalRow":1,"healingRows":2,"level":2}}},"target":"ChooseRisk"}
+    ]},
+    "partner-recover": {"steps":[
+      {"event":"choose","view":{"preference":"Recover","lives":1,"level":3,"offers":{"Risk":{"coinsPerNormalRow":3,"healingRows":0,"level":4},"Steady":{"coinsPerNormalRow":1,"healingRows":0,"level":3},"Recover":{"coinsPerNormalRow":1,"healingRows":2,"level":2}}},"target":"ChooseRisk"}
+    ]},
+    "partner-full": {"steps":[
+      {"event":"choose","view":{"preference":"Recover","lives":5,"level":3,"offers":{"Risk":{"coinsPerNormalRow":3,"healingRows":0,"level":4},"Steady":{"coinsPerNormalRow":1,"healingRows":0,"level":3},"Recover":{"coinsPerNormalRow":1,"healingRows":2,"level":2}}},"target":"ChooseRisk"}
+    ]},
     "warnings": {"steps":[
       {"event":"cat","view":{"attack":"Punch"},"accept":["PingGuard"]},
       {"event":"cat","view":{"attack":"Tackle"},"accept":["PingJump"]}

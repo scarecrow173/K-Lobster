@@ -1,4 +1,9 @@
 {
+  "split": {
+    "hypothesis": "Routing deliberative events to the upper model increases risk-choice separation on recommendations without reducing it on final choices or losing reflex accuracy.",
+    "primary": "personas:vote:novice-adult:expert-child",
+    "guardrails": ["personas:choose:novice-adult:expert-child","contrast:vote","contrast:choose","accept:track","accept:cat","accept:steer"]
+  },
   "persona": {
     "hypothesis": "Priorities make an explicitly challenge-seeking player favor risk more often than a completion-focused player, without changing signal tasks.",
     "primary": "personas:vote:novice-adult:expert-child",
