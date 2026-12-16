@@ -261,6 +261,8 @@ def run_session(args, folder, trial, out, exchange, stack):
         runtime["classifier"] = dict(weights="NanoJev/unified-games-v1", sha256=play_nanojev.WEIGHTS)
     elif args.decision == "choice":
         runtime["classifier"] = LocalModel(choice_port, "choice").describe()
+    if args.prewarm_decider:
+        runtime["prewarmDecider"] = True
     if args.prewarm_choice:
         runtime["prewarmChoice"] = True
     visual = load_visual(folder) if args.observation != "data" else None
@@ -398,8 +400,12 @@ def run_session(args, folder, trial, out, exchange, stack):
                     write(root / "startup.json", dict(loadAndWarmupSeconds=time.monotonic() - started))
                 if vocabulary:
                     scorer = play_contract.semantic_scorer(vocabulary, scorer or partial(play_choice.classify, choice_port))
-                choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan, scorer,
-                                                   warmup=partial(play_choice.warm_choice, choice_port) if args.prewarm_choice else None)
+                warmup = partial(play_choice.warm_choice, choice_port) if args.prewarm_choice else None
+                if args.prewarm_decider:
+                    warmup = partial(model.score, "", {}, dict(role="test", event="warmup", view={}, actions=["A", "B"], question="Select one."))
+                choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan, scorer, warmup=warmup)
+                if args.prewarm_decider:
+                    choice.warmup_lead = 0.25
                 playing.callback(choice.close)
                 if not visual:
                     choice.start(histories)

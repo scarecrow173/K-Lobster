@@ -42,6 +42,7 @@ def report(root):
                 classifier=identity["runtime"]["classifier"], encoding=identity["runtime"].get("encoding", "raw"),
                 startup=read(startup) if startup.exists() else None, protocol=identity["protocol"],
                 prewarmChoice=identity["runtime"].get("prewarmChoice", False),
+                prewarmDecider=identity["runtime"].get("prewarmDecider", False),
                 outcome={k: result[k] for k in ("clear", "elapsed", "score", "hits") if k in result},
                 total=summarize(turns),
                 events={name: summarize([t for t in turns if t["event"] == name])

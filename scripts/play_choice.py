@@ -65,6 +65,8 @@ def warm_choice(port):
 class ChoiceRuntime:
     """One strategy per seat. A real-time turn cannot borrow time from later inputs."""
 
+    warmup_lead = 0.55
+
     def __init__(self, port, rules, realtime, plan, scorer=None, warmup=None):
         self.scorer = scorer or partial(classify, port)
         self.warmup = warmup
@@ -98,8 +100,8 @@ class ChoiceRuntime:
         if self.realtime:
             due = self.origin + at
             if self.warmup and due - time.monotonic() >= 1.0:
-                time.sleep(max(0, due - 0.55 - time.monotonic()))
-                if due - time.monotonic() >= 0.5:
+                time.sleep(max(0, due - self.warmup_lead - time.monotonic()))
+                if due - time.monotonic() >= self.warmup_lead - 0.05:
                     self.warmup()
                     warmed = True
             time.sleep(max(0, due - time.monotonic()))

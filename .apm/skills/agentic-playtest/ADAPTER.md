@@ -86,6 +86,8 @@ HF_HUB_OFFLINE=1 build/deciders/d3/venv/Scripts/python.exe scripts/play_probe.py
 
 `--prewarm-choice` は実時間かつ別ポートの llama.cpp 下位採点だけに使う opt-in。待ち時間の一部で合成 warmup を実行するため、余分なエネルギーと GPU 時間を使う。実際のターンや席のデータは早送りしない。warmup が期限を超えると、そのターンは missed deadline になる。
 
+`--prewarm-decider` は実時間の D3 専用。1秒以上の空きがあれば予定時刻の250ms前にダミー採点し、入力期限は延ばさない。
+
 速度計測はローカル階層型で --defer-assessment を付ける。result.json と席別ログを保存し、体験評価は行わない。同じ条件でフラグを外すと評価を実行する。mise exec -- python scripts/play_latency.py <試行ディレクトリ> で期限超過数と期限内のみの中央値・p95を確認する。
 
 記録済み操作で同じ観測と最終結果を再現できないときは比較を中止する。採点時は記録された選択や事後の意図を渡さず、自席の動機を固定する。`raw` と `semantic` を交互に先に呼ぶ。出力は新しいファイル名を使う。
