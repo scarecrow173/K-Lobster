@@ -893,6 +893,100 @@ class PlaytestTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "upper scorer"):
             ChoiceRuntime(0, "rules", False, lambda *args: "goal", reflex, strategic=["think"])
 
+    def test_intent_memory_routes_only_routed_events_with_role_intent(self):
+        upper_calls = []
+        scored = []
+
+        def plan(role, request, recent):
+            return dict(objective=f"{role} objective", priorities="steady", intent=f"{role} intent")
+
+        def lower(rules, strategy, request):
+            scored.append((request["role"], request["event"], dict(strategy)))
+            return {"Wait": 0.5, "Go": 0.5}
+
+        def upper(rules, strategy, request):
+            upper_calls.append(request["event"])
+            return {"Wait": 0.5, "Go": 0.5}
+
+        runtime = ChoiceRuntime(0, "rules", False, plan, lower, upper=upper, intent_events=["think"])
+        self.addCleanup(runtime.close)
+        runtime.start(["Front", "Rear"])
+        turns = {}
+        for role in ("Front", "Rear"):
+            base = dict(role=role, view={"elapsed": 1}, actions=["Go", "Wait"])
+            turns[(role, "think")] = runtime.act(dict(base, event="think"), [])
+            turns[(role, "react")] = runtime.act(dict(base, event="react"), [])
+
+        self.assertEqual([("Front", "think"), ("Front", "react"), ("Rear", "think"), ("Rear", "react")],
+                         [(role, event) for role, event, _ in scored])
+        by_call = {(role, event): strategy for role, event, strategy in scored}
+        for role in ("Front", "Rear"):
+            self.assertEqual(f"{role} intent", by_call[(role, "think")]["intent"])
+            self.assertEqual(f"{role} objective", by_call[(role, "react")]["objective"])
+            self.assertNotIn("intent", by_call[(role, "react")])
+            self.assertEqual("intent", turns[(role, "think")]["decisionTier"])
+            self.assertEqual("reflex", turns[(role, "react")]["decisionTier"])
+            self.assertIn("intent", runtime.plans[role])
+        self.assertEqual([], upper_calls)
+        with self.assertRaisesRegex(ValueError, "overlap"):
+            ChoiceRuntime(0, "rules", False, plan, lower, strategic=["think"], upper=upper, intent_events=["think"])
+
+    def test_intent_memory_discards_stale_update_and_applies_matching_epoch(self):
+        entered, release = Event(), Event()
+        upper_calls = []
+        scored = []
+        updates = []
+
+        def strategy(label):
+            return dict(objective=label, priorities="steady", intent=label + " intent")
+
+        def plan(role, request, recent):
+            if request is None:
+                return strategy("initial")
+            updates.append(request.get("epoch"))
+            if len(updates) == 1:
+                entered.set()
+                release.wait(2)
+                return strategy("stale")
+            return strategy("updated")
+
+        def lower(rules, strategy, request):
+            scored.append((request["event"], dict(strategy)))
+            return {"Wait": 0.5, "Go": 0.5}
+
+        def upper(rules, strategy, request):
+            upper_calls.append(request["event"])
+            return {"Wait": 0.5, "Go": 0.5}
+
+        runtime = ChoiceRuntime(0, "rules", True, plan, lower, upper=upper, intent_events=["think"])
+        runtime.start(["Front"])
+        base = dict(role="Front", event="think", actions=["Go", "Wait"], budget=5)
+        try:
+            runtime.act(dict(base, view={"elapsed": 0}, epoch=1, replan=True), [])
+            self.assertTrue(entered.wait(1))
+            future = runtime.updates["Front"][1]
+            release.set()
+            self.assertEqual("stale", future.result(timeout=1)["objective"])
+
+            scored.clear()
+            stale = runtime.act(dict(base, view={"elapsed": 0.01}, epoch=2, replan=False), [])
+            self.assertNotIn("Front", runtime.updates)
+            self.assertEqual("initial intent", scored[-1][1]["intent"])
+            self.assertEqual("initial", stale["strategy"]["objective"])
+
+            runtime.act(dict(base, view={"elapsed": 0.02}, epoch=2, replan=True), [])
+            self.assertEqual("updated", runtime.updates["Front"][1].result(timeout=1)["objective"])
+            scored.clear()
+            applied = runtime.act(dict(base, view={"elapsed": 0.03}, epoch=2, replan=False), [])
+            self.assertEqual("updated intent", scored[-1][1]["intent"])
+            self.assertEqual("updated", applied["strategy"]["objective"])
+            self.assertEqual("intent", applied["decisionTier"])
+            self.assertEqual([1, 2], updates)
+            self.assertEqual([], upper_calls)
+        finally:
+            release.set()
+            runtime.close()
+
     def test_split_decisions_upper_timeout_does_not_block_reflex(self):
         entered, release = Event(), Event()
         calls = []
@@ -947,6 +1041,35 @@ class PlaytestTest(unittest.TestCase):
                 self.assertEqual(2, result.returncode)
                 self.assertIn("--nanojev/--openjev/--decider requires a hierarchical agent, without --choice-port",
                               result.stderr)
+
+    def test_cli_rejects_invalid_intent_memory_combinations(self):
+        script = Path(__file__).with_name("playtest.py")
+        cases = [
+            ["--preset", "local-hierarchical", "--intent-memory", "--split-decisions"],
+            ["--preset", "worker-hierarchical", "--intent-memory"],
+            ["--brain", "local", "--decision", "choice", "--clock", "paused", "--intent-memory"],
+            ["--preset", "local-hierarchical", "--encoding", "semantic", "--intent-memory"],
+        ]
+        for extra in cases:
+            with self.subTest(extra=extra):
+                result = subprocess.run(
+                    [sys.executable, str(script), "agent", "tandem-rails", "x", "--variant", "Hybrid", "--trial", "10", *extra],
+                    capture_output=True, text=True)
+                self.assertEqual(2, result.returncode)
+                self.assertIn("--intent-memory requires a realtime local hierarchical raw data decider", result.stderr)
+
+    def test_cli_accepts_intent_memory_local_hierarchical(self):
+        argv = ["agent", "tandem-rails", "cli-intent-memory", "--preset", "local-hierarchical",
+                "--variant", "Hybrid", "--trial", "10", "--intent-memory"]
+        with patch.object(sys, "argv", ["playtest.py", *argv]), patch.object(playtest, "run_agent") as agent, patch.object(Path, "mkdir"):
+            playtest.main()
+        agent.assert_called_once()
+        args = agent.call_args.args[0]
+        self.assertTrue(args.intent_memory)
+        self.assertFalse(args.split_decisions)
+        self.assertEqual(Path("build/deciders/d3-lite"), args.decider)
+        self.assertEqual("realtime", args.clock)
+        self.assertEqual("data", args.observation)
 
     def test_hierarchical_choice_defaults_to_d3_lite_decider(self):
         default = Path("build/deciders/d3-lite")

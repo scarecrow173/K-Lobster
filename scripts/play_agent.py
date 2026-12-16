@@ -42,6 +42,13 @@ def validate(value, schema):
 
 TEXT = {"type": "string"}
 
+INTENT_PROMPT = ('Plan for your next tradeoff as this player. Give one short English conditional intention: if a situation arises, what outcome will you seek and why? Honor the motive, account for recent outcomes and partner cues when present. Do not name actions, buttons or unseen options. Return JSON intent.\n')
+
+
+def plan_intent(model, rules, role, motive, current=None, recent=()):
+    data = dict(role=role, motive=motive, current=current, recent=list(recent))
+    return model.ask(INTENT_PROMPT + rules, data, obj(intent=TEXT), 128)['intent']
+
 
 class LocalModel:
     def __init__(self, port, model):
@@ -267,7 +274,9 @@ def run_session(args, folder, trial, out, exchange, stack):
         runtime["prewarmChoice"] = True
     visual = load_visual(folder) if args.observation != "data" else None
     protocol = hashlib.sha256()
-    strategic = play_contract.strategic_events(folder, trial["team"]) if args.split_decisions else []
+    strategic = play_contract.strategic_events(folder, trial["team"]) if args.split_decisions or args.intent_memory else []
+    if args.intent_memory:
+        runtime["intentMemory"] = True
     if strategic:
         runtime["strategicEvents"] = strategic
         protocol.update((folder / "routing.json").read_bytes())
@@ -339,7 +348,10 @@ def run_session(args, folder, trial, out, exchange, stack):
                   "recent outcomes and partner cues. Two short English noun phrases only. "
                   "Do not give tactical instructions or name any button or action. "
                   "A separate model handles execution. Return JSON objective and priorities.\n" + rules)
-        return models[role].ask(prompt, data, obj(objective=TEXT, priorities=TEXT), 256)
+        result = models[role].ask(prompt, data, obj(objective=TEXT, priorities=TEXT), 256)
+        if args.intent_memory:
+            result['intent'] = plan_intent(models[role], rules, role, data['player']['motive'], request['view'] if request else None, data['recent'])
+        return result
 
     def act(request):
         nonlocal intro
@@ -408,7 +420,9 @@ def run_session(args, folder, trial, out, exchange, stack):
                 if args.prewarm_decider:
                     warmup = partial(model.score, "", {}, dict(role="test", event="warmup", view={}, actions=["A", "B"], question="Select one."))
                 choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan, scorer, warmup=warmup,
-                                                   strategic=strategic, upper=partial(play_choice.classify, args.port))
+                                                   strategic=() if args.intent_memory else strategic,
+                                                   intent_events=strategic if args.intent_memory else (),
+                                                   upper=partial(play_choice.classify, args.port))
                 if args.prewarm_decider:
                     choice.warmup_lead = 0.25
                 playing.callback(choice.close)

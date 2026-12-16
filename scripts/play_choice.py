@@ -67,12 +67,15 @@ class ChoiceRuntime:
 
     warmup_lead = 0.55
 
-    def __init__(self, port, rules, realtime, plan, scorer=None, warmup=None, strategic=(), upper=None):
+    def __init__(self, port, rules, realtime, plan, scorer=None, warmup=None, strategic=(), upper=None, intent_events=()):
         if strategic and not upper:
             raise ValueError("strategic decisions require an upper scorer")
+        if frozenset(strategic) & frozenset(intent_events):
+            raise ValueError("strategic and intent events must not overlap")
         self.scorer = scorer or partial(classify, port)
         self.upper = upper
         self.strategic = frozenset(strategic)
+        self.intent_events = frozenset(intent_events)
         self.warmup = warmup
         self.rules = rules
         self.realtime = realtime
@@ -123,6 +126,9 @@ class ChoiceRuntime:
         if refresh and not self.realtime:
             self.plans[role] = self.plan(role, request, history[-4:])
         strategy = self.plans[role]
+        use_intent = bool(self.intent_events) and request["event"] in self.intent_events
+        if self.intent_events and not use_intent:
+            strategy = {k: v for k, v in strategy.items() if k != "intent"}
         start = time.monotonic()
         pending = sum(not future.done() for _, future in self.updates.values())
         deadline = self.origin + at + request["budget"] if self.realtime else None
@@ -154,7 +160,7 @@ class ChoiceRuntime:
         if refresh and self.realtime:
             self.updates[role] = (request.get("epoch"), self.pool.submit(self.plan, role, request, history[-4:]))
         return dict(**request, action=action, strategy=strategy, probabilities=probs,
-                    decisionTier="strategic" if strategic else "reflex",
+                    decisionTier="intent" if use_intent else "strategic" if strategic else "reflex",
                     confidence=None if missed else probs[action], missedDeadline=missed,
                     pendingStrategies=pending,
                     startLagSeconds=round(start - self.origin - at, 4) if self.realtime else None,

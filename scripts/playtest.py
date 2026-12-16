@@ -380,6 +380,7 @@ def main():
     parser.add_argument("--prewarm-choice", action="store_true")
     parser.add_argument("--prewarm-decider", action="store_true")
     parser.add_argument("--split-decisions", action="store_true")
+    parser.add_argument("--intent-memory", action="store_true")
     models = parser.add_mutually_exclusive_group()
     models.add_argument("--nanojev", type=Path, help="local NanoJev unified-games-v1 bundle with venv")
     models.add_argument("--openjev", type=Path, help="OpenJev bundle with model and venv")
@@ -432,6 +433,9 @@ def main():
         args.decider = Path("build/deciders/d3-lite")
     if args.split_decisions and not (args.mode == "agent" and args.brain == "local" and args.decision == "choice" and args.decider and args.encoding == "raw"):
         parser.error("--split-decisions requires a local hierarchical raw decider")
+    if (args.intent_memory and (args.split_decisions or not (args.mode == "agent" and args.brain == "local" and args.decision == "choice"
+            and args.clock == "realtime" and args.observation == "data" and args.decider and args.encoding == "raw"))):
+        parser.error("--intent-memory requires a realtime local hierarchical raw data decider, without --split-decisions")
     if args.prewarm_decider and (not args.decider or not args.decider.name.startswith("d3-") or args.clock != "realtime"):
         parser.error("--prewarm-decider requires a realtime D3 bundle")
     if args.defer_assessment and (args.mode != "agent" or args.brain != "local" or args.decision != "choice" or args.baseline):
