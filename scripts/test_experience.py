@@ -1,0 +1,214 @@
+import io
+import json
+import os
+import tempfile
+import unittest
+from contextlib import ExitStack, redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import play_agent
+import play_experience
+
+
+def fill(schema):
+    kind = schema["type"]
+    if kind == "object":
+        return {key: fill(sub) for key, sub in schema["properties"].items()}
+    if kind == "integer":
+        return schema["minimum"]
+    if kind == "string":
+        return schema.get("enum", ["テスト"])[0]
+    raise ValueError(kind)
+
+
+class FakeModel:
+    def __init__(self, retry="retry"):
+        self.retry = retry
+        self.calls = []
+        self.revisions = 0
+
+    def describe(self):
+        return {"weights": "fake", "build": "test"}
+
+    def ask(self, prompt, data, schema, limit, temperature=0):
+        self.calls.append(dict(prompt=prompt, data=data, schema=schema, limit=limit))
+        keys = set(schema["properties"])
+        if keys == set(play_experience.STATE_FIELDS):
+            self.revisions += 1
+            return {key: f"{key}-{self.revisions}" for key in play_experience.STATE_FIELDS}
+        if keys == {"choice", "reason"}:
+            return {"choice": self.retry, "reason": "自分の記憶にもう一度試す理由がある"}
+        return fill(schema)
+
+
+def player(role):
+    return dict(role=role, persona=f"{role}-persona", style="careful", motive="finish",
+                reaction=0, mode="Hybrid")
+
+
+def request(role, event="track", lives=5, ping=None, at=1.0):
+    view = {"elapsed": at, "lives": lives, "score": 0}
+    if ping:
+        view["ping"] = ping
+    return dict(role=role, event=event, question="question", view=view, actions=["Wait"], budget=0.5)
+
+
+class ExperienceTest(unittest.TestCase):
+    def test_gate_requires_opt_in_local_direct_paused_and_no_resume_layers(self):
+        args = self.agent_args()
+        with patch.dict(os.environ, {"KL_EXPERIENCE": "0"}):
+            self.assertFalse(play_agent.experience_enabled(args))
+        with patch.dict(os.environ, {"KL_EXPERIENCE": "1"}):
+            self.assertTrue(play_agent.experience_enabled(args))
+            rejected = [
+                dict(preset="worker-direct"),
+                dict(preset="local-hierarchical"),
+                dict(preset=None, brain="worker"),
+                dict(preset=None, decision="choice"),
+                dict(preset=None, clock="realtime"),
+                dict(preset=None, observation="image"),
+                dict(baseline="base"),
+                dict(resume_from="old"),
+                dict(defer_assessment=True),
+            ]
+            for changes in rejected:
+                with self.subTest(changes=changes):
+                    bad = self.agent_args(**changes)
+                    with self.assertRaises(ValueError):
+                        play_agent.experience_enabled(bad)
+
+    def test_revision_uses_previous_state_and_bounded_own_episodes(self):
+        model = FakeModel()
+        memory = play_experience.SeatExperience(model, "rules", player("Front"), episode_limit=2)
+        first = request("Front", at=1.0)
+        memory.prepare(first)
+        for index in range(3):
+            turn = dict(request("Front", at=index + 1.0), action="PingLeft", intent="左へ")
+            memory.record(turn)
+
+        before = len(model.calls)
+        revision = memory.prepare(request("Front", event="defend", ping="ジャンプ！", at=4.0))
+        self.assertEqual(["ping"], revision["trigger"])
+        call = model.calls[-1]
+        self.assertGreater(len(model.calls), before)
+        self.assertEqual("belief-1", call["data"]["previous"]["belief"])
+        self.assertEqual(2, len(call["data"]["episodes"]))
+        self.assertEqual([2.0, 3.0], [item["at"] for item in call["data"]["episodes"]])
+        self.assertEqual("ジャンプ！", call["data"]["current"]["view"]["ping"])
+        self.assertEqual("belief-2", memory.snapshot()["belief"])
+
+    def test_memory_isolation_and_loss_reflection(self):
+        model = FakeModel()
+        front = play_experience.SeatExperience(model, "rules", player("Front"))
+        rear = play_experience.SeatExperience(model, "rules", player("Rear"))
+        front.prepare(request("Front", at=1.0))
+        front.record(dict(request("Front", at=1.0), action="PingLeft", intent="左へ"))
+        rear.prepare(request("Rear", event="steer", ping="← 左", at=1.1))
+        rear.record(dict(request("Rear", event="steer", ping="← 左", at=1.1), action="GoLeft", intent="左へ"))
+
+        revision = front.prepare(request("Front", event="defend", lives=4, ping="ジャンプ！", at=2.0))
+        self.assertEqual(["loss", "ping"], revision["trigger"])
+        call = model.calls[-1]
+        self.assertEqual({"before": 5, "after": 4}, call["data"]["lifeChange"])
+        self.assertIn("life was just lost", call["prompt"])
+        self.assertTrue(all(item["role"] == "Front" for item in call["data"]["episodes"]))
+        self.assertNotIn("GoLeft", json.dumps(call["data"], ensure_ascii=False))
+        self.assertEqual("reflection-3", front.snapshot()["reflection"])
+        foreign = dict(front.snapshot(), episodes=[dict(role="Rear", event="steer")])
+        with self.assertRaisesRegex(ValueError, "another seat"):
+            play_experience.SeatExperience(model, "rules", player("Front"), foreign)
+
+    def test_decide_receives_and_logs_experience_snapshot(self):
+        model = FakeModel()
+        memory = dict(belief="b", knowledge="k", emotion="e", partnerTrust="t", reflection="r", episodes=[])
+        trial = dict(id="t", offset=0, variant="Hybrid", team={"Front": "front"},
+                     players={"Front": dict(style="careful", motive="finish", reaction=0)})
+        turn = play_agent.decide(model, "rules", trial, request("Front"), [], experience=memory)
+        decide_call = model.calls[-1]
+        self.assertEqual(memory, decide_call["data"]["experience"])
+        self.assertEqual(memory, turn["experience"])
+        self.assertEqual("Wait", turn["action"])
+
+    def test_retry_carries_state_into_one_extra_fresh_round_then_stops(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out, model, exchanges = self.run_fake_session(temp, retry="retry")
+            trial_id = "trial"
+            first_root = out / "agent" / trial_id
+            second_root = out / "experience" / "round-2" / "agent" / trial_id
+            self.assertEqual(2, len(exchanges))
+            first = json.loads((first_root / "experience.json").read_text(encoding="utf-8"))
+            second = json.loads((second_root / "experience.json").read_text(encoding="utf-8"))
+            self.assertTrue(first["retry"])
+            self.assertFalse(first["capped"])
+            self.assertEqual("experience/round-2", first["nextRound"])
+            self.assertTrue(second["retry"])
+            self.assertTrue(second["capped"])
+            self.assertNotIn("nextRound", second)
+            self.assertFalse((out / "experience" / "round-3").exists())
+            logged_turn = json.loads((first_root / "Front.jsonl").read_text(encoding="utf-8").splitlines()[0])
+            self.assertIn("belief", logged_turn["experience"])
+            self.assertTrue((first_root / "Front.experience.jsonl").exists())
+            seed = json.loads((second_root / "experience.seed.json").read_text(encoding="utf-8"))
+            self.assertEqual("outcome", seed["Front"]["episodes"][-1]["event"])
+            identity = json.loads((second_root / "identity.json").read_text(encoding="utf-8"))
+            self.assertEqual(2, identity["identity"]["experience"]["round"])
+            self.assertTrue(identity["identity"]["experience"]["carried"])
+            self.assertGreater(model.revisions, 0)
+
+    def test_leave_stops_without_extra_round(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out, _, exchanges = self.run_fake_session(temp, retry="leave")
+            self.assertEqual(1, len(exchanges))
+            record = json.loads((out / "agent" / "trial" / "experience.json").read_text(encoding="utf-8"))
+            self.assertFalse(record["retry"])
+            self.assertFalse((out / "experience" / "round-2").exists())
+
+    @staticmethod
+    def agent_args(**changes):
+        values = dict(port=1, model="fake", brain="local", decision="direct", clock="paused",
+                      observation="data", baseline=None, resume_from=None, defer_assessment=False,
+                      decider=None, openjev=None, nanojev=None, choice_port=None,
+                      prewarm_decider=False, prewarm_choice=False, encoding="raw",
+                      split_decisions=False, intent_memory=False, preset="local-direct")
+        values.update(changes)
+        return SimpleNamespace(**values)
+
+    def run_fake_session(self, temp, retry):
+        root = Path(temp)
+        folder = root / "playtest"
+        folder.mkdir()
+        (folder / "agent.txt").write_text("rules", encoding="utf-8")
+        (folder / "agent.luau").write_text("-- fake driver", encoding="utf-8")
+        (folder / "motives.json").write_text(json.dumps({"front": "finish", "rear": "finish"}), encoding="utf-8")
+        (folder / "config.json").write_text(json.dumps({"sources": []}), encoding="utf-8")
+        trial = dict(id="trial", offset=0, variant="Hybrid", team={"Front": "front", "Rear": "rear"},
+                     players={"Front": dict(style="careful", reaction=0),
+                              "Rear": dict(style="careful", reaction=0)})
+        out = root / "out"
+        model = FakeModel(retry)
+        exchanges = []
+
+        def exchange(script, driver_trial, act):
+            exchanges.append(driver_trial["id"])
+            events = []
+            for role, event, at, ping in (("Front", "track", 1.0, None),
+                                          ("Rear", "steer", 1.1, "→ 右")):
+                req = request(role, event=event, ping=ping, at=at)
+                action = act(req)
+                events.append(dict(role=role, at=at, kind="decisionInput", value=action))
+            return dict(mode=driver_trial["variant"], clear=False, elapsed=2.0, lives=4,
+                        score=20, hits=1, heals=0, events=events)
+
+        args = self.agent_args()
+        with patch.dict(os.environ, {"KL_EXPERIENCE": "1"}), \
+                patch.object(play_agent, "LocalModel", lambda port, name: model), \
+                redirect_stdout(io.StringIO()):
+            with ExitStack() as stack:
+                play_agent.run_session(args, folder, trial, out, exchange, stack)
+        return out, model, exchanges
+
+
+if __name__ == "__main__":
+    unittest.main()

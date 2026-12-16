@@ -3,6 +3,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import os
 import time
 from contextlib import ExitStack
 from functools import partial
@@ -12,6 +13,7 @@ from pathlib import Path
 import play_choice
 import play_contract
 import play_decider
+import play_experience
 import play_nanojev
 import play_openjev
 import play_worker
@@ -131,6 +133,18 @@ def seat(trial, role):
                 reaction=trial["players"][role]["reaction"] + trial["offset"], mode=trial["variant"])
 
 
+def experience_enabled(args):
+    if os.environ.get("KL_EXPERIENCE") != "1":
+        return False
+    if getattr(args, "preset", None) not in (None, "local-direct"):
+        raise ValueError("KL_EXPERIENCE supports only the local-direct paused preset")
+    if (args.brain, args.decision, args.clock, args.observation) != ("local", "direct", "paused", "data"):
+        raise ValueError("KL_EXPERIENCE requires local brain, direct decisions, paused clock and data observations")
+    if args.baseline or args.resume_from or args.defer_assessment:
+        raise ValueError("KL_EXPERIENCE does not support baseline, resume or deferred assessment")
+    return True
+
+
 def visual_input(request, image, mixed):
     if mixed:
         return dict(request, image=str(image.resolve()))
@@ -147,7 +161,7 @@ def load_visual(folder):
     return adapter
 
 
-def decide(model, rules, trial, request, history, image=None):
+def decide(model, rules, trial, request, history, image=None, experience=None):
     role = request["role"]
     options = request["actions"]
     if (not isinstance(options, list) or not options or not all(isinstance(x, str) for x in options)
@@ -163,9 +177,14 @@ def decide(model, rules, trial, request, history, image=None):
         recent = [dict(action=t["action"], intent=t["intent"]) for t in history[-4:]]
     data = dict(player=seat(trial, role), recent=recent,
                 current=visual_input(request, image, False) if image else request)
+    if experience is not None:
+        data["experience"] = experience
     start = time.monotonic()
     answer = model.ask(prompt, data, obj(action=dict(type="string", enum=options), intent=TEXT), 128, temperature=0.6)
-    return dict(**request, **answer, inferenceSeconds=round(time.monotonic() - start, 3))
+    turn = dict(**request, **answer, inferenceSeconds=round(time.monotonic() - start, 3))
+    if experience is not None:
+        turn["experience"] = experience
+    return turn
 
 
 DIMENSIONS = {
@@ -247,7 +266,8 @@ def run_agent(args, folder, trial, out, exchange):
         return run_session(args, folder, trial, out, exchange, stack)
 
 
-def run_session(args, folder, trial, out, exchange, stack):
+def run_session(args, folder, trial, out, exchange, stack, experience_round=1, experience_seed=None):
+    experience = experience_enabled(args)
     root = out / "agent" / trial["id"]
     rules = (folder / "agent.txt").read_text(encoding="utf-8")
     motives = json.loads((folder / "motives.json").read_text(encoding="utf-8"))
@@ -294,12 +314,17 @@ def run_session(args, folder, trial, out, exchange, stack):
         protocol.update(Path(play_decider.__file__).read_bytes())
     if visual:
         protocol.update((folder / "visual.py").read_bytes())
+    if experience:
+        protocol.update(Path(play_experience.__file__).read_bytes())
     for source in (Path(__file__), Path(play_choice.__file__), Path(play_worker.__file__),
                    folder / "agent.luau", folder / "agent.txt"):
         protocol.update(source.read_bytes())
     identity = dict(trial=trial, model=args.model if args.brain == "local" else "worker", runtime=runtime, driver="agent-lune",
                     brain=args.brain, decision=args.decision, clock=args.clock, observation=args.observation,
                     protocol=protocol.hexdigest())
+    if experience:
+        identity["experience"] = dict(enabled=True, round=experience_round, maxRounds=play_experience.MAX_ROUNDS,
+                                      episodeLimit=play_experience.EPISODE_LIMIT, carried=experience_seed is not None)
     config = play_contract.read(folder / "config.json")
     game = {name: hashlib.sha256((folder / name).read_bytes()).hexdigest()
             for name in config["sources"] if name.startswith("../")}
@@ -373,17 +398,29 @@ def run_session(args, folder, trial, out, exchange, stack):
         else:
             if any(len(histories[r]) < len(rows) for r, rows in prefix.items()):
                 raise ValueError("cannot restore: seat order changed")
+            memory = None
+            if experiences:
+                seat_memory = experiences[role]
+                revision = seat_memory.prepare(request)
+                if revision:
+                    with (root / f"{role}.experience.jsonl").open("a", encoding="utf-8") as stream:
+                        print(json.dumps(revision, ensure_ascii=False), file=stream)
+                memory = seat_memory.snapshot()
             turn = (choice.act(request, history) if choice else
                     decide(models[role], rules, trial, {k: v for k, v in request.items() if k != "criteria"},
-                           history, image))
+                           history, image, experience=memory))
             if vocabulary:
                 turn["decisionInput"], turn["candidateMap"] = play_contract.encode(vocabulary, request)
         history.append(turn)
+        if experiences:
+            experiences[role].record(turn)
         with (root / f"{role}.jsonl").open("a", encoding="utf-8") as stream:
             print(json.dumps(turn, ensure_ascii=False), file=stream)
         return turn["action"]
 
     if root.exists():
+        if experience:
+            raise ValueError("experience rounds require a fresh root")
         if ((root / "assessment.json").exists() or not (root / "result.json").exists()
                 or json.loads((root / "identity.json").read_text(encoding="utf-8")) != manifest):
             raise ValueError("completed, interrupted or different play; use a new run name")
@@ -401,6 +438,15 @@ def run_session(args, folder, trial, out, exchange, stack):
             models[role] = WorkerModel(box)
         else:
             models[role] = local
+    experiences = {}
+    if experience:
+        seeds = experience_seed or {}
+        if set(seeds) - set(histories):
+            raise ValueError("carried experience has an unknown seat")
+        experiences = {role: play_experience.SeatExperience(models[role], rules, seat(trial, role), seeds.get(role))
+                       for role in histories}
+        if experience_seed is not None:
+            write(root / "experience.seed.json", seeds)
     if not (root / "result.json").exists():
         with ExitStack() as playing:
             if args.decision == "choice":
@@ -448,6 +494,21 @@ def run_session(args, folder, trial, out, exchange, stack):
         return
     outcome = {k: v for k, v in result.items() if k != "events"}
     outcome["shared"] = [e for e in result["events"] if e["role"] == "team"]
+    continuation = None
+    if experiences:
+        decisions = {role: experiences[role].finish(outcome) for role in histories}
+        retry = all(item["choice"] == "retry" for item in decisions.values())
+        capped = experience_round >= play_experience.MAX_ROUNDS
+        experience_record = dict(round=experience_round, outcome=outcome, decisions=decisions,
+                                 retry=retry, capped=capped,
+                                 memories={role: experiences[role].snapshot() for role in histories})
+        if retry and not capped:
+            carried = {role: experiences[role].carried(outcome, decisions[role]) for role in histories}
+            child_out = out / "experience" / f"round-{experience_round + 1}"
+            continuation = (experience_round + 1, child_out, carried)
+            experience_record["carried"] = carried
+            experience_record["nextRound"] = child_out.relative_to(out).as_posix()
+        write(root / "experience.json", experience_record)
     seats = {}
     metrics = "、".join(f"{label}{result[key]}" for key, label in (("hits", "被弾"), ("heals", "回復"))
                        if key in result)
@@ -479,3 +540,8 @@ def run_session(args, folder, trial, out, exchange, stack):
     (root / "assessment.md").write_text("\n".join(lines), encoding="utf-8")
     write(root / "assessment.json", record)
     print(root, result["clear"], result["score"])
+    if continuation:
+        next_round, child_out, carried = continuation
+        with ExitStack() as child_stack:
+            run_session(args, folder, trial, child_out, exchange, child_stack,
+                        experience_round=next_round, experience_seed=carried)
