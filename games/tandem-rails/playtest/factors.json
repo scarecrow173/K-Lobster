@@ -1,0 +1,18 @@
+{
+  "steer-question": {
+    "event": "steer",
+    "field": "question",
+    "value": "Choose a destination based on the new ping: 左 Left, 中央 Center, 右 Right. Wait ignores the ping."
+  },
+  "steer-criteria": {
+    "event": "steer",
+    "field": "criteria",
+    "value": {
+      "GoLeft": "Move to the left lane",
+      "GoCenter": "Move to the center lane",
+      "GoRight": "Move to the right lane",
+      "Wait": "Skip this opportunity without acting"
+    }
+  },
+  "steer-no-history": {"event":"steer","field":"rememberAction","value":false}
+}
