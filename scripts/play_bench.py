@@ -85,7 +85,11 @@ def validate_factor(cases, factor):
     check(matches, "factor must target a benchmark event")
     field, value = factor["field"], factor["value"]
     request = matches[0]["request"]
-    if field == "hide":
+    if field == "priorities":
+        people = {c["condition"][8:] for c in matches if c["condition"].startswith("persona:")}
+        check(isinstance(value, dict) and set(value) == people and all(map(play_contract.text, value.values())),
+              "provide priorities for each persona")
+    elif field == "hide":
         check(play_contract.text(value) and all(value in c["request"]["view"] for c in matches),
               "fault must hide an observed field")
     elif field == "question":
@@ -105,8 +109,12 @@ def measure(cases, score, blind=False, aliases=None, factor=None):
     for case in cases:
         request = case["request"]
         remember = case["rememberAction"]
+        strategy = {} if blind else dict(case["strategy"])
         if factor and request["event"] == factor["event"]:
-            if factor["field"] == "hide":
+            if factor["field"] == "priorities":
+                if case["condition"].startswith("persona:"):
+                    strategy["priority"] = factor["value"][case["condition"][8:]]
+            elif factor["field"] == "hide":
                 request = dict(request, view={k: v for k, v in request["view"].items() if k != factor["value"]})
             elif factor["field"] == "rememberAction":
                 remember = factor["value"]
@@ -120,7 +128,6 @@ def measure(cases, score, blind=False, aliases=None, factor=None):
                     for k, v in request["view"].items()}
             request = dict(request, view=view)
         seat = (case["step"].split("/")[0], case["condition"], request["role"])
-        strategy = {} if blind else dict(case["strategy"])
         if seat in history and remember:
             strategy["previousAction"] = history[seat]
         start = time.perf_counter()
@@ -184,12 +191,19 @@ def experiment_scores(rows, policy):
         if kind == "accept":
             values = {r["id"]: int(r["selected"] in r["judge"]["accept"])
                       for r in subset if "accept" in r["judge"]}
-        elif kind == "contrast":
+        elif kind in ("contrast", "personas"):
+            low, high = "low", "high"
+            if kind == "personas":
+                event, first, second = event.split(":")
+                check(first != second, "expected distinct personas")
+                low, high = "persona:" + first, "persona:" + second
+                subset = [r for r in rows if r["request"]["event"] == event]
             pairs = defaultdict(dict)
             for row in subset:
                 if "target" in row["judge"]:
                     pairs[row["step"]][row["condition"]] = int(row["selected"] == row["judge"]["target"])
-            values = {key: pair["high"] - pair["low"] for key, pair in pairs.items()}
+            check(all(low in p and high in p for p in pairs.values()), "missing paired conditions")
+            values = {key: pair[high] - pair[low] for key, pair in pairs.items()}
         else:
             raise ValueError(f"unknown metric: {metric}")
         check(values, f"no matching cases for {metric}")

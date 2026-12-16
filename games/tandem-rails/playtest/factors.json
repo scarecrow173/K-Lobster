@@ -1,4 +1,15 @@
 {
+  "route-priorities": {
+    "event":"vote","field":"priorities",
+    "value":{
+      "novice-child":"Finish a first round together. Explore bonuses when safe.",
+      "novice-adult":"Survive to the finish together. Prioritize health and easier challenges over points.",
+      "regular-child":"Keep the streak with my partner while trying harder challenges.",
+      "regular-adult":"Balance points and finishing, especially when our health is low.",
+      "expert-child":"Seek difficult challenges and maximize points even at high risk.",
+      "expert-adult":"Weigh the extra reward against current health and difficulty."
+    }
+  },
   "hide-lane": {"event":"track","field":"hide","value":"nextLane"},
   "steer-question": {
     "event": "steer",

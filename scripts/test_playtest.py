@@ -31,6 +31,20 @@ from playtest import PRESETS, live, live_report, plan, replay, resolve_preset, s
 
 
 class PlaytestTest(unittest.TestCase):
+    def test_persona_priorities_leave_controls_untouched(self):
+        folder = Path("games/tandem-rails/playtest")
+        _, cases = play_bench.suite(folder)
+        factor = play_contract.read(folder / "factors.json")["route-priorities"]
+        play_bench.validate_factor(cases, factor)
+        rows = play_bench.measure(cases, play_bench.reference("first"), factor=factor)
+        for row in rows:
+            applies = row["condition"].startswith("persona:") and row["request"]["event"] == "vote"
+            self.assertEqual("priority" in row["sentStrategy"], applies)
+        policy = play_bench.experiments(folder, cases)["persona"]
+        candidate = [dict(r, selected="PreferRecover") if r["condition"] == "persona:novice-adult"
+                     and r["request"]["event"] == "vote" else r for r in rows]
+        self.assertEqual(play_bench.evaluate_policy(rows, candidate, policy)[0], "PASS")
+
     def test_fault_removes_only_sent_observation(self):
         folder = Path("games/tandem-rails/playtest")
         _, cases = play_bench.suite(folder)

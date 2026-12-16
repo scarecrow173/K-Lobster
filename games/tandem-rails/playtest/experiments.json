@@ -1,4 +1,9 @@
 {
+  "persona": {
+    "hypothesis": "Priorities make an explicitly challenge-seeking player favor risk more often than a completion-focused player, without changing signal tasks.",
+    "primary": "personas:vote:novice-adult:expert-child",
+    "guardrails": ["accept:track", "accept:cat", "accept:steer", "contrast:vote"]
+  },
   "steering": {
     "hypothesis": "Clarifying the ping improves destination selection without losing other signals or goal sensitivity.",
     "primary": "accept:steer",
