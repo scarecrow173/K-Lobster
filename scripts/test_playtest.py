@@ -50,7 +50,7 @@ class PlaytestTest(unittest.TestCase):
         self.assertEqual(len(checks), len({(c['role'], c['condition']) for c in checks}))
         score = play_bench.reference('first')
         base = play_bench.measure(cases, score)
-        for mode in ('neutral', 'text', 'fields', 'generated'):
+        for mode in play_bench.CONTROLS + ('generated',):
             rows = play_bench.measure(cases, score, strategic=events, probe=mode, spec=spec, plans=plans)
             for old, row in zip(base, rows):
                 cond = row['condition']
@@ -61,6 +61,9 @@ class PlaytestTest(unittest.TestCase):
                     self.assertEqual(sent['intent']['priority'], spec['expected']['low'])
                 elif cond in ('low', 'high'):
                     self.assertNotIn('previousAction', sent)
+                    self.assertEqual(row['sentQuestion'] != old['sentQuestion'], mode in ('question', 'combined'))
+                    self.assertEqual(row['sentCriteria'] != old['sentCriteria'], mode in ('effects', 'combined'))
+                    self.assertEqual(row['sentView'], old['sentView'])
                     self.assertEqual(sent['objective'], 'Play this round.')
                     self.assertEqual('intent' in sent, mode != 'neutral')
                 else:

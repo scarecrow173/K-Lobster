@@ -17,6 +17,7 @@ from play_agent import INTENT_PROMPT, LocalModel, obj, plan_intent, validate
 
 
 MODES = ("bench-doctor", "evaluate-harness", "bench", "compare")
+CONTROLS = ("neutral", "text", "fields", "question", "effects", "combined")
 REFERENCES = ("first", "wait", "blind")
 
 
@@ -121,7 +122,7 @@ PREFERENCE_PROMPT = ("Infer the player's preferred outcome for the tradeoff from
 
 def intent_spec(folder, cases, strategic):
     spec = play_contract.read(folder / "intents.json")
-    check(isinstance(spec, dict) and set(spec) == {"tradeoff", "outcomes", "expected"}
+    check(isinstance(spec, dict) and set(spec) - {"effects"} == {"tradeoff", "outcomes", "expected"}
           and play_contract.text(spec["tradeoff"]), "intents.json: expected tradeoff, outcomes and expected")
     options = spec["outcomes"]
     check(isinstance(options, list) and len(options) >= 2 and all(map(play_contract.text, options))
@@ -131,6 +132,21 @@ def intent_spec(folder, cases, strategic):
     check(isinstance(expected, dict) and {"low", "high"} <= expected.keys() <= conditions
           and expected["low"] != expected["high"] and all(v in options for v in expected.values()),
           "intents.json: use known conditions and distinct low/high outcomes")
+    if "effects" in spec:
+        mapping = spec["effects"]
+        check(isinstance(mapping, dict) and set(mapping) == set(strategic), "expected strategic effects")
+        for case in cases:
+            req = case["request"]
+            if req["event"] not in strategic:
+                continue
+            links = mapping[req["event"]]
+            offers = req["view"].get("offers")
+            check(isinstance(links, dict) and isinstance(offers, dict)
+                  and set(links) == set(req["actions"]) - {"Wait"}
+                  and all(isinstance(k, str) and k in offers for k in links.values())
+                  and all(isinstance(o, dict) and all(type(o.get(f)) in (int, float) and math.isfinite(o[f])
+                          for f in ("level", "coinsPerNormalRow", "healingRows")) for o in offers.values()),
+                  "invalid offer effects")
     return spec
 
 
@@ -196,10 +212,21 @@ def measure(cases, score, blind=False, aliases=None, factor=None, *, strategic=(
             # Remove both the original motive and prior actions from the paired intervention.
             strategy = {"objective": "Play this round."}
             outcome = spec["expected"][case["condition"]]
-            if probe == "text":
+            if probe in ("text", "question", "effects", "combined"):
                 strategy["intent"] = outcome
             elif probe == "fields":
                 strategy["intent"] = {"priority": outcome}
+            if probe in ("question", "combined"):
+                request = dict(request, question=f"Your priority is to {outcome}. {request['question']} Which option best serves that priority?")
+            if probe in ("effects", "combined"):
+                effects = spec["effects"][request["event"]]
+                offers = request["view"]["offers"]
+                criteria = dict(request["criteria"])
+                for action, key in effects.items():
+                    offer = offers[key]
+                    criteria[action] += (f": difficulty {offer['level']}, coins per row {offer['coinsPerNormalRow']}, "
+                                         f"healing rows {offer['healingRows']}")
+                request = dict(request, criteria=criteria)
         if deliberate and planner:
             # No case, candidate, condition label or current view enters initial planning.
             key = (request["role"], strategy["objective"])
@@ -217,7 +244,8 @@ def measure(cases, score, blind=False, aliases=None, factor=None, *, strategic=(
         selected = (draw_action(request["actions"], probs, seed, case["step"]) if sampled
                     else max(request["actions"], key=probs.get))
         history[seat] = selected
-        rows.append(dict(**case, sentView=request["view"], sentStrategy=strategy, selected=selected,
+        rows.append(dict(**case, sentView=request["view"], sentQuestion=request.get("question"),
+                         sentCriteria=request.get("criteria"), sentStrategy=strategy, selected=selected,
                          scorer="upper" if use_upper else "lower", sampled=sampled,
                          probabilities=probs, ms=ms))
     return rows
@@ -333,7 +361,7 @@ def evaluate_policy(left, right, policy):
 
 
 def compare(before, after):
-    controls = ("neutral", "text", "fields")
+    controls = CONTROLS
     if any(run.get("intentProbe") in controls for run in (before, after)):
         check(all(run.get("intentProbe") in controls for run in (before, after))
               and before["intentSpecHash"] == after["intentSpecHash"], "different intent controls")
@@ -427,6 +455,7 @@ def run(folder, spec, cases, args):
         check(any(c["request"]["event"] in strategic for c in cases), "no strategic benchmark cases")
     if probe:
         definition = intent_spec(folder, cases, strategic)
+        check(probe not in ("effects", "combined") or "effects" in definition, "missing intent effects")
     if args.split_decisions or args.intent_memory or probe == "generated":
         local = LocalModel(args.port, "local")
         upper_model = local.describe()
@@ -489,7 +518,7 @@ def main(argv):
         variant.add_argument("--factor")
         variant.add_argument("--split-decisions", action="store_true")
         variant.add_argument("--intent-memory", action="store_true")
-        variant.add_argument("--intent-probe", choices=("neutral", "text", "fields", "generated"))
+        variant.add_argument("--intent-probe", choices=CONTROLS + ("generated",))
         variant.add_argument("--sample", choices=("all", "strategic"))
         parser.add_argument("--draw-seed", type=int)
         parser.add_argument("--port", type=int, default=18087)
