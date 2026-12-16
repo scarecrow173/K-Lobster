@@ -77,6 +77,8 @@ mise run playtest -- compare tandem-rails after --baseline before
 
 `routing.json` の `{"strategic":["vote","choose"]}` は上位モデルに任せるイベント名。`decision.json` のイベントの一部だけを指定する。`--split-decisions` では上位のローカル llama.cpp が自席の方針・ルール・公開観測から候補を1トークンで採点し、それ以外を D3-Lite が採点する。実走は local 階層型・raw・decider 専用。戦略更新と上位の採点は同じサーバーを使う。期限切れは Wait、入力期限の延長なし。記録の decisionTier と missedDeadline を併せて見る。既定は全操作を下位で採点する。
 
+`--intent-memory` は `--split-decisions` と併用しない。上の設定では `vote` と `choose` だけに席別の意図を加え、すべての候補を下位モデルで採点する。下の例の `--split-decisions` を置き換えて比較する。実走では開始前に意図を作り、`replan` の操作後に自席の観測と履歴で非同期更新する。更新中は直近の方針を使い、区間がずれた回答は破棄する。`decisionTier` が `intent` の行で `strategy.intent` と `missedDeadline` を確認する。ベンチでは席と動機の組ごとに初期意図を一度だけ生成する。判断時間に生成時間は含めず、失敗後の更新は評価しない。
+
 ```sh
 HF_HUB_OFFLINE=1 mise run playtest -- bench tandem-rails split-base --experiment split --order-seed 101
 HF_HUB_OFFLINE=1 mise run playtest -- bench tandem-rails split-candidate --experiment split --order-seed 101 --split-decisions --port 18089

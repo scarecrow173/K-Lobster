@@ -31,6 +31,29 @@ from playtest import PRESETS, live, live_report, plan, replay, resolve_preset, s
 
 
 class PlaytestTest(unittest.TestCase):
+    def test_intent_benchmark_plans_once_per_role_and_motive_without_case_data(self):
+        _, cases = play_bench.suite(Path('games/tandem-rails/playtest'))
+        calls = []
+
+        class Planner:
+            def ask(self, prompt, data, schema, limit):
+                calls.append(data)
+                return {'intent': data['role'] + ':' + data['motive']}
+
+        events = ('vote', 'choose')
+        rows = play_bench.measure(cases, play_bench.reference('first'), strategic=events, planner=Planner())
+        expected = set()
+        for row in rows:
+            req = row['request']
+            self.assertEqual(row['scorer'], 'lower')
+            if req['event'] in events:
+                key = (req['role'], row['strategy']['objective'])
+                expected.add(key)
+                self.assertEqual(row['sentStrategy']['intent'], ':'.join(key))
+            else:
+                self.assertNotIn('intent', row['sentStrategy'])
+        self.assertCountEqual(calls, [dict(role=r, motive=m, current=None, recent=[]) for r, m in expected])
+
     def test_benchmark_split_and_sampling_keep_reflex_inputs_fixed(self):
         folder = Path("games/tandem-rails/playtest")
         _, cases = play_bench.suite(folder)

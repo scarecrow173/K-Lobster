@@ -13,7 +13,7 @@ import play_choice
 import play_contract
 import play_decider
 import play_nanojev
-from play_agent import LocalModel
+from play_agent import INTENT_PROMPT, LocalModel, plan_intent
 
 
 MODES = ("bench-doctor", "evaluate-harness", "bench", "compare")
@@ -116,9 +116,10 @@ def draw_action(actions, probabilities, seed, step):
 
 
 def measure(cases, score, blind=False, aliases=None, factor=None, *, strategic=(), upper=None,
-            rules="", sample=None, seed=None):
+            rules="", sample=None, seed=None, planner=None):
     rows = []
     history = {}
+    intents = {}
     for case in cases:
         request = case["request"]
         remember = case["rememberAction"]
@@ -144,6 +145,12 @@ def measure(cases, score, blind=False, aliases=None, factor=None, *, strategic=(
         if seat in history and remember:
             strategy["previousAction"] = history[seat]
         deliberate = request["event"] in strategic
+        if deliberate and planner:
+            # No case, candidate, condition label or current view enters initial planning.
+            key = (request["role"], strategy["objective"])
+            if key not in intents:
+                intents[key] = plan_intent(planner, rules, *key)
+            strategy["intent"] = intents[key]
         use_upper = deliberate and upper is not None
         sampled = sample == "all" or (sample == "strategic" and deliberate)
         start = time.perf_counter()
@@ -353,13 +360,17 @@ def run(folder, spec, cases, args):
     upper = None
     upper_model = None
     rules = ""
-    if args.split_decisions or args.sample == "strategic":
+    planner = None
+    if args.split_decisions or args.intent_memory or args.sample == "strategic":
         strategic = play_contract.strategic_events(folder, play_contract.read(folder / "config.json")["roles"])
         check(any(c["request"]["event"] in strategic for c in cases), "no strategic benchmark cases")
-    if args.split_decisions:
-        upper_model = LocalModel(args.port, "local").describe()
+    if args.split_decisions or args.intent_memory:
+        local = LocalModel(args.port, "local")
+        upper_model = local.describe()
         rules = (folder / "agent.txt").read_text(encoding="utf-8")
-
+    if args.intent_memory:
+        planner = local
+    if args.split_decisions:
         def upper(rules, strategy, request):
             return play_choice.classify(args.port, rules, strategy, request)
     if args.factor:
@@ -379,10 +390,12 @@ def run(folder, spec, cases, args):
         with closing(play_nanojev.ChoiceProcess(env, play_decider.__file__, bundle / "model")) as process:
             aliases = play_contract.load(folder, play_contract.read(folder / "config.json")["roles"]) if args.aliases else None
             rows = measure(cases, process.score, blind=args.reference == "blind", aliases=aliases, factor=factor,
-                           strategic=strategic, upper=upper, rules=rules, sample=args.sample, seed=args.draw_seed)
+                           strategic=strategic, upper=upper, rules=rules, sample=args.sample, seed=args.draw_seed,
+                           planner=planner)
     code = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
             for p in map(Path, (__file__, play_nanojev.__file__, play_decider.__file__, play_choice.__file__))}
     return dict(version=1, protocol=protocol, hashes=hashes, code=code,
+                intentMemory=args.intent_memory, intentPromptHash=digest(INTENT_PROMPT) if planner else None,
                 experimentName=args.experiment, experiment=policy, orderSeed=args.order_seed,
                 upperModel=upper_model, strategicEvents=strategic, sample=args.sample, drawSeed=args.draw_seed,
                 hypothesis=policy["hypothesis"] if policy else spec["hypothesis"],
@@ -408,6 +421,7 @@ def main(argv):
         variant.add_argument("--reference", choices=REFERENCES)
         variant.add_argument("--factor")
         variant.add_argument("--split-decisions", action="store_true")
+        variant.add_argument("--intent-memory", action="store_true")
         variant.add_argument("--sample", choices=("all", "strategic"))
         parser.add_argument("--draw-seed", type=int)
         parser.add_argument("--port", type=int, default=18087)
