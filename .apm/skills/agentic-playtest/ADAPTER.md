@@ -51,9 +51,13 @@
 
 ## 合成ベンチ
 
-`bench --factor NAME` はゲーム別 `factors.json` の1条件だけを適用する。例: `{"short":{"event":"match","field":"question","value":"Which shape do you see?"}}`。変更対象は質問 `question`、全候補の説明 `criteria`、直前操作の有無 `rememberAction` のいずれか。`--aliases` や `--reference` とは併用不可。元のケースを固定し、変更内容は結果の `factor` に記録する。
+`bench --factor NAME` はゲーム別 `factors.json` の1条件だけを適用する。例: `{"short":{"event":"match","field":"question","value":"Which shape do you see?"}}`。変更対象は質問 `question`、全候補の説明 `criteria`、直前操作の有無 `rememberAction`、公開フィールドを隠す `hide`、ペルソナ別の優先事項 `priorities` のいずれか。`--aliases` や `--reference` とは併用不可。元のケースを固定し、変更内容は結果の `factor` に記録する。
 
 `bench --aliases` は公開された文字列を `decision.json` の `values` で置換する比較条件。`compare --save` は候補側の `vs-<baseline>.json` に差分を保存する（上書き不可）。
+
+`bench --experiment NAME --order-seed 101` は `experiments.json` の `primary` と `guardrails` を測定前に固定する。同じ実験と候補順のシードで基準と候補を測定し、`compare --save` で比較する。指定しないと従来の判定を使う。`accept:イベント` は許容操作、`contrast:イベント` は `high` と `low` の対象操作の選択差、`personas:イベント:基準:比較` は比較側から基準側を引いた選択差を測る。主要指標または監視指標が1件でも低下すれば FAIL。低下なしで主要指標が改善すれば PASS、それ以外は INCONCLUSIVE。
+
+シードは候補の順序だけを変える。同じ局面の繰り返しを独立試行として数えない。`paired` はシナリオごとの平均差と、差のないシナリオを除いた両側符号検定を示す。非同点が2件未満なら p 値は `null`。検定は独立したシナリオを仮定する参考値で、合否には使わない。
 
 ```sh
 mise run playtest -- bench-doctor tandem-rails
