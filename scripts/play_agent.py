@@ -1,4 +1,5 @@
 """Local model calls for one seat at a time. No policy or cross-seat conversation."""
+import copy
 import hashlib
 import importlib.util
 import json
@@ -47,9 +48,11 @@ TEXT = {"type": "string"}
 INTENT_PROMPT = ('Plan for your next tradeoff as this player. Give one short English conditional intention: if a situation arises, what outcome will you seek and why? Honor the motive, account for recent outcomes and partner cues when present. Do not name actions, buttons or unseen options. Return JSON intent.\n')
 
 
-def plan_intent(model, rules, role, motive, current=None, recent=()):
+def plan_intent(model, rules, role, motive, current=None, recent=(), experience=None):
     data = dict(role=role, motive=motive, current=current, recent=list(recent))
-    return model.ask(INTENT_PROMPT + rules, data, obj(intent=TEXT), 128)['intent']
+    if experience is not None:
+        data['experience'] = experience
+    return model.ask(INTENT_PROMPT + rules, data, obj(intent=TEXT), 512 if experience is not None else 128)['intent']
 
 
 class LocalModel:
@@ -136,13 +139,47 @@ def seat(trial, role):
 def experience_enabled(args):
     if os.environ.get("KL_EXPERIENCE") != "1":
         return False
-    if getattr(args, "preset", None) not in (None, "local-direct"):
-        raise ValueError("KL_EXPERIENCE supports only the local-direct paused preset")
-    if (args.brain, args.decision, args.clock, args.observation) != ("local", "direct", "paused", "data"):
-        raise ValueError("KL_EXPERIENCE requires local brain, direct decisions, paused clock and data observations")
+    if getattr(args, "preset", None) not in (None, "local-direct", "local-hierarchical"):
+        raise ValueError("KL_EXPERIENCE supports only the local direct or hierarchical presets")
+    if args.brain != "local" or args.observation != "data" or args.decision not in ("direct", "choice"):
+        raise ValueError("KL_EXPERIENCE requires local brain, data observations and direct or choice decisions")
+    if args.decision == "direct" and args.clock != "paused":
+        raise ValueError("KL_EXPERIENCE requires a paused clock for direct decisions")
+    if args.decision == "choice" and args.clock not in ("paused", "realtime"):
+        raise ValueError("KL_EXPERIENCE requires a paused or realtime clock for choice decisions")
     if args.baseline or args.resume_from or args.defer_assessment:
         raise ValueError("KL_EXPERIENCE does not support baseline, resume or deferred assessment")
     return True
+
+
+def copy_seat_experience(memory):
+    clone = play_experience.SeatExperience(memory.model, memory.rules, copy.deepcopy(memory.player),
+                                           episode_limit=memory.episode_limit)
+    clone.state = copy.deepcopy(memory.state)
+    clone.episodes = copy.deepcopy(memory.episodes)
+    clone.revision = memory.revision
+    clone.initialized = memory.initialized
+    clone.seen_lives = memory.seen_lives
+    return clone
+
+
+def experience_prepare(experiences, snapshots):
+    def prepare(role, perceived):
+        memory = experiences[role]
+        snapshots[role] = memory.snapshot()
+        if perceived is None:
+            return None
+        clone = copy_seat_experience(memory)
+
+        def worker_prep():
+            entry = clone.prepare(perceived)
+            snapshots[role] = clone.snapshot()
+            return dict(entry=entry, state=copy.deepcopy(clone.state), seenLives=clone.seen_lives,
+                        revisionCount=clone.revision, initialized=clone.initialized)
+
+        return worker_prep
+
+    return prepare
 
 
 def visual_input(request, image, mixed):
@@ -367,6 +404,8 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
         visual.render(path, trial["variant"], request)
         return path
 
+    submitted_snapshots = {}
+
     def plan(role, request, recent):
         if visual:
             if request is None:
@@ -381,10 +420,24 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                   "recent outcomes and partner cues. Two short English noun phrases only. "
                   "Do not give tactical instructions or name any button or action. "
                   "A separate model handles execution. Return JSON objective and priorities.\n" + rules)
+        if experiences:
+            data['experience'] = (submitted_snapshots[role] if role in submitted_snapshots
+                                  else experiences[role].snapshot())
         result = models[role].ask(prompt, data, obj(objective=TEXT, priorities=TEXT), 256)
         if args.intent_memory:
-            result['intent'] = plan_intent(models[role], rules, role, data['player']['motive'], request['view'] if request else None, data['recent'])
+            result['intent'] = plan_intent(models[role], rules, role, data['player']['motive'], request['view'] if request else None,
+                                           data['recent'], experience=data.get('experience'))
         return result
+
+    def apply_experience_revision(role, applied):
+        memory = experiences[role]
+        memory.state = play_experience.checked_state(copy.deepcopy(applied["state"]))
+        memory.seen_lives = applied["seenLives"]
+        memory.revision = applied["revisionCount"]
+        memory.initialized = applied["initialized"]
+        if applied["entry"]:
+            with (root / f"{role}.experience.jsonl").open("a", encoding="utf-8") as stream:
+                print(json.dumps(applied["entry"], ensure_ascii=False), file=stream)
 
     def act(request):
         nonlocal intro
@@ -407,7 +460,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
             if any(len(histories[r]) < len(rows) for r, rows in prefix.items()):
                 raise ValueError("cannot restore: seat order changed")
             memory = None
-            if experiences:
+            if experiences and not choice:
                 seat_memory = experiences[role]
                 revision = seat_memory.prepare(request)
                 if revision:
@@ -418,7 +471,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                     decide(models[role], rules, trial, {k: v for k, v in request.items() if k != "criteria"},
                            history, image, experience=memory))
             if vocabulary:
-                turn["decisionInput"], turn["candidateMap"] = play_contract.encode(vocabulary, request)
+                turn["decisionInput"], turn["candidateMap"] = play_contract.encode(vocabulary, turn)
         history.append(turn)
         if experiences:
             experiences[role].record(turn)
@@ -473,10 +526,14 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                 warmup = partial(play_choice.warm_choice, choice_port) if args.prewarm_choice else None
                 if args.prewarm_decider:
                     warmup = partial(model.score, "", {}, dict(role="test", event="warmup", view={}, actions=["A", "B"], question="Select one."))
+                prepare = accept = None
+                if experiences:
+                    prepare = experience_prepare(experiences, submitted_snapshots)
+                    accept = apply_experience_revision
                 choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan, scorer, warmup=warmup,
                                                    strategic=() if args.intent_memory else strategic,
                                                    intent_events=strategic if args.intent_memory else (),
-                                                   upper=partial(play_choice.classify, args.port), **losses)
+                                                   upper=partial(play_choice.classify, args.port), prepare=prepare, accept=accept, **losses)
                 if args.prewarm_decider:
                     choice.warmup_lead = 0.25
                 playing.callback(choice.close)
@@ -487,6 +544,8 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
             if any(len(histories[r]) < len(rows) for r, rows in prefix.items()):
                 raise ValueError("cannot restore: round ended early")
             write(root / "result.json", result)
+            if choice and experiences:
+                choice.drain()
             if choice and choice.realtime:
                 time.sleep(max(0, choice.origin + result["elapsed"] - time.monotonic()))
     if result["mode"] != trial["variant"] or not all(histories.values()):

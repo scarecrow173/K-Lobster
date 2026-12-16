@@ -24,7 +24,28 @@ KL_EXPERIENCE=1 mise run playtest -- agent tandem-rails memory01 --preset local-
 KL_ATTENTION_LOSS=0.1 KL_MOTOR_LOSS=0.05 KL_LOSS_SEED=101 mise run playtest -- agent tandem-rails motor01 --preset local-hierarchical --variant Hybrid --trial 10
 ```
 
-経験更新は停止時計、見落としと入力失敗は raw データの Choice 専用。両方式を同時に使った結果ではない。
+## ローカル階層型の統合と実走
+
+Direct は停止時計で経験を更新する。Choice は自席の観測から見落とした合図を除き、同じ観測を経験更新と採点に使う。上位モデルは席別の経験のコピーを更新して戦略と意図を作る。実時間では下位モデルが直近の採用済み戦略で入力を選ぶ。区間が変わった後に届いた戦略と経験は破棄する。入力期限と操作失敗を判定した後、実行した操作を自席の履歴に残す。Studio の画像 Worker はこの数値観測経路とは別に扱う。
+
+```sh
+mise run playtest -- agent tandem-rails unified-control01 --variant Hybrid --trial 10 --preset local-hierarchical --intent-memory
+KL_EXPERIENCE=1 mise run playtest -- agent tandem-rails unified-memory02 --variant Hybrid --trial 10 --preset local-hierarchical --intent-memory
+```
+
+再実行時は新しい run 名を使う。Qwen3-4B と D3-Lite の組み合わせで、注意漏れと操作失敗の注入は無効。両席の判断ログを集計した。
+
+| 条件 | 得点 | 期限超過 / 判断 | 採用した経験更新 |
+|---|---:|---:|---:|
+| 対照 | 8650 | 0 / 80 | 0 |
+| 経験あり | 8650 | 0 / 80 | 17 |
+| 両席が再挑戦を選び経験を継承 | 8200 | 1 / 80 | 12 |
+
+全走で完走した。対照と経験ありの初回は席、判断順、イベント、観測、候補が一致した80件すべてで操作も一致した。再挑戦と対照で同じ条件の32件では1件が異なった。期限超過もあり、経験や信頼が行動を変えたとは判定できない。次は同じ観測で相棒の合図の履歴だけを変えて比較する。人間の記録による校正は未実施。
+
+初回の `unified-memory01` は意図生成が途中で切れて中断した。経験ありの生成上限を128から512トークンに変更し、新しい run で再試行した。中断分は表に含めていない。
+
+## Studio と人間ログ
 
 Studio は studio-connect で接続し、実行中のマルチプレイのクライアントと席を確認する。各席で生成された `worker/spec.md` を画像対応Workerに渡す。
 

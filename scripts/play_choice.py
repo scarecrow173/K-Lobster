@@ -81,13 +81,21 @@ def loss_draw(seed, seat, event, elapsed, stage):
     return int.from_bytes(digest[:8], "big") / 2**64
 
 
+class _Prepared:
+    """Private internal result coupling a refreshed strategy with worker-side preparation."""
+
+    def __init__(self, strategy, extra):
+        self.strategy = strategy
+        self.extra = extra
+
+
 class ChoiceRuntime:
     """One strategy per seat. A real-time turn cannot borrow time from later inputs."""
 
     warmup_lead = 0.55
 
     def __init__(self, port, rules, realtime, plan, scorer=None, warmup=None, strategic=(), upper=None, intent_events=(),
-                 *, attention_loss=0.0, motor_loss=0.0, seed=0):
+                 *, attention_loss=0.0, motor_loss=0.0, seed=0, prepare=None, accept=None):
         if strategic and not upper:
             raise ValueError("strategic decisions require an upper scorer")
         if frozenset(strategic) & frozenset(intent_events):
@@ -105,16 +113,52 @@ class ChoiceRuntime:
         self.rules = rules
         self.realtime = realtime
         self.plan = plan
+        self.prepare = prepare
+        self.accept = accept
         self.plans = {}
         self.updates = {}
+        self.observations = {}
+        self.epochs = {}
+        self.dirty = set()
         self.pool = ThreadPoolExecutor()
         self.scoring = ThreadPoolExecutor(max_workers=1)
         self.deliberation = ThreadPoolExecutor(max_workers=1) if self.strategic else None
         self.origin = None
 
+    def submit_plan(self, role, request, recent):
+        prep = self.prepare(role, request) if self.prepare else None
+        if prep is None:
+            return self.pool.submit(self.plan, role, request, recent)
+
+        def job():
+            extra = prep()
+            return _Prepared(self.plan(role, request, recent), extra)
+
+        return self.pool.submit(job)
+
+    @staticmethod
+    def unwrap(update):
+        if isinstance(update, _Prepared):
+            return update.strategy, update.extra
+        return update, None
+
+    def drain(self):
+        applied = {}
+        for role, (epoch, future) in list(self.updates.items()):
+            del self.updates[role]
+            if epoch != self.epochs.get(role):
+                continue
+            strategy, extra = self.unwrap(future.result())
+            self.plans[role] = strategy
+            if extra is not None:
+                if self.accept:
+                    self.accept(role, extra)
+                applied.setdefault(role, []).append(extra)
+        return applied
+
     def start(self, roles):
-        initial = {role: self.pool.submit(self.plan, role, None, []) for role in roles}
-        self.plans = {role: future.result() for role, future in initial.items()}
+        initial = {role: self.submit_plan(role, None, []) for role in roles}
+        self.plans = {role: self.unwrap(future.result())[0] for role, future in initial.items()}
         self.origin = time.monotonic()
 
     def close(self):
@@ -150,16 +194,37 @@ class ChoiceRuntime:
                     self.warmup()
                     warmed = True
             time.sleep(max(0, due - time.monotonic()))
+        self.epochs[role] = request.get("epoch")
         if role in self.updates:
             epoch, future = self.updates[role]
             if future.done():
                 del self.updates[role]
                 update = future.result()
-                if epoch == request.get("epoch"):
-                    self.plans[role] = update
-        refresh = request.get("replan") and role not in self.updates
+                if epoch == self.epochs[role]:
+                    strategy, extra = self.unwrap(update)
+                    self.plans[role] = strategy
+                    if extra is not None and self.accept:
+                        self.accept(role, extra)
+        experience_trigger = False
+        if self.prepare is not None:
+            lives = perceived["view"].get("lives")
+            first_observation = role not in self.observations
+            previous = self.observations.get(role)
+            self.observations[role] = lives
+            if first_observation or (lives is not None and previous is not None and lives != previous):
+                experience_trigger = True
+            if perceived["view"].get("ping") and perceived.get("event") in ("defend", "steer"):
+                experience_trigger = True
+        if experience_trigger and role in self.updates:
+            self.dirty.add(role)
+        refresh = (request.get("replan") or experience_trigger or role in self.dirty) and role not in self.updates
+        if refresh:
+            self.dirty.discard(role)
         if refresh and not self.realtime:
-            self.plans[role] = self.plan(role, perceived, history[-4:])
+            strategy, extra = self.unwrap(self.submit_plan(role, perceived, history[-4:]).result())
+            self.plans[role] = strategy
+            if extra is not None and self.accept:
+                self.accept(role, extra)
         strategy = self.plans[role]
         use_intent = bool(self.intent_events) and request["event"] in self.intent_events
         if self.intent_events and not use_intent:
@@ -199,7 +264,7 @@ class ChoiceRuntime:
         if motor_miss:
             action = "Wait"
         if refresh and self.realtime:
-            self.updates[role] = (perceived.get("epoch"), self.pool.submit(self.plan, role, perceived, history[-4:]))
+            self.updates[role] = (perceived.get("epoch"), self.submit_plan(role, perceived, history[-4:]))
         result = dict(**perceived, action=action, strategy=strategy, probabilities=probs,
                       decisionTier="intent" if use_intent else "strategic" if strategic else "reflex",
                       confidence=confidence, missedDeadline=missed,

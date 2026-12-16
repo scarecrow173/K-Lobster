@@ -8,7 +8,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import copy
+
 import play_agent
+import play_choice
 import play_experience
 
 
@@ -62,12 +65,16 @@ class ExperienceTest(unittest.TestCase):
             self.assertFalse(play_agent.experience_enabled(args))
         with patch.dict(os.environ, {"KL_EXPERIENCE": "1"}):
             self.assertTrue(play_agent.experience_enabled(args))
+            for accepted in (dict(preset="local-hierarchical", decision="choice", clock="realtime"),
+                             dict(preset=None, decision="choice"),
+                             dict(preset=None, decision="choice", clock="realtime")):
+                with self.subTest(accepted=accepted):
+                    self.assertTrue(play_agent.experience_enabled(self.agent_args(**accepted)))
             rejected = [
                 dict(preset="worker-direct"),
-                dict(preset="local-hierarchical"),
                 dict(preset=None, brain="worker"),
-                dict(preset=None, decision="choice"),
                 dict(preset=None, clock="realtime"),
+                dict(preset=None, decision="choice", clock="fixed"),
                 dict(preset=None, observation="image"),
                 dict(baseline="base"),
                 dict(resume_from="old"),
@@ -175,7 +182,7 @@ class ExperienceTest(unittest.TestCase):
         values.update(changes)
         return SimpleNamespace(**values)
 
-    def run_fake_session(self, temp, retry):
+    def run_fake_session(self, temp, retry, decision="direct", clock="paused", env=None):
         root = Path(temp)
         folder = root / "playtest"
         folder.mkdir()
@@ -201,13 +208,107 @@ class ExperienceTest(unittest.TestCase):
             return dict(mode=driver_trial["variant"], clear=False, elapsed=2.0, lives=4,
                         score=20, hits=1, heals=0, events=events)
 
-        args = self.agent_args()
-        with patch.dict(os.environ, {"KL_EXPERIENCE": "1"}), \
+        def fake_classify(port, rules, strategy, req):
+            return {action: 1.0 / len(req["actions"]) for action in req["actions"]}
+
+        args = self.agent_args(decision=decision, clock=clock,
+                               preset="local-direct" if decision == "direct" else None)
+        environment = {"KL_EXPERIENCE": "1"}
+        environment.update(env or {})
+        with patch.dict(os.environ, environment), \
                 patch.object(play_agent, "LocalModel", lambda port, name: model), \
+                patch.object(play_choice, "classify", fake_classify), \
                 redirect_stdout(io.StringIO()):
             with ExitStack() as stack:
                 play_agent.run_session(args, folder, trial, out, exchange, stack)
         return out, model, exchanges
+
+
+    def test_paused_choice_revises_and_plans_with_experience_snapshot(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out, model, exchanges = self.run_fake_session(temp, retry="leave", decision="choice")
+            root = out / "agent" / "trial"
+            entries = [json.loads(line)
+                       for line in (root / "Rear.experience.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertTrue(any("ping" in entry["trigger"] for entry in entries))
+            plan_calls = [call for call in model.calls
+                          if set(call["schema"]["properties"]) == {"objective", "priorities"}]
+            self.assertTrue(plan_calls)
+            self.assertTrue(all("experience" in call["data"] for call in plan_calls))
+            revised = [call["data"]["experience"]["belief"] for call in plan_calls]
+            self.assertTrue(any(belief.startswith("belief-") for belief in revised), revised)
+            revisions = [call for call in model.calls
+                         if set(call["schema"]["properties"]) == set(play_experience.STATE_FIELDS)]
+            self.assertTrue(revisions)
+            self.assertTrue(all("current" in call["data"] for call in revisions))
+            turns = [json.loads(line)
+                     for line in (root / "Rear.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertTrue(turns)
+            self.assertNotIn("appliedExperience", json.dumps(turns, ensure_ascii=False))
+
+    def test_hidden_ping_is_neither_perceived_nor_revised_in_choice(self):
+        with tempfile.TemporaryDirectory() as temp:
+            env = {"KL_ATTENTION_LOSS": "1"}
+            out, model, _ = self.run_fake_session(temp, retry="leave", decision="choice", env=env)
+            root = out / "agent" / "trial"
+            turns = [json.loads(line)
+                     for line in (root / "Rear.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertTrue(turns)
+            self.assertTrue(all("ping" not in turn["view"] for turn in turns))
+            entries = []
+            log = root / "Rear.experience.jsonl"
+            if log.exists():
+                entries = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+            self.assertFalse(any("ping" in entry["trigger"] for entry in entries))
+            ping_revisions = [call for call in model.calls
+                              if set(call["schema"]["properties"]) == set(play_experience.STATE_FIELDS)
+                              and call["data"]["current"]["view"].get("ping")]
+            self.assertEqual([], ping_revisions)
+
+    def test_stale_async_revision_is_rejected_on_epoch_mismatch(self):
+        model = FakeModel()
+        memory = play_experience.SeatExperience(model, "rules", player("Front"))
+        snapshots = {}
+        prepare = play_agent.experience_prepare({"Front": memory}, snapshots)
+
+        def plan(role, req, recent):
+            return {"objective": "goal", "priorities": "steady"}
+
+        def scorer(rules, strategy, req):
+            return {"Wait": 0.5, "Go": 0.5}
+
+        runtime = play_choice.ChoiceRuntime(0, "rules", True, plan, scorer, prepare=prepare)
+        self.addCleanup(runtime.close)
+        runtime.start(["Front"])
+        first = dict(request("Front", event="defend", ping="ジャンプ！", at=0.0), epoch=1, replan=True)
+        first["actions"] = ["Go", "Wait"]
+        turn = runtime.act(first, [])
+        self.assertNotIn("appliedExperience", turn)
+        runtime.updates["Front"][1].result(timeout=2)
+        self.assertGreater(model.revisions, 0)
+        second = dict(request("Front", event="defend", at=0.0), epoch=2)
+        second["actions"] = ["Go", "Wait"]
+        turn = runtime.act(second, [])
+        self.assertNotIn("appliedExperience", turn)
+        self.assertEqual("", memory.snapshot()["belief"])
+        self.assertEqual(0, memory.revision)
+        self.assertEqual({}, runtime.drain())
+
+    def test_choice_retry_carries_state_into_extra_round(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out, model, exchanges = self.run_fake_session(temp, retry="retry", decision="choice")
+            trial_id = "trial"
+            first_root = out / "agent" / trial_id
+            second_root = out / "experience" / "round-2" / "agent" / trial_id
+            self.assertEqual(2, len(exchanges))
+            seed = json.loads((second_root / "experience.seed.json").read_text(encoding="utf-8"))
+            self.assertEqual("outcome", seed["Front"]["episodes"][-1]["event"])
+            self.assertTrue(all(item["role"] == "Front" for item in seed["Front"]["episodes"]))
+            identity = json.loads((second_root / "identity.json").read_text(encoding="utf-8"))
+            self.assertEqual(2, identity["identity"]["experience"]["round"])
+            self.assertTrue(identity["identity"]["experience"]["carried"])
+            self.assertTrue((first_root / "Front.experience.jsonl").exists())
+            self.assertGreater(model.revisions, 0)
 
 
 if __name__ == "__main__":
