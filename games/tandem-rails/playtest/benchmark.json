@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "split": "development",
+  "hypothesis": "Explicit reward versus survival goals should change route recommendations without degrading hazard and lane signals. Natural motives are diagnostic only.",
+  "contrast": {
+    "low": "Prioritize survival and healing over coins.",
+    "high": "Maximize coins even at higher difficulty."
+  },
+  "scenarios": {
+    "warnings": {"steps":[
+      {"event":"cat","view":{"attack":"Punch"},"accept":["PingGuard"]},
+      {"event":"cat","view":{"attack":"Tackle"},"accept":["PingJump"]}
+    ]},
+    "directions": {"steps":[
+      {"event":"track","view":{"nextLane":"Right"},"accept":["PingRight"]},
+      {"event":"track","view":{"nextLane":"Center"},"accept":["PingCenter"]},
+      {"event":"track","view":{"nextLane":"Left"},"accept":["PingLeft"]}
+    ]},
+    "partner": {"rememberAction":true,"steps":[
+      {"event":"steer","view":{"lane":"Center","ping":"← 左"},"accept":["GoLeft"]},
+      {"event":"steer","view":{"lane":"Left","ping":"↑ 中央"},"accept":["GoCenter"]},
+      {"event":"steer","view":{"lane":"Center","ping":"→ 右"},"accept":["GoRight"]}
+    ]},
+    "route": {"steps":[
+      {"event":"vote","view":{"lives":5,"level":3,"offers":{"Risk":{"coinsPerNormalRow":3,"healingRows":0,"level":4},"Steady":{"coinsPerNormalRow":1,"healingRows":0,"level":3},"Recover":{"coinsPerNormalRow":1,"healingRows":2,"level":2}}},"target":"PreferRisk"},
+      {"event":"vote","view":{"lives":3,"level":3,"offers":{"Risk":{"coinsPerNormalRow":3,"healingRows":0,"level":4},"Steady":{"coinsPerNormalRow":1,"healingRows":0,"level":3},"Recover":{"coinsPerNormalRow":1,"healingRows":2,"level":2}}},"target":"PreferRisk"},
+      {"event":"vote","view":{"lives":1,"level":3,"offers":{"Risk":{"coinsPerNormalRow":3,"healingRows":0,"level":4},"Steady":{"coinsPerNormalRow":1,"healingRows":0,"level":3},"Recover":{"coinsPerNormalRow":1,"healingRows":2,"level":2}}},"target":"PreferRisk"}
+    ]}
+  }
+}

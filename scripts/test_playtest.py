@@ -31,6 +31,26 @@ from playtest import PRESETS, live, live_report, plan, replay, resolve_preset, s
 
 
 class PlaytestTest(unittest.TestCase):
+    def test_benchmark_public_inputs_and_controlled_history(self):
+        _, cases = play_bench.suite(Path("games/tandem-rails/playtest"))
+        calls = []
+
+        def score(rules, strategy, request):
+            self.assertEqual(set(request), {"role", "event", "view", "question", "actions", "criteria"})
+            self.assertFalse({"judge", "accept", "target", "condition"} & strategy.keys())
+            calls.append(strategy)
+            return play_bench.reference("first")(rules, strategy, request)
+
+        rows = play_bench.measure(cases, score, blind=True)
+        self.assertEqual(len(rows), len(calls))
+        for row, strategy in zip(rows, calls):
+            self.assertNotIn("objective", strategy)
+            self.assertEqual("previousAction" in strategy, row["step"] in ("partner/1", "partner/2"))
+        report = play_bench.metrics(rows)
+        self.assertEqual(report["goalEffect"], 0)
+        self.assertEqual(len(report["personaChoices"]), 6)
+        self.assertEqual(play_bench.harness(cases)["detectedRegressions"], {"first": "FAIL", "wait": "FAIL"})
+
     def test_benchmark_template_regression_and_pairing(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp) / "playtest"
