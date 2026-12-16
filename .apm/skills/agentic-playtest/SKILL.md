@@ -39,7 +39,7 @@ Worker を使うときは実行開始後、生成された `workers/<role>/spec.
 
 ### ローカルの下位モデル
 
-既定は llama.cpp の1トークン採点。代わりに `--nanojev build/nanojev` を指定すると [C-Tianyu/NanoJev](https://huggingface.co/C-Tianyu/NanoJev/tree/unified-games-v1) の Choice ヘッドで候補全体を一括採点する。Jev のアカウントは不要。CUDA と BF16 に対応する GPU が必要。`local-hierarchical` は上位用に llama.cpp も起動する。`worker-hierarchical` と `worker-visual-hierarchical` は NanoJev 選択時に llama.cpp 不要。
+階層型の既定は build/deciders/d3-lite。従来の llama.cpp 採点は --choice-port 18087 を明示する。代わりに `--nanojev build/nanojev` を指定すると [C-Tianyu/NanoJev](https://huggingface.co/C-Tianyu/NanoJev/tree/unified-games-v1) の Choice ヘッドで候補全体を一括採点する。Jev のアカウントは不要。CUDA と BF16 に対応する GPU が必要。`local-hierarchical` は上位用に llama.cpp も起動する。`worker-hierarchical` と `worker-visual-hierarchical` は d3-lite または NanoJev 選択時に llama.cpp 不要。
 
 以下は Windows の準備例。公開モデルの Python 実装を実行するため使用する版を確認する。
 
@@ -54,7 +54,7 @@ mise run playtest -- agent tandem-rails nano --variant Hybrid --trial 10 --prese
 ## 判断と時計の選択
 
 - `--brain local`（既定）と `--brain worker` は、直接操作または戦略更新とプレイ後の評価を担当する。`--decision direct`（既定）は判断ごとに時計を止める。Worker Direct にはローカル推論サーバー不要。
-- `--decision choice` は上位の方針と現在の自席の観測から、llama.cpp が選択肢を1トークンのラベルで採点する。`--choice-port` 省略時は `--port` を共用。Jev 本体ではなく [Choice](https://docs.typesafe.ai/primitives/choice) と [公開実装の考え方](https://blocks.ai/blog/jev-open-model-doom) を参考にした方式。確率は候補間の相対値で、成功率ではない。
+- `--decision choice` は上位の方針と現在の自席の観測から選択肢を採点する。既定の下位は `build/deciders/d3-lite` で、`--choice-port` を明示した場合だけ従来の llama.cpp 1トークン採点を使う。Jev 本体ではなく [Choice](https://docs.typesafe.ai/primitives/choice) と [公開実装の考え方](https://blocks.ai/blog/jev-open-model-doom) を参考にした方式。確率は候補間の相対値で、成功率ではない。
 - `--clock realtime` は Choice 専用。Lune の入力機会を実時間に合わせ、指定の反応時間に間に合わない入力を Wait として記録する。上位は分岐で非同期更新し、現在の区間を過ぎた回答は破棄する。既定の `--clock paused` は分岐で方針の更新を待つ。どちらも Studio の描画やネット遅延は測らない。
 - 例 `mise run playtest -- agent tandem-rails worker-a --variant Hybrid --trial 10 --brain worker`。実行中、Orca の別々の Worker に自席の `captures/playtest/tandem-rails/worker-a/agent/novice-child-regular-adult-1/workers/<role>` だけを指定する。各自 `python scripts/play_worker.py PATH` で初回の質問を受け、`python scripts/play_worker.py PATH ID ACTION INTENT` または `python scripts/play_worker.py PATH ID JSON` で回答し、次の質問を待つ。`done` まで繰り返す。各質問は600秒で期限切れ。応答を自動生成するスクリプトや相手のログ、ゲーム実装は使わない。Worker 自身が評価も担当するため、総合と各軸の評価には会話履歴の影響が残る。
 

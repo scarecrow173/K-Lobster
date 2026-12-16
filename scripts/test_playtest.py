@@ -20,6 +20,7 @@ from unittest.mock import AsyncMock, patch
 from PIL import Image
 
 import play_contract
+import playtest
 from play_agent import TEXT, compare, load_visual, obj, validate, visual_input
 from play_choice import ChoiceRuntime, distribution
 from play_feedback import basic_note
@@ -744,6 +745,30 @@ class PlaytestTest(unittest.TestCase):
                 self.assertEqual(2, result.returncode)
                 self.assertIn("--nanojev/--openjev/--decider requires a hierarchical agent, without --choice-port",
                               result.stderr)
+
+    def test_hierarchical_choice_defaults_to_d3_lite_decider(self):
+        default = Path("build/deciders/d3-lite")
+        alternate = Path("build/deciders/d3-nano")
+        cases = [
+            ("local", ["agent", "tandem-rails", "cli-default-local", "--preset", "local-hierarchical",
+                       "--variant", "Hybrid", "--trial", "10"], default),
+            ("worker", ["agent", "tandem-rails", "cli-default-worker", "--preset", "worker-hierarchical",
+                        "--variant", "Hybrid", "--trial", "10"], default),
+            ("flow-local", ["flow", "tandem-rails", "cli-default-flow-local", "--flow", "local"], default),
+            ("flow-partner", ["flow", "tandem-rails", "cli-default-flow-partner", "--flow", "partner"], default),
+            ("direct", ["agent", "tandem-rails", "cli-default-direct", "--variant", "Hybrid", "--trial", "10"], None),
+            ("choice-port", ["agent", "tandem-rails", "cli-default-choice-port", "--preset", "local-hierarchical",
+                             "--variant", "Hybrid", "--trial", "10", "--choice-port", "18087"], None),
+            ("alternate", ["agent", "tandem-rails", "cli-default-alternate", "--preset", "local-hierarchical",
+                           "--variant", "Hybrid", "--trial", "10", "--decider", str(alternate)], alternate),
+        ]
+        for name, argv, expected in cases:
+            with self.subTest(name=name):
+                with patch.object(sys, "argv", ["playtest.py", *argv]), patch.object(playtest, "run_agent") as agent, patch.object(Path, "mkdir"):
+                    playtest.main()
+                agent.assert_called_once()
+                args = agent.call_args.args[0]
+                self.assertEqual(args.decider, expected)
 
     def test_realtime_pending_strategy_and_stale_update(self):
         entered, release = Event(), Event()

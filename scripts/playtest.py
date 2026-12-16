@@ -421,6 +421,9 @@ def main():
         resolve_preset(args)
     except ValueError as exc:
         parser.error(str(exc))
+    if (args.mode == "agent" and args.decision == "choice" and args.choice_port is None
+            and not (args.nanojev or args.openjev or args.decider or args.prewarm_choice)):
+        args.decider = Path("build/deciders/d3-lite")
     if args.defer_assessment and (args.mode != "agent" or args.brain != "local" or args.decision != "choice" or args.baseline):
         parser.error("--defer-assessment requires local hierarchical play without baseline")
     if args.prewarm_choice and (args.mode != "agent" or args.decision != "choice" or args.clock != "realtime"

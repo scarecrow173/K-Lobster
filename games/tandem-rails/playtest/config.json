@@ -13,8 +13,8 @@
   "flows": {
     "smoke": {"preset":"autoplay","variant":"Hybrid","trial":10},
     "reference": {"preset":"worker-direct","variant":"Hybrid","trial":10},
-    "local": {"preset":"local-hierarchical","variant":"Hybrid","trial":10,"encoding":"semantic"},
-    "partner": {"preset":"worker-hierarchical","variant":"Hybrid","trial":10,"encoding":"semantic"}
+    "local": {"preset":"local-hierarchical","variant":"Hybrid","trial":10,"encoding":"raw"},
+    "partner": {"preset":"worker-hierarchical","variant":"Hybrid","trial":10,"encoding":"raw"}
   },
   "personas": ["novice-child", "novice-adult", "regular-child", "regular-adult", "expert-child", "expert-adult"]
 }

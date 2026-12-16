@@ -77,7 +77,7 @@ live では OpenJev を GPU 専用にし、上位の llama.cpp は `-ngl 0` の 
 mise run playtest -- agent tandem-rails openjev-live --preset local-hierarchical --variant Hybrid --trial 10 --encoding raw --port 18089 --openjev build/openjev
 ```
 
-`--decider` は検証済みのローカル decision bundle を下位採点に使う。bundle は `<id>/model` と `<id>/model.verify.json` (`verified: true`) を持ち、d3-* は共有の `build/deciders/d3/venv`、それ以外は bundle 内の `venv` で実行する。重みだけでなく bundle 内の Python コードも実行するため、検証済みで信頼したローカル model code だけを置く。Hugging Face へ再取得しないよう `HF_HUB_OFFLINE=1` で実行する。Strands は base を Hub id で解決するため `HF_HOME=build/deciders/strands/hf-cache` を設定する。CLM と d3-flash は NF4 (4bit) で読む。
+階層型の既定は build/deciders/d3-lite。従来の llama.cpp 採点は --choice-port 18087 を明示する。`--decider` は検証済みのローカル decision bundle を下位採点に使う。bundle は `<id>/model` と `<id>/model.verify.json` (`verified: true`) を持ち、d3-* は共有の `build/deciders/d3/venv`、それ以外は bundle 内の `venv` で実行する。重みだけでなく bundle 内の Python コードも実行するため、検証済みで信頼したローカル model code だけを置く。Hugging Face へ再取得しないよう `HF_HUB_OFFLINE=1` で実行する。Strands は base を Hub id で解決するため `HF_HOME=build/deciders/strands/hf-cache` を設定する。CLM と d3-flash は NF4 (4bit) で読む。
 
 ```sh
 HF_HUB_OFFLINE=1 mise run playtest -- agent tandem-rails d3-nano-live --preset local-hierarchical --variant Hybrid --trial 10 --encoding raw --port 18089 --decider build/deciders/d3-nano
