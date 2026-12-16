@@ -73,6 +73,19 @@ mise run playtest -- compare tandem-rails after --baseline before
 
 結果は `captures/playtest/<game>/<run>/benchmark.json`。`--reference wait` は無操作、`first` は先頭固定、`blind` は動機を伏せたモデル。`evaluate-harness` は固定方策の劣化を検出できたときに成功する。停止時計での採点なので実走の入力期限は別に測る。
 
+### 戦略操作と即時操作の分離
+
+`routing.json` の `{"strategic":["vote","choose"]}` は上位モデルに任せるイベント名。`decision.json` のイベントの一部だけを指定する。`--split-decisions` では上位のローカル llama.cpp が自席の方針・ルール・公開観測から候補を1トークンで採点し、それ以外を D3-Lite が採点する。実走は local 階層型・raw・decider 専用。戦略更新と上位の採点は同じサーバーを使う。期限切れは Wait、入力期限の延長なし。記録の decisionTier と missedDeadline を併せて見る。既定は全操作を下位で採点する。
+
+```sh
+HF_HUB_OFFLINE=1 mise run playtest -- bench tandem-rails split-base --experiment split --order-seed 101
+HF_HUB_OFFLINE=1 mise run playtest -- bench tandem-rails split-candidate --experiment split --order-seed 101 --split-decisions --port 18089
+mise run playtest -- compare tandem-rails split-candidate --baseline split-base --save
+HF_HUB_OFFLINE=1 mise run playtest -- agent tandem-rails split-live --preset local-hierarchical --variant Hybrid --trial 10 --port 18089 --split-decisions --defer-assessment
+```
+
+停止時計の bench は動機をそのまま方針に使う。実走は上位が方針を生成する。bench のみ `--sample strategic --draw-seed 101` または `--sample all --draw-seed 101` で候補確率から抽選できる。同じステップ内の全動機で同一の乱数を用いる。モデルの確率を人間の行動頻度とみなさない。
+
 ## 学習せずに表現を比較する
 
 `doctor` は静的検査。席別の情報漏洩や操作の対応はテストと実走でも確認する。下位の採点を比較するときは完了済みの Worker Direct 試行を使う。
