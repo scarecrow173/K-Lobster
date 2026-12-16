@@ -7,5 +7,9 @@
     "persona:expert-child": "maximize coins despite difficulty",
     "low": "finish safely",
     "high": "maximize coins despite difficulty"
+  },
+  "effects": {
+    "vote": {"PreferRisk": "Risk", "PreferSteady": "Steady", "PreferRecover": "Recover"},
+    "choose": {"ChooseRisk": "Risk", "ChooseSteady": "Steady", "ChooseRecover": "Recover"}
   }
 }
