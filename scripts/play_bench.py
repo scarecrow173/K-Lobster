@@ -85,7 +85,10 @@ def validate_factor(cases, factor):
     check(matches, "factor must target a benchmark event")
     field, value = factor["field"], factor["value"]
     request = matches[0]["request"]
-    if field == "question":
+    if field == "hide":
+        check(play_contract.text(value) and all(value in c["request"]["view"] for c in matches),
+              "fault must hide an observed field")
+    elif field == "question":
         check(play_contract.text(value) and value != request[field], "expected a different question")
     elif field == "criteria":
         check(isinstance(value, dict) and set(value) == set(request["actions"])
@@ -103,7 +106,9 @@ def measure(cases, score, blind=False, aliases=None, factor=None):
         request = case["request"]
         remember = case["rememberAction"]
         if factor and request["event"] == factor["event"]:
-            if factor["field"] == "rememberAction":
+            if factor["field"] == "hide":
+                request = dict(request, view={k: v for k, v in request["view"].items() if k != factor["value"]})
+            elif factor["field"] == "rememberAction":
                 remember = factor["value"]
             elif factor["field"] == "criteria":
                 request = dict(request, criteria={a: factor["value"][a] for a in request["actions"]})

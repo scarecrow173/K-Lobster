@@ -31,6 +31,21 @@ from playtest import PRESETS, live, live_report, plan, replay, resolve_preset, s
 
 
 class PlaytestTest(unittest.TestCase):
+    def test_fault_removes_only_sent_observation(self):
+        folder = Path("games/tandem-rails/playtest")
+        _, cases = play_bench.suite(folder)
+        fault = play_contract.read(folder / "factors.json")["hide-lane"]
+        play_bench.validate_factor(cases, fault)
+        rows = play_bench.measure(cases, play_bench.reference("first"), factor=fault)
+        for row in rows:
+            if row["request"]["event"] == "track":
+                self.assertIn("nextLane", row["request"]["view"])
+                self.assertNotIn("nextLane", row["sentView"])
+            else:
+                self.assertEqual(row["sentView"], row["request"]["view"])
+        with self.assertRaisesRegex(ValueError, "observed field"):
+            play_bench.validate_factor(cases, dict(fault, value="unavailable"))
+
     def test_sign_test_groups_repeated_observations_and_omits_ties(self):
         before = {f"s{i}/{j}": 0 for i in range(7) for j in range(8)}
         after = {k: int(not k.startswith("s6/")) for k in before}

@@ -1,4 +1,5 @@
 {
+  "hide-lane": {"event":"track","field":"hide","value":"nextLane"},
   "steer-question": {
     "event": "steer",
     "field": "question",
