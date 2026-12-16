@@ -31,6 +31,45 @@ from playtest import PRESETS, live, live_report, plan, replay, resolve_preset, s
 
 
 class PlaytestTest(unittest.TestCase):
+    def test_intent_probe_boundaries(self):
+        folder = Path('games/tandem-rails/playtest')
+        _, cases = play_bench.suite(folder)
+        events = ('vote', 'choose')
+        spec = play_bench.intent_spec(folder, cases, events)
+        calls = []
+
+        class Planner:
+            def ask(self, prompt, data, schema, limit):
+                calls.append(data)
+                return {'priority': spec['expected']['low']}
+
+        plans, checks = play_bench.preferences(cases, events, spec, Planner(), '')
+        self.assertEqual(len(calls), len(plans))
+        self.assertTrue(all(set(d) == {'role', 'motive', 'tradeoff'} for d in calls))
+        self.assertTrue(any(not c['matched'] for c in checks))
+        self.assertEqual(len(checks), len({(c['role'], c['condition']) for c in checks}))
+        score = play_bench.reference('first')
+        base = play_bench.measure(cases, score)
+        for mode in ('neutral', 'text', 'fields', 'generated'):
+            rows = play_bench.measure(cases, score, strategic=events, probe=mode, spec=spec, plans=plans)
+            for old, row in zip(base, rows):
+                cond = row['condition']
+                sent = row['sentStrategy']
+                if row['request']['event'] not in events:
+                    self.assertEqual(old['sentStrategy'], sent)
+                elif mode == 'generated':
+                    self.assertEqual(sent['intent']['priority'], spec['expected']['low'])
+                elif cond in ('low', 'high'):
+                    self.assertNotIn('previousAction', sent)
+                    self.assertEqual(sent['objective'], 'Play this round.')
+                    self.assertEqual('intent' in sent, mode != 'neutral')
+                else:
+                    self.assertEqual(old['sentStrategy'], sent)
+
+    def test_intent_controls_cannot_be_compared_to_natural_goals(self):
+        with self.assertRaisesRegex(ValueError, 'different intent controls'):
+            play_bench.compare({'intentProbe': 'neutral'}, {})
+
     def test_intent_benchmark_plans_once_per_role_and_motive_without_case_data(self):
         _, cases = play_bench.suite(Path('games/tandem-rails/playtest'))
         calls = []

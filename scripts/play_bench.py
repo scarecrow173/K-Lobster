@@ -13,7 +13,7 @@ import play_choice
 import play_contract
 import play_decider
 import play_nanojev
-from play_agent import INTENT_PROMPT, LocalModel, plan_intent
+from play_agent import INTENT_PROMPT, LocalModel, obj, plan_intent, validate
 
 
 MODES = ("bench-doctor", "evaluate-harness", "bench", "compare")
@@ -115,8 +115,53 @@ def draw_action(actions, probabilities, seed, step):
     return next(a for a in reversed(actions) if probabilities[a] > 0)
 
 
+PREFERENCE_PROMPT = ("Infer the player's preferred outcome for the tradeoff from their motive. "
+                     "Preserve their attitude toward challenge. Return JSON priority.\n")
+
+
+def intent_spec(folder, cases, strategic):
+    spec = play_contract.read(folder / "intents.json")
+    check(isinstance(spec, dict) and set(spec) == {"tradeoff", "outcomes", "expected"}
+          and play_contract.text(spec["tradeoff"]), "intents.json: expected tradeoff, outcomes and expected")
+    options = spec["outcomes"]
+    check(isinstance(options, list) and len(options) >= 2 and all(map(play_contract.text, options))
+          and len(set(options)) == len(options), "intents.json: distinct text outcomes required")
+    conditions = {c["condition"] for c in cases if c["request"]["event"] in strategic}
+    expected = spec["expected"]
+    check(isinstance(expected, dict) and {"low", "high"} <= expected.keys() <= conditions
+          and expected["low"] != expected["high"] and all(v in options for v in expected.values()),
+          "intents.json: use known conditions and distinct low/high outcomes")
+    return spec
+
+
+def preferences(cases, strategic, spec, model, rules):
+    schema = obj(priority=dict(type="string", enum=spec["outcomes"]))
+    plans = {}
+    checks = []
+    seen = set()
+    for case in cases:
+        req = case["request"]
+        if req["event"] not in strategic:
+            continue
+        role, motive = req["role"], case["strategy"]["objective"]
+        key = role, motive
+        if key not in plans:
+            data = dict(role=role, motive=motive, tradeoff=spec["tradeoff"])
+            answer = model.ask(PREFERENCE_PROMPT + rules, data, schema, 64)
+            validate(answer, schema)
+            plans[key] = answer
+        condition = case["condition"]
+        if (role, condition) not in seen and condition in spec["expected"]:
+            expected = spec["expected"][condition]
+            actual = plans[key]["priority"]
+            checks.append(dict(role=role, condition=condition, expected=expected, actual=actual,
+                               matched=actual == expected))
+            seen.add((role, condition))
+    return plans, checks
+
+
 def measure(cases, score, blind=False, aliases=None, factor=None, *, strategic=(), upper=None,
-            rules="", sample=None, seed=None, planner=None):
+            rules="", sample=None, seed=None, planner=None, probe=None, spec=None, plans=None):
     rows = []
     history = {}
     intents = {}
@@ -145,6 +190,16 @@ def measure(cases, score, blind=False, aliases=None, factor=None, *, strategic=(
         if seat in history and remember:
             strategy["previousAction"] = history[seat]
         deliberate = request["event"] in strategic
+        if deliberate and probe == "generated":
+            strategy["intent"] = plans[request["role"], strategy["objective"]]
+        elif deliberate and probe and case["condition"] in ("low", "high"):
+            # Remove both the original motive and prior actions from the paired intervention.
+            strategy = {"objective": "Play this round."}
+            outcome = spec["expected"][case["condition"]]
+            if probe == "text":
+                strategy["intent"] = outcome
+            elif probe == "fields":
+                strategy["intent"] = {"priority": outcome}
         if deliberate and planner:
             # No case, candidate, condition label or current view enters initial planning.
             key = (request["role"], strategy["objective"])
@@ -278,6 +333,10 @@ def evaluate_policy(left, right, policy):
 
 
 def compare(before, after):
+    controls = ("neutral", "text", "fields")
+    if any(run.get("intentProbe") in controls for run in (before, after)):
+        check(all(run.get("intentProbe") in controls for run in (before, after))
+              and before["intentSpecHash"] == after["intentSpecHash"], "different intent controls")
     check(before["protocol"] == after["protocol"], "different benchmark inputs or game; remeasure baseline")
     for run in (before, after):
         check(digest(run["rows"]) == run["traceHash"], "corrupt benchmark trace")
@@ -361,15 +420,21 @@ def run(folder, spec, cases, args):
     upper_model = None
     rules = ""
     planner = None
-    if args.split_decisions or args.intent_memory or args.sample == "strategic":
+    probe = args.intent_probe
+    definition = plans = checks = None
+    if args.split_decisions or args.intent_memory or probe or args.sample == "strategic":
         strategic = play_contract.strategic_events(folder, play_contract.read(folder / "config.json")["roles"])
         check(any(c["request"]["event"] in strategic for c in cases), "no strategic benchmark cases")
-    if args.split_decisions or args.intent_memory:
+    if probe:
+        definition = intent_spec(folder, cases, strategic)
+    if args.split_decisions or args.intent_memory or probe == "generated":
         local = LocalModel(args.port, "local")
         upper_model = local.describe()
         rules = (folder / "agent.txt").read_text(encoding="utf-8")
     if args.intent_memory:
         planner = local
+    if probe == "generated":
+        plans, checks = preferences(cases, strategic, definition, local, rules)
     if args.split_decisions:
         def upper(rules, strategy, request):
             return play_choice.classify(args.port, rules, strategy, request)
@@ -391,11 +456,13 @@ def run(folder, spec, cases, args):
             aliases = play_contract.load(folder, play_contract.read(folder / "config.json")["roles"]) if args.aliases else None
             rows = measure(cases, process.score, blind=args.reference == "blind", aliases=aliases, factor=factor,
                            strategic=strategic, upper=upper, rules=rules, sample=args.sample, seed=args.draw_seed,
-                           planner=planner)
+                           planner=planner, probe=probe, spec=definition, plans=plans)
     code = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
             for p in map(Path, (__file__, play_nanojev.__file__, play_decider.__file__, play_choice.__file__))}
     return dict(version=1, protocol=protocol, hashes=hashes, code=code,
-                intentMemory=args.intent_memory, intentPromptHash=digest(INTENT_PROMPT) if planner else None,
+                intentMemory=args.intent_memory, intentProbe=probe, intentChecks=checks,
+                intentSpecHash=digest([definition, strategic]) if probe else None,
+                intentPromptHash=digest(PREFERENCE_PROMPT) if plans else digest(INTENT_PROMPT) if planner else None,
                 experimentName=args.experiment, experiment=policy, orderSeed=args.order_seed,
                 upperModel=upper_model, strategicEvents=strategic, sample=args.sample, drawSeed=args.draw_seed,
                 hypothesis=policy["hypothesis"] if policy else spec["hypothesis"],
@@ -422,6 +489,7 @@ def main(argv):
         variant.add_argument("--factor")
         variant.add_argument("--split-decisions", action="store_true")
         variant.add_argument("--intent-memory", action="store_true")
+        variant.add_argument("--intent-probe", choices=("neutral", "text", "fields", "generated"))
         variant.add_argument("--sample", choices=("all", "strategic"))
         parser.add_argument("--draw-seed", type=int)
         parser.add_argument("--port", type=int, default=18087)
@@ -448,6 +516,9 @@ def main(argv):
             return
         spec, cases = suite(folder)
         if mode == "bench-doctor":
+            if (folder / "intents.json").exists():
+                roles = play_contract.read(folder / "config.json")["roles"]
+                intent_spec(folder, cases, play_contract.strategic_events(folder, roles))
             if (folder / "experiments.json").exists():
                 experiments(folder, cases)
             if (folder / "factors.json").exists():

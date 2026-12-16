@@ -79,6 +79,8 @@ mise run playtest -- compare tandem-rails after --baseline before
 
 `--intent-memory` は `--split-decisions` と併用しない。上の設定では `vote` と `choose` だけに席別の意図を加え、すべての候補を下位モデルで採点する。下の例の `--split-decisions` を置き換えて比較する。実走では開始前に意図を作り、`replan` の操作後に自席の観測と履歴で非同期更新する。更新中は直近の方針を使い、区間がずれた回答は破棄する。`decisionTier` が `intent` の行で `strategy.intent` と `missedDeadline` を確認する。ベンチでは席と動機の組ごとに初期意図を一度だけ生成する。判断時間に生成時間は含めず、失敗後の更新は評価しない。
 
+`bench --intent-probe generated` は `intents.json` の tradeoff と outcomes を使い、席・動機ごとに上位モデルが優先する結果を選ぶ。expected は評価用で、`intentChecks` は席・条件ごとに一度だけ数える。Tandem Rails では `--experiment split` で同じ候補順の `--intent-memory` と比較する。下位だけを調べる場合は `--experiment intent-control --intent-probe neutral` を基準に `text` と `fields` を測る。対象イベントの low/high から目標の違いと操作履歴を取り除き、同じ文言を文字列または priority フィールドで渡す。これらは対照実験であり、ペルソナの再現とは区別する。
+
 ```sh
 HF_HUB_OFFLINE=1 mise run playtest -- bench tandem-rails split-base --experiment split --order-seed 101
 HF_HUB_OFFLINE=1 mise run playtest -- bench tandem-rails split-candidate --experiment split --order-seed 101 --split-decisions --port 18089
