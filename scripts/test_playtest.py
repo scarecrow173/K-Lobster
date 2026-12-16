@@ -31,6 +31,27 @@ from playtest import PRESETS, live, live_report, plan, replay, resolve_preset, s
 
 
 class PlaytestTest(unittest.TestCase):
+    def test_benchmark_factor_changes_only_sent_question(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp) / "playtest"
+            (folder.parent / "phase.toml").touch()
+            play_contract.init(folder)
+            _, cases = play_bench.suite(folder)
+            original = play_bench.digest(cases)
+            factor = dict(event="match", field="question", value="Which shape do you see?")
+            play_bench.validate_factor(cases, factor)
+            received = []
+
+            def score(rules, strategy, request):
+                received.append(request["question"])
+                return play_bench.reference("first")(rules, strategy, request)
+
+            play_bench.measure(cases, score, factor=factor)
+            self.assertEqual(received, [factor["value"]] * len(cases))
+            self.assertEqual(original, play_bench.digest(cases))
+            with self.assertRaisesRegex(ValueError, "same actions"):
+                play_bench.validate_factor(cases, dict(factor, field="criteria", value={"Wait": "skip"}))
+
     def test_benchmark_public_inputs_and_controlled_history(self):
         _, cases = play_bench.suite(Path("games/tandem-rails/playtest"))
         calls = []

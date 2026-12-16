@@ -78,11 +78,35 @@ def suite(folder):
     return spec, cases
 
 
-def measure(cases, score, blind=False, aliases=None):
+def validate_factor(cases, factor):
+    check(isinstance(factor, dict) and set(factor) == {"event", "field", "value"},
+          "expected event, field and value")
+    matches = [c for c in cases if c["request"]["event"] == factor["event"]]
+    check(matches, "factor must target a benchmark event")
+    field, value = factor["field"], factor["value"]
+    request = matches[0]["request"]
+    if field == "question":
+        check(play_contract.text(value) and value != request[field], "expected a different question")
+    elif field == "criteria":
+        check(isinstance(value, dict) and set(value) == set(request["actions"])
+              and all(map(play_contract.text, value.values())) and value != request[field],
+              "criteria must describe the same actions")
+    else:
+        check(field == "rememberAction" and type(value) is bool
+              and any(c["rememberAction"] != value for c in matches), "expected a history toggle")
+
+
+def measure(cases, score, blind=False, aliases=None, factor=None):
     rows = []
     history = {}
     for case in cases:
         request = case["request"]
+        remember = case["rememberAction"]
+        if factor and request["event"] == factor["event"]:
+            if factor["field"] == "rememberAction":
+                remember = factor["value"]
+            else:
+                request = {**request, factor["field"]: factor["value"]}
         if aliases:
             mappings = aliases[request["event"]].get("values", {})
             view = {k: mappings.get(k, {}).get(v, v) if isinstance(v, str) else v
@@ -90,7 +114,7 @@ def measure(cases, score, blind=False, aliases=None):
             request = dict(request, view=view)
         seat = (case["step"].split("/")[0], case["condition"], request["role"])
         strategy = {} if blind else dict(case["strategy"])
-        if seat in history and case["rememberAction"]:
+        if seat in history and remember:
             strategy["previousAction"] = history[seat]
         start = time.perf_counter()
         probs = score("", strategy, request)
@@ -198,6 +222,12 @@ def run(folder, spec, cases, args):
     paths += [folder / name for name in play_contract.read(folder / "config.json")["sources"]]
     hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     protocol = digest([hashes, cases])
+    factor = None
+    if args.factor:
+        factors = play_contract.read(folder / "factors.json")
+        check(args.factor in factors, "unknown factor")
+        factor = factors[args.factor]
+        validate_factor(cases, factor)
     if args.reference in ("first", "wait"):
         rows = measure(cases, reference(args.reference))
         model = None
@@ -209,10 +239,11 @@ def run(folder, spec, cases, args):
         env = bundle.parent / "d3" if bundle.name.startswith("d3-") else bundle
         with closing(play_nanojev.ChoiceProcess(env, play_decider.__file__, bundle / "model")) as process:
             aliases = play_contract.load(folder, play_contract.read(folder / "config.json")["roles"]) if args.aliases else None
-            rows = measure(cases, process.score, blind=args.reference == "blind", aliases=aliases)
+            rows = measure(cases, process.score, blind=args.reference == "blind", aliases=aliases, factor=factor)
     code = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
             for p in map(Path, (__file__, play_nanojev.__file__, play_decider.__file__))}
     return dict(version=1, protocol=protocol, hashes=hashes, code=code, hypothesis=spec["hypothesis"],
+                factorName=args.factor, factor=factor,
                 split=spec["split"], model=model, reference=args.reference, aliases=args.aliases, metrics=metrics(rows),
                 traceHash=digest(rows), rows=rows)
 
@@ -227,8 +258,10 @@ def main(argv):
         parser.add_argument("--baseline", required=True)
         parser.add_argument("--save", action="store_true")
     if mode == "bench":
-        parser.add_argument("--aliases", action="store_true")
-        parser.add_argument("--reference", choices=REFERENCES)
+        variant = parser.add_mutually_exclusive_group()
+        variant.add_argument("--aliases", action="store_true")
+        variant.add_argument("--reference", choices=REFERENCES)
+        variant.add_argument("--factor")
         parser.add_argument("--decider", type=Path)
     args = parser.parse_args(argv[1:])
     if not play_contract.names([getattr(args, k, "none") for k in ("game", "run", "baseline")]):
@@ -252,12 +285,17 @@ def main(argv):
             return
         spec, cases = suite(folder)
         if mode == "bench-doctor":
+            if (folder / "factors.json").exists():
+                factors = play_contract.read(folder / "factors.json")
+                check(isinstance(factors, dict) and play_contract.names(factors), "expected named factors")
+                for factor in factors.values():
+                    validate_factor(cases, factor)
             print(f"{len(cases)} development cases: {digest(cases)}")
             return
         if mode == "evaluate-harness":
             print(json.dumps(harness(cases)))
             return
-        if (args.decider or args.aliases) and args.reference in ("first", "wait"):
+        if args.decider and args.reference in ("first", "wait"):
             parser.error("constant references do not use a model or aliases")
         out = root / args.run
         check(not out.exists(), "choose a new run name")

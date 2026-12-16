@@ -51,6 +51,8 @@
 
 ## 合成ベンチ
 
+`bench --factor NAME` はゲーム別 `factors.json` の1条件だけを適用する。例: `{"short":{"event":"match","field":"question","value":"Which shape do you see?"}}`。変更対象は質問 `question`、全候補の説明 `criteria`、直前操作の有無 `rememberAction` のいずれか。`--aliases` や `--reference` とは併用不可。元のケースを固定し、変更内容は結果の `factor` に記録する。
+
 `bench --aliases` は公開された文字列を `decision.json` の `values` で置換する比較条件。`compare --save` は候補側の `vs-<baseline>.json` に差分を保存する（上書き不可）。
 
 ```sh
