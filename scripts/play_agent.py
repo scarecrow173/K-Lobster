@@ -274,6 +274,14 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
     trial = dict(trial, players={r: dict(p, motive=motives[trial["team"][r]]) for r, p in trial["players"].items()})
     local = LocalModel(args.port, args.model)
     runtime = local.describe() if args.brain == "local" else {"weights": "Worker"}
+    losses = {}
+    if 'KL_ATTENTION_LOSS' in os.environ or 'KL_MOTOR_LOSS' in os.environ:
+        if args.decision != 'choice' or args.observation != 'data' or args.encoding != 'raw':
+            raise ValueError('loss simulation requires raw data choice')
+        losses = dict(attention_loss=play_choice.loss_probability('attention', float(os.getenv('KL_ATTENTION_LOSS', '0'))),
+                      motor_loss=play_choice.loss_probability('motor', float(os.getenv('KL_MOTOR_LOSS', '0'))),
+                      seed=int(os.getenv('KL_LOSS_SEED', '0')))
+        runtime['losses'] = losses
     choice_port = args.choice_port or args.port
     scorer = None
     if args.decider:
@@ -468,7 +476,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                 choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan, scorer, warmup=warmup,
                                                    strategic=() if args.intent_memory else strategic,
                                                    intent_events=strategic if args.intent_memory else (),
-                                                   upper=partial(play_choice.classify, args.port))
+                                                   upper=partial(play_choice.classify, args.port), **losses)
                 if args.prewarm_decider:
                     choice.warmup_lead = 0.25
                 playing.callback(choice.close)

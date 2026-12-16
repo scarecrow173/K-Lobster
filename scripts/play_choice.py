@@ -1,4 +1,5 @@
 """Score a closed action set with one constrained token, without generating a plan."""
+import hashlib
 import json
 import math
 import string
@@ -62,16 +63,40 @@ def warm_choice(port):
                                 criteria={"A": "first", "B": "second"}))
 
 
+def loss_probability(name, value):
+    if type(value) not in (int, float) or not 0 <= value <= 1 or not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite probability in [0, 1]")
+    return float(value)
+
+
+def loss_draw(seed, seat, event, elapsed, stage):
+    if type(elapsed) is float and elapsed.is_integer():
+        elapsed = int(elapsed)
+    try:
+        key = json.dumps([seed, seat, event, elapsed, stage], ensure_ascii=False,
+                         separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("loss draws require JSON-serializable finite keys") from exc
+    digest = hashlib.sha256(key.encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], "big") / 2**64
+
+
 class ChoiceRuntime:
     """One strategy per seat. A real-time turn cannot borrow time from later inputs."""
 
     warmup_lead = 0.55
 
-    def __init__(self, port, rules, realtime, plan, scorer=None, warmup=None, strategic=(), upper=None, intent_events=()):
+    def __init__(self, port, rules, realtime, plan, scorer=None, warmup=None, strategic=(), upper=None, intent_events=(),
+                 *, attention_loss=0.0, motor_loss=0.0, seed=0):
         if strategic and not upper:
             raise ValueError("strategic decisions require an upper scorer")
         if frozenset(strategic) & frozenset(intent_events):
             raise ValueError("strategic and intent events must not overlap")
+        if type(seed) is not int:
+            raise ValueError("seed must be an integer")
+        self.attention_loss = loss_probability("attention_loss", attention_loss)
+        self.motor_loss = loss_probability("motor_loss", motor_loss)
+        self.seed = seed
         self.scorer = scorer or partial(classify, port)
         self.upper = upper
         self.strategic = frozenset(strategic)
@@ -102,9 +127,19 @@ class ChoiceRuntime:
                 future.result()
         self.updates.clear()
 
+    def loss_hit(self, rate, request, stage):
+        return rate > 0 and loss_draw(self.seed, request.get("role"), request.get("event"),
+                                      request["view"]["elapsed"], stage) < rate
+
     def act(self, request, history):
         role = request["role"]
         view = request["view"]
+        perceived = request
+        attention_miss = bool(view.get("ping")) and self.loss_hit(self.attention_loss, request, "attention")
+        if attention_miss:
+            perceived_view = dict(view)
+            perceived_view.pop("ping", None)
+            perceived = dict(request, view=perceived_view)
         at = view["elapsed"]
         warmed = False
         if self.realtime:
@@ -124,7 +159,7 @@ class ChoiceRuntime:
                     self.plans[role] = update
         refresh = request.get("replan") and role not in self.updates
         if refresh and not self.realtime:
-            self.plans[role] = self.plan(role, request, history[-4:])
+            self.plans[role] = self.plan(role, perceived, history[-4:])
         strategy = self.plans[role]
         use_intent = bool(self.intent_events) and request["event"] in self.intent_events
         if self.intent_events and not use_intent:
@@ -140,7 +175,7 @@ class ChoiceRuntime:
                 if deadline is not None and time.monotonic() >= deadline:
                     return None
                 scorer = self.upper if strategic else self.scorer
-                return scorer(self.rules, strategy, request)
+                return scorer(self.rules, strategy, perceived)
             job = (self.deliberation if strategic else self.scoring).submit(score)
             try:
                 probs = job.result(timeout=max(0, deadline - time.monotonic()) if self.realtime else None)
@@ -149,20 +184,33 @@ class ChoiceRuntime:
                     job.result()
                 job.cancel()
         now = time.monotonic()
-        if probs is not None and (set(probs) != set(request["actions"])
+        if probs is not None and (set(probs) != set(perceived["actions"])
                                   or not all(type(p) in (int, float) and 0 <= p <= 1 for p in probs.values())
                                   or not math.isclose(sum(probs.values()), 1, abs_tol=1e-5)):
             raise ValueError("invalid action distribution")
         missed = self.realtime and (probs is None or now > deadline)
-        if missed and "Wait" not in request["actions"]:
+        if missed and "Wait" not in perceived["actions"]:
             raise TimeoutError("missed input without a legal Wait")
-        action = "Wait" if missed else max(probs, key=probs.get)
+        intended = "Wait" if missed else max(probs, key=probs.get)
+        confidence = None if missed else probs[intended]
+        action = intended
+        motor_miss = (not missed and intended != "Wait" and "Wait" in perceived["actions"]
+                      and self.loss_hit(self.motor_loss, request, "motor"))
+        if motor_miss:
+            action = "Wait"
         if refresh and self.realtime:
-            self.updates[role] = (request.get("epoch"), self.pool.submit(self.plan, role, request, history[-4:]))
-        return dict(**request, action=action, strategy=strategy, probabilities=probs,
-                    decisionTier="intent" if use_intent else "strategic" if strategic else "reflex",
-                    confidence=None if missed else probs[action], missedDeadline=missed,
-                    pendingStrategies=pending,
-                    startLagSeconds=round(start - self.origin - at, 4) if self.realtime else None,
-                    deadlineCause=("lateStart" if expired else "scoring") if missed else None,
-                    inferenceSeconds=round(now - start, 4), prewarmed=warmed)
+            self.updates[role] = (perceived.get("epoch"), self.pool.submit(self.plan, role, perceived, history[-4:]))
+        result = dict(**perceived, action=action, strategy=strategy, probabilities=probs,
+                      decisionTier="intent" if use_intent else "strategic" if strategic else "reflex",
+                      confidence=confidence, missedDeadline=missed,
+                      pendingStrategies=pending,
+                      startLagSeconds=round(start - self.origin - at, 4) if self.realtime else None,
+                      deadlineCause=("lateStart" if expired else "scoring") if missed else None,
+                      inferenceSeconds=round(now - start, 4), prewarmed=warmed)
+        if self.attention_loss:
+            result["attentionMiss"] = attention_miss
+        if self.motor_loss:
+            result["motorMiss"] = motor_miss
+        if motor_miss:
+            result["intendedAction"] = intended
+        return result
