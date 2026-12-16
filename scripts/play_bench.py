@@ -9,9 +9,11 @@ from collections import Counter, defaultdict
 from contextlib import closing
 from pathlib import Path
 
+import play_choice
 import play_contract
 import play_decider
 import play_nanojev
+from play_agent import LocalModel
 
 
 MODES = ("bench-doctor", "evaluate-harness", "bench", "compare")
@@ -103,7 +105,18 @@ def validate_factor(cases, factor):
               and any(c["rememberAction"] != value for c in matches), "expected a history toggle")
 
 
-def measure(cases, score, blind=False, aliases=None, factor=None):
+def draw_action(actions, probabilities, seed, step):
+    # Common draw for paired motives; never use the condition or evaluation label.
+    draw = int(digest([seed, step])[:13], 16) / 2**52 * sum(probabilities.values())
+    for action in actions:
+        draw -= probabilities[action]
+        if draw < 0:
+            return action
+    return next(a for a in reversed(actions) if probabilities[a] > 0)
+
+
+def measure(cases, score, blind=False, aliases=None, factor=None, *, strategic=(), upper=None,
+            rules="", sample=None, seed=None):
     rows = []
     history = {}
     for case in cases:
@@ -130,15 +143,20 @@ def measure(cases, score, blind=False, aliases=None, factor=None):
         seat = (case["step"].split("/")[0], case["condition"], request["role"])
         if seat in history and remember:
             strategy["previousAction"] = history[seat]
+        deliberate = request["event"] in strategic
+        use_upper = deliberate and upper is not None
+        sampled = sample == "all" or (sample == "strategic" and deliberate)
         start = time.perf_counter()
-        probs = score("", strategy, request)
+        probs = (upper if use_upper else score)(rules, strategy, request)
         ms = 1000 * (time.perf_counter() - start)
         check(isinstance(probs, dict) and set(probs) == set(request["actions"])
               and all(type(p) in (int, float) and 0 <= p <= 1 for p in probs.values())
               and math.isclose(sum(probs.values()), 1, abs_tol=1e-5), f"{case['id']}: invalid probabilities")
-        selected = max(request["actions"], key=probs.get)
+        selected = (draw_action(request["actions"], probs, seed, case["step"]) if sampled
+                    else max(request["actions"], key=probs.get))
         history[seat] = selected
         rows.append(dict(**case, sentView=request["view"], sentStrategy=strategy, selected=selected,
+                         scorer="upper" if use_upper else "lower", sampled=sampled,
                          probabilities=probs, ms=ms))
     return rows
 
@@ -331,6 +349,19 @@ def run(folder, spec, cases, args):
         policy = experiments(folder, cases)[args.experiment]
         protocol = digest([protocol, args.experiment, policy])
     factor = None
+    strategic = []
+    upper = None
+    upper_model = None
+    rules = ""
+    if args.split_decisions or args.sample == "strategic":
+        strategic = play_contract.strategic_events(folder, play_contract.read(folder / "config.json")["roles"])
+        check(any(c["request"]["event"] in strategic for c in cases), "no strategic benchmark cases")
+    if args.split_decisions:
+        upper_model = LocalModel(args.port, "local").describe()
+        rules = (folder / "agent.txt").read_text(encoding="utf-8")
+
+        def upper(rules, strategy, request):
+            return play_choice.classify(args.port, rules, strategy, request)
     if args.factor:
         factors = play_contract.read(folder / "factors.json")
         check(args.factor in factors, "unknown factor")
@@ -347,11 +378,13 @@ def run(folder, spec, cases, args):
         env = bundle.parent / "d3" if bundle.name.startswith("d3-") else bundle
         with closing(play_nanojev.ChoiceProcess(env, play_decider.__file__, bundle / "model")) as process:
             aliases = play_contract.load(folder, play_contract.read(folder / "config.json")["roles"]) if args.aliases else None
-            rows = measure(cases, process.score, blind=args.reference == "blind", aliases=aliases, factor=factor)
+            rows = measure(cases, process.score, blind=args.reference == "blind", aliases=aliases, factor=factor,
+                           strategic=strategic, upper=upper, rules=rules, sample=args.sample, seed=args.draw_seed)
     code = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in map(Path, (__file__, play_nanojev.__file__, play_decider.__file__))}
+            for p in map(Path, (__file__, play_nanojev.__file__, play_decider.__file__, play_choice.__file__))}
     return dict(version=1, protocol=protocol, hashes=hashes, code=code,
                 experimentName=args.experiment, experiment=policy, orderSeed=args.order_seed,
+                upperModel=upper_model, strategicEvents=strategic, sample=args.sample, drawSeed=args.draw_seed,
                 hypothesis=policy["hypothesis"] if policy else spec["hypothesis"],
                 factorName=args.factor, factor=factor,
                 split=spec["split"], model=model, reference=args.reference, aliases=args.aliases, metrics=metrics(rows),
@@ -374,6 +407,10 @@ def main(argv):
         variant.add_argument("--aliases", action="store_true")
         variant.add_argument("--reference", choices=REFERENCES)
         variant.add_argument("--factor")
+        variant.add_argument("--split-decisions", action="store_true")
+        variant.add_argument("--sample", choices=("all", "strategic"))
+        parser.add_argument("--draw-seed", type=int)
+        parser.add_argument("--port", type=int, default=18087)
         parser.add_argument("--decider", type=Path)
     args = parser.parse_args(argv[1:])
     if not play_contract.names([getattr(args, k, "none") for k in ("game", "run", "baseline")]):
@@ -409,6 +446,8 @@ def main(argv):
         if mode == "evaluate-harness":
             print(json.dumps(harness(cases)))
             return
+        if bool(args.sample) != (args.draw_seed is not None):
+            parser.error("--sample and --draw-seed must be used together")
         if args.decider and args.reference in ("first", "wait"):
             parser.error("constant references do not use a model or aliases")
         out = root / args.run

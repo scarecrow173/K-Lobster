@@ -31,6 +31,31 @@ from playtest import PRESETS, live, live_report, plan, replay, resolve_preset, s
 
 
 class PlaytestTest(unittest.TestCase):
+    def test_benchmark_split_and_sampling_keep_reflex_inputs_fixed(self):
+        folder = Path("games/tandem-rails/playtest")
+        _, cases = play_bench.suite(folder)
+        events = play_contract.strategic_events(folder, ["Front", "Rear"])
+        lower = play_bench.reference("first")
+        upper = play_bench.reference("wait")
+        rows = play_bench.measure(cases, lower, strategic=events, upper=upper)
+        for row in rows:
+            strategic = row["request"]["event"] in ("vote", "choose")
+            self.assertEqual(row["scorer"] == "upper", strategic)
+            self.assertEqual(row["selected"] == "Wait", strategic)
+
+        def uniform(rules, strategy, request):
+            return {a: 1 / len(request["actions"]) for a in request["actions"]}
+
+        sampled = play_bench.measure(cases, uniform, strategic=events, sample="strategic", seed=0)
+        picks = {}
+        for row in sampled:
+            if row["request"]["event"] in events:
+                self.assertTrue(row["sampled"])
+                self.assertEqual(picks.setdefault(row["step"], row["selected"]), row["selected"])
+            else:
+                self.assertFalse(row["sampled"])
+                self.assertEqual(row["selected"], row["request"]["actions"][0])
+
     def test_persona_priorities_leave_controls_untouched(self):
         folder = Path("games/tandem-rails/playtest")
         _, cases = play_bench.suite(folder)
