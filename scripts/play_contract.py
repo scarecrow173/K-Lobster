@@ -67,6 +67,16 @@ def load(folder, roles):
     return events
 
 
+def strategic_events(folder, roles):
+    events = load(folder, roles)
+    data = read(folder / "routing.json")
+    keys = data.get("strategic") if isinstance(data, dict) else None
+    if (not isinstance(keys, list) or not names(keys) or len(set(keys)) != len(keys)
+            or not set(keys) < set(events) or set(data) != {"strategic"}):
+        raise ValueError("routing.json: strategic must name a nonempty proper subset of decision events")
+    return keys
+
+
 def doctor(folder, config, presets, plan):
     roles, personas = config["roles"], config["personas"]
     if (not isinstance(roles, list) or not isinstance(personas, list) or not names(roles) or not names(personas)
@@ -90,6 +100,8 @@ def doctor(folder, config, presets, plan):
         if not file.is_relative_to(folder.parent.resolve()) or not file.is_file():
             raise ValueError(f"missing or non-game source: {path}")
     events = load(folder, roles)
+    if (folder / "routing.json").is_file():
+        strategic_events(folder, roles)
     if {e["role"] for e in events.values()} != set(roles):
         raise ValueError("define at least one event per seat")
     ids = [t["id"] for t in plan(folder, config)]

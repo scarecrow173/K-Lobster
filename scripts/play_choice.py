@@ -67,8 +67,12 @@ class ChoiceRuntime:
 
     warmup_lead = 0.55
 
-    def __init__(self, port, rules, realtime, plan, scorer=None, warmup=None):
+    def __init__(self, port, rules, realtime, plan, scorer=None, warmup=None, strategic=(), upper=None):
+        if strategic and not upper:
+            raise ValueError("strategic decisions require an upper scorer")
         self.scorer = scorer or partial(classify, port)
+        self.upper = upper
+        self.strategic = frozenset(strategic)
         self.warmup = warmup
         self.rules = rules
         self.realtime = realtime
@@ -77,6 +81,7 @@ class ChoiceRuntime:
         self.updates = {}
         self.pool = ThreadPoolExecutor()
         self.scoring = ThreadPoolExecutor(max_workers=1)
+        self.deliberation = ThreadPoolExecutor(max_workers=1) if self.strategic else None
         self.origin = None
 
     def start(self, roles):
@@ -86,6 +91,8 @@ class ChoiceRuntime:
 
     def close(self):
         self.scoring.shutdown(wait=True, cancel_futures=True)
+        if self.deliberation:
+            self.deliberation.shutdown(wait=True, cancel_futures=True)
         self.pool.shutdown(wait=True, cancel_futures=True)
         for _, future in self.updates.values():
             if not future.cancelled():
@@ -121,12 +128,14 @@ class ChoiceRuntime:
         deadline = self.origin + at + request["budget"] if self.realtime else None
         expired = self.realtime and start >= deadline
         probs = None
+        strategic = request["event"] in self.strategic if self.strategic else False
         if not expired:
             def score():
                 if deadline is not None and time.monotonic() >= deadline:
                     return None
-                return self.scorer(self.rules, strategy, request)
-            job = self.scoring.submit(score)
+                scorer = self.upper if strategic else self.scorer
+                return scorer(self.rules, strategy, request)
+            job = (self.deliberation if strategic else self.scoring).submit(score)
             try:
                 probs = job.result(timeout=max(0, deadline - time.monotonic()) if self.realtime else None)
             except TimeoutError:
@@ -145,6 +154,7 @@ class ChoiceRuntime:
         if refresh and self.realtime:
             self.updates[role] = (request.get("epoch"), self.pool.submit(self.plan, role, request, history[-4:]))
         return dict(**request, action=action, strategy=strategy, probabilities=probs,
+                    decisionTier="strategic" if strategic else "reflex",
                     confidence=None if missed else probs[action], missedDeadline=missed,
                     pendingStrategies=pending,
                     startLagSeconds=round(start - self.origin - at, 4) if self.realtime else None,

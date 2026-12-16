@@ -379,6 +379,7 @@ def main():
     parser.add_argument("--defer-assessment", action="store_true", help="stop after local gameplay and event notes; rerun without flag to assess")
     parser.add_argument("--prewarm-choice", action="store_true")
     parser.add_argument("--prewarm-decider", action="store_true")
+    parser.add_argument("--split-decisions", action="store_true")
     models = parser.add_mutually_exclusive_group()
     models.add_argument("--nanojev", type=Path, help="local NanoJev unified-games-v1 bundle with venv")
     models.add_argument("--openjev", type=Path, help="OpenJev bundle with model and venv")
@@ -429,6 +430,8 @@ def main():
     if (args.mode == "agent" and args.decision == "choice" and args.choice_port is None
             and not (args.nanojev or args.openjev or args.decider or args.prewarm_choice)):
         args.decider = Path("build/deciders/d3-lite")
+    if args.split_decisions and not (args.mode == "agent" and args.brain == "local" and args.decision == "choice" and args.decider and args.encoding == "raw"):
+        parser.error("--split-decisions requires a local hierarchical raw decider")
     if args.prewarm_decider and (not args.decider or not args.decider.name.startswith("d3-") or args.clock != "realtime"):
         parser.error("--prewarm-decider requires a realtime D3 bundle")
     if args.defer_assessment and (args.mode != "agent" or args.brain != "local" or args.decision != "choice" or args.baseline):

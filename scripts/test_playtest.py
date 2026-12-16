@@ -842,6 +842,64 @@ class PlaytestTest(unittest.TestCase):
         self.assertFalse(third["missedDeadline"])
         self.assertEqual(["first", "third"], calls)
 
+    def test_split_decisions_route_strategic_events_to_upper(self):
+        calls = []
+
+        def reflex(rules, strategy, request):
+            calls.append(("reflex", request["event"]))
+            return {"Wait": 1.0, "Go": 0.0}
+
+        def upper(rules, strategy, request):
+            calls.append(("upper", request["event"]))
+            return {"Wait": 0.0, "Go": 1.0}
+
+        runtime = ChoiceRuntime(0, "rules", False, lambda *args: "goal", reflex,
+                                strategic=["think"], upper=upper)
+        self.addCleanup(runtime.close)
+        runtime.start(["seat"])
+        base = dict(role="seat", view={"elapsed": 1}, actions=["Go", "Wait"])
+        strategic = runtime.act(dict(base, event="think"), [])
+        reflex_turn = runtime.act(dict(base, event="react"), [])
+        self.assertEqual([("upper", "think"), ("reflex", "react")], calls)
+        self.assertEqual("Go", strategic["action"])
+        self.assertEqual("strategic", strategic["decisionTier"])
+        self.assertEqual("Wait", reflex_turn["action"])
+        self.assertEqual("reflex", reflex_turn["decisionTier"])
+        with self.assertRaisesRegex(ValueError, "upper scorer"):
+            ChoiceRuntime(0, "rules", False, lambda *args: "goal", reflex, strategic=["think"])
+
+    def test_split_decisions_upper_timeout_does_not_block_reflex(self):
+        entered, release = Event(), Event()
+        calls = []
+
+        def upper(rules, strategy, request):
+            entered.set()
+            release.wait(2)
+            return {"Wait": 0.0, "Go": 1.0}
+
+        def reflex(rules, strategy, request):
+            calls.append(request["event"])
+            return {"Wait": 0.0, "Go": 1.0}
+
+        runtime = ChoiceRuntime(0, "rules", True, lambda *args: "goal", reflex,
+                                strategic=["think"], upper=upper)
+        runtime.start(["seat"])
+        base = dict(role="seat", actions=["Go", "Wait"])
+        try:
+            first = runtime.act(dict(base, event="think", view={"elapsed": 0}, budget=0.25), [])
+            self.assertTrue(entered.is_set())
+            self.assertEqual("strategic", first["decisionTier"])
+            self.assertTrue(first["missedDeadline"])
+            self.assertEqual("scoring", first["deadlineCause"])
+            second = runtime.act(dict(base, event="react", view={"elapsed": 0.27}, budget=0.5), [])
+            self.assertEqual("reflex", second["decisionTier"])
+            self.assertFalse(second["missedDeadline"])
+            self.assertEqual("Go", second["action"])
+            self.assertEqual(["react"], calls)
+        finally:
+            release.set()
+            runtime.close()
+
     def test_cli_rejects_multiple_choice_models(self):
         script = Path(__file__).with_name("playtest.py")
         result = subprocess.run(

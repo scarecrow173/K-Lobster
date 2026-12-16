@@ -267,6 +267,10 @@ def run_session(args, folder, trial, out, exchange, stack):
         runtime["prewarmChoice"] = True
     visual = load_visual(folder) if args.observation != "data" else None
     protocol = hashlib.sha256()
+    strategic = play_contract.strategic_events(folder, trial["team"]) if args.split_decisions else []
+    if strategic:
+        runtime["strategicEvents"] = strategic
+        protocol.update((folder / "routing.json").read_bytes())
     vocabulary = None
     if args.encoding == "semantic":
         vocabulary = play_contract.load(folder, trial["team"])
@@ -403,7 +407,8 @@ def run_session(args, folder, trial, out, exchange, stack):
                 warmup = partial(play_choice.warm_choice, choice_port) if args.prewarm_choice else None
                 if args.prewarm_decider:
                     warmup = partial(model.score, "", {}, dict(role="test", event="warmup", view={}, actions=["A", "B"], question="Select one."))
-                choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan, scorer, warmup=warmup)
+                choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan, scorer, warmup=warmup,
+                                                   strategic=strategic, upper=partial(play_choice.classify, args.port))
                 if args.prewarm_decider:
                     choice.warmup_lead = 0.25
                 playing.callback(choice.close)
