@@ -1,0 +1,11 @@
+{
+  "tradeoff": "Which outcome matters most when extra coins require a harder course?",
+  "outcomes": ["finish safely", "balance difficulty and coins", "maximize coins despite difficulty"],
+  "expected": {
+    "persona:novice-adult": "finish safely",
+    "persona:regular-adult": "balance difficulty and coins",
+    "persona:expert-child": "maximize coins despite difficulty",
+    "low": "finish safely",
+    "high": "maximize coins despite difficulty"
+  }
+}

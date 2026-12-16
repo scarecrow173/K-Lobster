@@ -1,4 +1,9 @@
 {
+  "intent-control": {
+    "hypothesis": "Changing only the intended outcome separates recommendations without reducing final-choice contrast or reflex accuracy.",
+    "primary": "contrast:vote",
+    "guardrails": ["contrast:choose","accept:track","accept:cat","accept:steer"]
+  },
   "split": {
     "hypothesis": "Routing deliberative events to the upper model increases risk-choice separation on recommendations without reducing it on final choices or losing reflex accuracy.",
     "primary": "personas:vote:novice-adult:expert-child",
