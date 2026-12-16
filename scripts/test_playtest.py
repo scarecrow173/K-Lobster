@@ -19,6 +19,7 @@ from unittest.mock import AsyncMock, patch
 
 from PIL import Image
 
+import play_bench
 import play_contract
 import playtest
 from play_agent import TEXT, compare, load_visual, obj, validate, visual_input
@@ -30,6 +31,34 @@ from playtest import PRESETS, live, live_report, plan, replay, resolve_preset, s
 
 
 class PlaytestTest(unittest.TestCase):
+    def test_benchmark_template_regression_and_pairing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp) / "playtest"
+            (folder.parent / "phase.toml").touch()
+            play_contract.init(folder)
+            spec, cases = play_bench.suite(folder)
+
+            def sample(kind):
+                rows = play_bench.measure(cases, play_bench.reference(kind))
+                return dict(protocol="v1", rows=rows, traceHash=play_bench.digest(rows))
+
+            first, wait = sample("first"), sample("wait")
+            self.assertEqual(play_bench.compare(first, first)["verdict"], "INCONCLUSIVE")
+            self.assertEqual(play_bench.compare(wait, first)["verdict"], "PASS")
+            self.assertEqual(play_bench.compare(first, wait)["verdict"], "FAIL")
+            with self.assertRaisesRegex(ValueError, "different benchmark"):
+                play_bench.compare(first, dict(wait, protocol="v2"))
+            wait["rows"].reverse()
+            with self.assertRaisesRegex(ValueError, "corrupt"):
+                play_bench.compare(first, wait)
+            wait["traceHash"] = play_bench.digest(wait["rows"])
+            with self.assertRaisesRegex(ValueError, "unmatched"):
+                play_bench.compare(first, wait)
+            spec["scenarios"]["switch"]["steps"][0]["view"]["answer"] = "Circle"
+            (folder / "benchmark.json").write_text(json.dumps(spec), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "public view"):
+                play_bench.suite(folder)
+
     def make_fixture(self, root: Path):
         folder = root / "playtest"
         folder.mkdir()

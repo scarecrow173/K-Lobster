@@ -10,6 +10,10 @@ description: K-Lobster で新しいゲームの Agentic Playtest を導入し、
 
 体験評価は `agent` を使う。`replay` と Studio の `specs` / `seat` は固定ルールの AutoPlay。Worker が感想を書いても自律操作として数えない。
 
+## ベンチ
+
+[ゲーム別アダプターの作り方](ADAPTER.md) の benchmark.json を使う。改善前に bench-doctor と evaluate-harness を実行し、bench で基準を保存。変更後は新しい名前で再測定して compare で比較する。
+
 ## 自律プレイ（Lune・ローカル推論）
 
 1. llama.cpp の `llama-server -m Qwen3-4B-Q4_K_M.gguf --alias local --host 127.0.0.1 --port 18087 -ngl 99 -c 16384 -np 1 --jinja --reasoning off` を別ターミナルで起動する。モデルと実行ファイルは別途用意する。接続はループバック限定。推論に失敗しても固定操作に切り替えない。

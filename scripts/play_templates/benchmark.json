@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "split": "development",
+  "hypothesis": "The player can match both shapes after a change of symbol.",
+  "scenarios": {
+    "switch": {"personas":["first"], "rememberAction":true, "steps":[
+      {"event":"match","view":{"symbol":"Circle"},"accept":["Circle"]},
+      {"event":"match","view":{"symbol":"Square"},"accept":["Square"]}
+    ]}
+  }
+}

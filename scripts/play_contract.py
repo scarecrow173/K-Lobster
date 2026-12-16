@@ -31,6 +31,7 @@ def init(folder):
         "Example only. Match each visible symbol to earn one point. Two points clear the round. "
         "Wait skips a turn.\n", encoding="utf-8")
     shutil.copyfile(Path(__file__).with_name("play_templates") / "agent.luau", folder / "agent.luau")
+    shutil.copyfile(Path(__file__).with_name("play_templates") / "benchmark.json", folder / "benchmark.json")
 
 
 def names(values):

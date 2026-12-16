@@ -1,0 +1,270 @@
+"""Paused development probes. Only public observations cross the scorer boundary."""
+import argparse
+import hashlib
+import json
+import math
+import statistics
+import time
+from collections import Counter, defaultdict
+from contextlib import closing
+from pathlib import Path
+
+import play_contract
+import play_decider
+import play_nanojev
+
+
+MODES = ("bench-doctor", "evaluate-harness", "bench", "compare")
+REFERENCES = ("first", "wait", "blind")
+
+
+def digest(value):
+    # Object order matters: it determines candidate and prompt order.
+    return hashlib.sha256(json.dumps(value, ensure_ascii=False, allow_nan=False).encode()).hexdigest()
+
+
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def suite(folder):
+    spec = play_contract.read(folder / "benchmark.json")
+    config = play_contract.read(folder / "config.json")
+    events = play_contract.load(folder, config["roles"])
+    motives = play_contract.read(folder / "motives.json")
+    check(isinstance(spec, dict) and spec.keys() <= {"version", "split", "hypothesis", "scenarios", "contrast"}
+          and spec.get("version") == 1 and spec.get("split") == "development"
+          and play_contract.text(spec.get("hypothesis")), "expected v1 development benchmark and hypothesis")
+    scenarios = spec.get("scenarios")
+    check(isinstance(scenarios, dict) and play_contract.names(scenarios), "expected named scenarios")
+    contrast = spec.get("contrast", {})
+    if "contrast" in spec:
+        check(isinstance(contrast, dict) and set(contrast) == {"low", "high"}
+              and all(map(play_contract.text, contrast.values())) and contrast["low"] != contrast["high"],
+              "contrast requires distinct low/high goals")
+    cases = []
+    for name, scenario in scenarios.items():
+        check(isinstance(scenario, dict) and scenario.keys() <= {"steps", "personas", "rememberAction"}
+              and type(scenario.get("rememberAction", False)) is bool
+              and isinstance(scenario.get("steps"), list) and scenario["steps"], f"{name}: expected steps")
+        people = scenario.get("personas", config["personas"])
+        check(isinstance(people, list) and play_contract.names(people) and len(set(people)) == len(people)
+              and all(p in config["personas"] and play_contract.text(motives.get(p)) for p in people),
+              f"{name}: invalid personas")
+        for index, step in enumerate(scenario["steps"]):
+            key = f"{name}/{index}"
+            check(isinstance(step, dict) and set(step) in ({"event", "view", "accept"}, {"event", "view", "target"})
+                  and play_contract.text(step["event"]) and step["event"] in events, f"{key}: invalid step")
+            event = events[step["event"]]
+            view = step["view"]
+            check(isinstance(view, dict) and view and view.keys() <= event["fields"].keys()
+                  and not view.keys() & {"role", "event", "strategy"}, f"{key}: invalid public view")
+            actions = list(event["actions"])
+            if "accept" in step:
+                allowed = step["accept"]
+                check(isinstance(allowed, list) and play_contract.names(allowed)
+                      and set(allowed) < set(actions), f"{key}: invalid acceptable actions")
+            else:
+                check(contrast and step["target"] in actions, f"{key}: expected target action and contrast")
+            request = dict(role=event["role"], event=step["event"], view=view, actions=actions,
+                           question=event["question"], criteria=event["actions"])
+            goals = [(f"persona:{p}", motives[p]) for p in people] + list(contrast.items())
+            for label, objective in goals:
+                cases.append(dict(id=f"{key}/{label}", step=key, condition=label, request=request,
+                                  strategy={"objective": objective}, rememberAction=scenario.get("rememberAction", False),
+                                  judge={k: step[k] for k in ("target", "accept") if k in step}))
+    digest(cases)
+    return spec, cases
+
+
+def measure(cases, score, blind=False, aliases=None):
+    rows = []
+    history = {}
+    for case in cases:
+        request = case["request"]
+        if aliases:
+            mappings = aliases[request["event"]].get("values", {})
+            view = {k: mappings.get(k, {}).get(v, v) if isinstance(v, str) else v
+                    for k, v in request["view"].items()}
+            request = dict(request, view=view)
+        seat = (case["step"].split("/")[0], case["condition"], request["role"])
+        strategy = {} if blind else dict(case["strategy"])
+        if seat in history and case["rememberAction"]:
+            strategy["previousAction"] = history[seat]
+        start = time.perf_counter()
+        probs = score("", strategy, request)
+        ms = 1000 * (time.perf_counter() - start)
+        check(isinstance(probs, dict) and set(probs) == set(request["actions"])
+              and all(type(p) in (int, float) and 0 <= p <= 1 for p in probs.values())
+              and math.isclose(sum(probs.values()), 1, abs_tol=1e-5), f"{case['id']}: invalid probabilities")
+        selected = max(request["actions"], key=probs.get)
+        history[seat] = selected
+        rows.append(dict(**case, sentView=request["view"], sentStrategy=strategy, selected=selected,
+                         probabilities=probs, ms=ms))
+    return rows
+
+
+def reference(kind):
+    def score(rules, strategy, request):
+        actions = request["actions"]
+        selected = "Wait" if kind == "wait" else actions[0]
+        return {action: int(action == selected) for action in actions}
+    return score
+
+
+def metrics(rows):
+    scores = {}
+    groups = defaultdict(dict)
+    choices = defaultdict(Counter)
+    for row in rows:
+        judge = row["judge"]
+        if "accept" in judge:
+            scores[row["id"]] = int(row["selected"] in judge["accept"])
+        else:
+            groups[row["step"]][row["condition"]] = row
+            if row["condition"].startswith("persona:"):
+                choices[row["condition"]][row["selected"]] += 1
+    effects = {}
+    for key, group in groups.items():
+        low, high = group["low"], group["high"]
+        target = low["judge"]["target"]
+        effects[key] = dict(choiceDelta=int(high["selected"] == target) - int(low["selected"] == target),
+                            probabilityDelta=high["probabilities"][target] - low["probabilities"][target],
+                            distinctPersonaChoices=len({r["selected"] for k, r in group.items()
+                                                        if k.startswith("persona:")}))
+    times = sorted(r["ms"] for r in rows)
+    deltas = [e["choiceDelta"] for e in effects.values()]
+    return dict(turns=len(rows), accepted=sum(scores.values()), checked=len(scores), exact=scores,
+                goalEffect=statistics.mean(deltas) if deltas else None, effects=effects,
+                personaChoices=dict(choices), medianMs=statistics.median(times),
+                p95Ms=times[math.ceil(len(times) * 0.95) - 1])
+
+
+def compare(before, after):
+    check(before["protocol"] == after["protocol"], "different benchmark inputs or game; remeasure baseline")
+    for run in (before, after):
+        check(digest(run["rows"]) == run["traceHash"], "corrupt benchmark trace")
+    left, right = before["rows"], after["rows"]
+    check(len(left) == len(right) and all(a["id"] == b["id"] and a["request"] == b["request"]
+          and a["strategy"] == b["strategy"] and a["judge"] == b["judge"] for a, b in zip(left, right)),
+          "unmatched observations, goals or labels")
+    a, b = metrics(left), metrics(right)
+    changes = {k: b["exact"][k] - v for k, v in a["exact"].items()}
+    directional = {k: b["effects"][k]["choiceDelta"] - v["choiceDelta"] for k, v in a["effects"].items()}
+    # A strict finite-suite gate, not a statistical claim about unseen players.
+    losses = [k for k, d in changes.items() if d < 0]
+    gains = [k for k, d in changes.items() if d > 0]
+    primary = list((directional or changes).values())
+    verdict = "INCONCLUSIVE"
+    if losses or any(d < 0 for d in primary):
+        verdict = "FAIL"
+    elif any(d > 0 for d in primary):
+        verdict = "PASS"
+    return dict(verdict=verdict, gained=gains, lost=losses, pairedEffectChanges=directional,
+                acceptedBefore=a["accepted"], acceptedAfter=b["accepted"], checked=a["checked"],
+                targetProbabilityChanges={k: b["effects"][k]["probabilityDelta"] - v["probabilityDelta"]
+                                          for k, v in a["effects"].items()},
+                changedChoices=sum(x["selected"] != y["selected"] for x, y in zip(left, right)),
+                p95DeltaMs=b["p95Ms"] - a["p95Ms"])
+
+
+def harness(cases):
+    # Evaluator-only positive control; the model transport never receives the oracle.
+    good = []
+    for case in cases:
+        judge, actions = case["judge"], case["request"]["actions"]
+        if "accept" in judge:
+            pick = judge["accept"][0]
+        else:
+            target = judge["target"]
+            pick = target if case["condition"] == "high" else next(a for a in actions if a != target)
+        good.append(dict(**case, selected=pick, probabilities={a: int(a == pick) for a in actions}, ms=0))
+    control = dict(protocol="control", rows=good, traceHash=digest(good))
+    checks = {}
+    for kind in ("first", "wait"):
+        if kind == "wait" and not all("Wait" in c["request"]["actions"] for c in cases):
+            continue
+        rows = measure(cases, reference(kind))
+        checks[kind] = compare(control, dict(protocol="control", rows=rows, traceHash=digest(rows)))["verdict"]
+    check("FAIL" in checks.values(), "suite cannot detect a constant-policy regression")
+    check(compare(control, control)["verdict"] == "INCONCLUSIVE", "identical traces counted as improvement")
+    return dict(status="PASS", detectedRegressions=checks)
+
+
+def run(folder, spec, cases, args):
+    paths = [folder / name for name in ("benchmark.json", "decision.json", "config.json", "motives.json",
+                                        "agent.luau", "agent.txt")]
+    paths += [folder / name for name in play_contract.read(folder / "config.json")["sources"]]
+    hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+    protocol = digest([hashes, cases])
+    if args.reference in ("first", "wait"):
+        rows = measure(cases, reference(args.reference))
+        model = None
+    else:
+        bundle = args.decider or Path("build/deciders/d3-lite")
+        meta = play_contract.read(bundle / "model.verify.json")
+        check(meta.get("verified") is True, "trusted verified bundle required")
+        model = dict(bundle=bundle.name, repo=meta["repo"], revision=meta["revision"])
+        env = bundle.parent / "d3" if bundle.name.startswith("d3-") else bundle
+        with closing(play_nanojev.ChoiceProcess(env, play_decider.__file__, bundle / "model")) as process:
+            aliases = play_contract.load(folder, play_contract.read(folder / "config.json")["roles"]) if args.aliases else None
+            rows = measure(cases, process.score, blind=args.reference == "blind", aliases=aliases)
+    code = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in map(Path, (__file__, play_nanojev.__file__, play_decider.__file__))}
+    return dict(version=1, protocol=protocol, hashes=hashes, code=code, hypothesis=spec["hypothesis"],
+                split=spec["split"], model=model, reference=args.reference, aliases=args.aliases, metrics=metrics(rows),
+                traceHash=digest(rows), rows=rows)
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog=f"playtest {argv[0]}")
+    parser.add_argument("game")
+    mode = argv[0]
+    if mode in ("bench", "compare"):
+        parser.add_argument("run")
+    if mode == "compare":
+        parser.add_argument("--baseline", required=True)
+        parser.add_argument("--save", action="store_true")
+    if mode == "bench":
+        parser.add_argument("--aliases", action="store_true")
+        parser.add_argument("--reference", choices=REFERENCES)
+        parser.add_argument("--decider", type=Path)
+    args = parser.parse_args(argv[1:])
+    if not play_contract.names([getattr(args, k, "none") for k in ("game", "run", "baseline")]):
+        parser.error("use simple game and run names")
+    root = Path("captures/playtest") / args.game
+    folder = Path("games") / args.game / "playtest"
+    try:
+        if mode == "compare":
+            before, after = [play_contract.read(root / name / "benchmark.json")
+                             for name in (args.baseline, args.run)]
+            result = compare(before, after)
+            result.update(baseline=args.baseline, candidate=args.run, protocol=before["protocol"],
+                          baselineTrace=before["traceHash"], candidateTrace=after["traceHash"])
+            if args.save:
+                report = root / args.run / f"vs-{args.baseline}.json"
+                with report.open("x", encoding="utf-8") as stream:
+                    json.dump(result, stream, allow_nan=False, indent=2)
+            print(json.dumps(result, indent=2))
+            if result["verdict"] == "FAIL":
+                raise SystemExit(1)
+            return
+        spec, cases = suite(folder)
+        if mode == "bench-doctor":
+            print(f"{len(cases)} development cases: {digest(cases)}")
+            return
+        if mode == "evaluate-harness":
+            print(json.dumps(harness(cases)))
+            return
+        if (args.decider or args.aliases) and args.reference in ("first", "wait"):
+            parser.error("constant references do not use a model or aliases")
+        out = root / args.run
+        check(not out.exists(), "choose a new run name")
+        result = run(folder, spec, cases, args)
+        out.mkdir(parents=True)
+        with (out / "benchmark.json").open("x", encoding="utf-8") as stream:
+            json.dump(result, stream, ensure_ascii=False, allow_nan=False, indent=2)
+        print(out, json.dumps({k: v for k, v in result["metrics"].items() if k != "exact"}))
+    except (ValueError, KeyError, OSError, TypeError) as exc:
+        parser.error(str(exc))

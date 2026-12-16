@@ -49,6 +49,24 @@
 - 判断ログの `pendingStrategies` は採点開始時点で未完了の非同期戦略更新数、`deadlineCause` は期限超過の分類。`lateStart` は採点前に期限を過ぎ、`scoring` は採点が期限に間に合わなかったか完了が期限を超えた場合。`missedDeadline` が false の通常入力では `deadlineCause` は null。
 - `pendingStrategies` だけからGPUやWorkerの競合と断定しない。戦略生成の長さ、OS scheduling、下位推論、Python の待機などでも値は変わる。`startLagSeconds`、`inferenceSeconds`、サーバー側の応答時間を一緒に確認する。
 
+## 合成ベンチ
+
+`bench --aliases` は公開された文字列を `decision.json` の `values` で置換する比較条件。`compare --save` は候補側の `vs-<baseline>.json` に差分を保存する（上書き不可）。
+
+```sh
+mise run playtest -- bench-doctor tandem-rails
+mise run playtest -- evaluate-harness tandem-rails
+HF_HUB_OFFLINE=1 mise run playtest -- bench tandem-rails before
+HF_HUB_OFFLINE=1 mise run playtest -- bench tandem-rails after --decider build/deciders/d3-nano
+mise run playtest -- compare tandem-rails after --baseline before
+```
+
+`init` が作る `benchmark.json` は開発用の合成シナリオ。`decision.json` のイベント・公開フィールドと `motives.json` の動機を参照し、`steps` に観測を順に書く。`rememberAction: true` なら同一シナリオ・席・条件の直前の選択だけを引き継ぐ。観測は固定で、選択によるゲーム状態の遷移はない。評価ラベルを質問や `view` に書かない。
+
+`accept` は許容操作。`target` は正解ではなく、`contrast.high` と `contrast.low` の間で選択が増えると予想する操作。実験前に仮説と比較条件を決め、同じケースで一要因だけ変える。`compare` は許容操作の取りこぼし、または high と low の選択差の低下が1件でもあれば FAIL (終了値1)。低下なしで選択差が改善すれば PASS。target がない課題では許容操作の改善で判定する。変化なしは INCONCLUSIVE。動機別の分布、確率差と時間は診断用。有限の課題に限定した判定で、統計的有意性や人間との一致は示さない。
+
+結果は `captures/playtest/<game>/<run>/benchmark.json`。`--reference wait` は無操作、`first` は先頭固定、`blind` は動機を伏せたモデル。`evaluate-harness` は固定方策の劣化を検出できたときに成功する。停止時計での採点なので実走の入力期限は別に測る。
+
 ## 学習せずに表現を比較する
 
 `doctor` は静的検査。席別の情報漏洩や操作の対応はテストと実走でも確認する。下位の採点を比較するときは完了済みの Worker Direct 試行を使う。

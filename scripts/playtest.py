@@ -10,9 +10,11 @@ import itertools
 import json
 import re
 import subprocess
+import sys
 from collections import defaultdict
 from pathlib import Path
 
+import play_bench
 import play_contract
 from play_agent import run_agent
 from play_feedback import auto_note, export_notes, replay_notes
@@ -353,6 +355,8 @@ async def live(args, folder, trial, out):
 
 
 def main():
+    if sys.argv[1:2] and sys.argv[1] in play_bench.MODES:
+        return play_bench.main(sys.argv[1:])
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=["plan", "replay", "specs", "seat", "collect", "report", "agent", "init", "doctor", "flow"])
     parser.add_argument("game")
