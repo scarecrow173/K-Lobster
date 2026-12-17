@@ -1,0 +1,14 @@
+{
+  "profiles": {
+    "novice-child": {"reading":"skip","attentionLoss":0.1,"motorLoss":0.1},
+    "novice-adult": {"reading":"read","attentionLoss":0.1,"motorLoss":0.1},
+    "regular-child": {"reading":"skip","attentionLoss":0.05,"motorLoss":0.05},
+    "regular-adult": {"reading":"read","attentionLoss":0.05,"motorLoss":0.05},
+    "expert-child": {"reading":"read","attentionLoss":0.02,"motorLoss":0.02},
+    "expert-adult": {"reading":"skip","attentionLoss":0.02,"motorLoss":0.02}
+  },
+  "scenarios": {
+    "onboarding": {"manual":"L4","seed":101,"overrides":{}},
+    "guided": {"manual":"L4","seed":101,"overrides":{"Front":{"reading":"read"}}}
+  }
+}

@@ -137,6 +137,15 @@ def seat(trial, role):
 
 
 def experience_enabled(args):
+    if getattr(args, 'scenario', None):
+        for var in ('KL_EXPERIENCE', 'KL_MANUAL', 'KL_READING', 'KL_ATTENTION_LOSS', 'KL_MOTOR_LOSS', 'KL_LOSS_SEED'):
+            if var in os.environ:
+                raise ValueError(var + ' conflicts with --scenario')
+        if (args.brain, args.decision, args.clock, args.observation) != ('local', 'direct', 'paused', 'data'):
+            raise ValueError('--scenario requires the local-direct preset')
+        if args.baseline or args.resume_from or args.defer_assessment:
+            raise ValueError('--scenario does not support baseline, resume or deferred assessment')
+        return True
     if os.environ.get("KL_EXPERIENCE") != "1":
         return False
     if getattr(args, "preset", None) not in (None, "local-direct", "local-hierarchical"):
@@ -304,7 +313,7 @@ def run_agent(args, folder, trial, out, exchange):
         return run_session(args, folder, trial, out, exchange, stack)
 
 
-def run_session(args, folder, trial, out, exchange, stack, experience_round=1, experience_seed=None):
+def run_session(args, folder, trial, out, exchange, stack, experience_round=1, experience_seed=None, practice=None):
     experience = experience_enabled(args)
     root = out / "agent" / trial["id"]
     rules = (folder / "agent.txt").read_text(encoding="utf-8")
@@ -332,6 +341,53 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
         rules = guide['objective'] + '\n' + (levels[manual] if reading == 'read' else '')
     elif 'KL_READING' in os.environ:
         raise ValueError('KL_READING requires KL_MANUAL')
+    scenario = getattr(args, 'scenario', None)
+    seats_spec = None
+    rules_by_role = None
+    scenario_seed = None
+    if scenario is not None:
+        catalog = play_contract.read(folder / 'scenarios.json')
+        profiles = catalog.get('profiles') if isinstance(catalog, dict) else None
+        entries = catalog.get('scenarios') if isinstance(catalog, dict) else None
+        spec = entries.get(scenario) if isinstance(entries, dict) else None
+        level_keys = tuple(f'L{i}' for i in range(5))
+        if (not isinstance(spec, dict) or set(spec) != {'manual', 'seed', 'overrides'}
+                or spec['manual'] not in level_keys
+                or type(spec['seed']) is not int
+                or not isinstance(spec['overrides'], dict)
+                or any(not isinstance(role, str) or role not in trial['team'] or not isinstance(item, dict)
+                       for role, item in spec['overrides'].items())):
+            raise ValueError('scenarios.json: scenario expects manual, nonbool integer seed and overrides by known role')
+        scenario_seed = spec['seed']
+        guide = play_contract.read(folder / 'manual.json')
+        levels = guide.get('levels') if isinstance(guide, dict) else None
+        if (not isinstance(guide, dict) or not play_contract.text(guide.get('objective'))
+                or not isinstance(levels, dict) or spec['manual'] not in levels
+                or any(key not in level_keys or (value != '' if key == 'L0' else not play_contract.text(value))
+                       for key, value in levels.items())):
+            raise ValueError('manual.json: expected a text objective and text L0-L4 levels')
+        seats_spec = {}
+        for role in trial['team']:
+            persona = trial['team'][role]
+            base = profiles.get(persona) if isinstance(profiles, dict) else None
+            if not isinstance(base, dict) or set(base) != {'reading', 'attentionLoss', 'motorLoss'}:
+                raise ValueError(f'scenarios.json: profile for {persona} expects exactly reading, attentionLoss and motorLoss')
+            merged = dict(base)
+            overrides = spec['overrides'].get(role, {})
+            if set(overrides) - set(base):
+                raise ValueError('scenarios.json: override keys must be reading, attentionLoss or motorLoss')
+            merged.update(overrides)
+            if (merged['reading'] not in ('read', 'skip')
+                    or any(type(merged[key]) not in (int, float) or type(merged[key]) is bool
+                           or not math.isfinite(merged[key]) or not 0 <= merged[key] <= 1
+                           for key in ('attentionLoss', 'motorLoss'))):
+                raise ValueError('scenarios.json: reading must be read or skip, losses finite probabilities in [0, 1]')
+            seats_spec[role] = merged
+        rules_by_role = {role: guide['objective'] + '\n' + (levels[spec['manual']] if seats_spec[role]['reading'] == 'read' else '')
+                         for role in trial['team']}
+
+    def seat_rules(role):
+        return rules_by_role[role] if rules_by_role is not None else rules
     motives = json.loads((folder / "motives.json").read_text(encoding="utf-8"))
     trial = dict(trial, players={r: dict(p, motive=motives[trial["team"][r]]) for r, p in trial["players"].items()})
     local = LocalModel(args.port, args.model)
@@ -394,6 +450,10 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                     protocol=protocol.hexdigest())
     if manual:
         identity['exposure'] = dict(available=manual, reading=reading, source='manual', presented=rules)
+    if seats_spec is not None:
+        identity['scenario'] = dict(name=scenario, manual=spec['manual'], seed=spec['seed'],
+                                    seats=seats_spec, prior=rules_by_role,
+                                    practiceModel='synthetic practice, not measured skill')
     if experience:
         identity["experience"] = dict(enabled=True, round=experience_round, maxRounds=play_experience.MAX_ROUNDS,
                                       episodeLimit=play_experience.EPISODE_LIMIT, carried=experience_seed is not None)
@@ -474,8 +534,16 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
             return "Ready"
         role = request["role"]
         history = histories[role]
-        if manual:
+        if manual or seats_spec is not None:
             request = {k: v for k, v in request.items() if k not in ('question', 'criteria')}
+        attention_miss = None
+        if seats_spec is not None:
+            attention_miss = False
+            if 'ping' in request['view']:
+                draw = play_choice.loss_draw(scenario_seed, role, request['event'], request['view']['elapsed'], 'attention')
+                if draw < seats_spec[role]['attentionLoss']:
+                    attention_miss = True
+                    request = dict(request, view={k: v for k, v in request['view'].items() if k != 'ping'})
         image = None
         if visual:
             image = frame(request, len(history) + 1)
@@ -497,10 +565,26 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                         print(json.dumps(revision, ensure_ascii=False), file=stream)
                 memory = seat_memory.snapshot()
             turn = (choice.act(request, history) if choice else
-                    decide(models[role], rules, trial, {k: v for k, v in request.items() if k != "criteria"},
-                           history, image, experience=memory, manual_mode=bool(manual)))
+                    decide(models[role], seat_rules(role), trial, {k: v for k, v in request.items() if k != "criteria"},
+                           history, image, experience=memory, manual_mode=bool(manual) or seats_spec is not None))
             if vocabulary:
                 turn["decisionInput"], turn["candidateMap"] = play_contract.encode(vocabulary, turn)
+        if seats_spec is not None:
+            prior = None
+            effective = None
+            motor_miss = False
+            if turn['action'] != 'Wait':
+                prior = practice_state[role].get(turn['action'], 0)
+                effective = seats_spec[role]['motorLoss'] / (1 + prior)
+                if 'Wait' in request['actions'] and play_choice.loss_draw(
+                        scenario_seed, role, request['event'], request['view']['elapsed'], 'motor') < effective:
+                    turn = dict(turn, intendedAction=turn['action'], action='Wait')
+                    motor_miss = True
+            if turn['action'] != 'Wait':
+                practice_state[role][turn['action']] = practice_state[role].get(turn['action'], 0) + 1
+            turn = dict(turn, attentionMiss=attention_miss, motorMiss=motor_miss,
+                        simulatedReactionSeconds=request['budget'], infrastructureDeadlineMiss=None,
+                        priorExecutions=prior, effectiveMotorLoss=effective)
         history.append(turn)
         if experiences:
             experiences[role].record(turn)
@@ -528,12 +612,19 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
             models[role] = WorkerModel(box)
         else:
             models[role] = local
+    if practice is not None and (not isinstance(practice, dict) or set(practice) - set(histories)
+                                 or any(not isinstance(counts, dict)
+                                        or any(not isinstance(a, str) or type(c) is not int or c < 0
+                                               for a, c in counts.items())
+                                        for counts in practice.values())):
+        raise ValueError('carried practice expects per-seat action count maps')
+    practice_state = {role: dict((practice or {}).get(role, {})) for role in histories}
     experiences = {}
     if experience:
         seeds = experience_seed or {}
         if set(seeds) - set(histories):
             raise ValueError("carried experience has an unknown seat")
-        experiences = {role: play_experience.SeatExperience(models[role], rules, seat(trial, role), seeds.get(role))
+        experiences = {role: play_experience.SeatExperience(models[role], seat_rules(role), seat(trial, role), seeds.get(role))
                        for role in histories}
         if experience_seed is not None:
             write(root / "experience.seed.json", seeds)
@@ -613,7 +704,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
              f"[実入力と結果](result.json)　{'完走' if result['clear'] else '失敗'}、"
              f"{result['score']}点" + (f"、{metrics}" if metrics else ""), ""]
     for role, turns in histories.items():
-        report = assess(models[role], rules, seat(trial, role), turns, outcome)
+        report = assess(models[role], seat_rules(role), seat(trial, role), turns, outcome)
         seats[role] = report
         write(root / f"{role}.assessment.json", report)
         lines.append(f"## [{role}]({role}.jsonl) / {trial['team'][role]}\n")
@@ -640,4 +731,4 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
         next_round, child_out, carried = continuation
         with ExitStack() as child_stack:
             run_session(args, folder, trial, child_out, exchange, child_stack,
-                        experience_round=next_round, experience_seed=carried)
+                        experience_round=next_round, experience_seed=carried, practice=practice_state)

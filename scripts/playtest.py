@@ -363,6 +363,7 @@ def main():
     parser.add_argument("run", nargs="?")
     parser.add_argument("--baseline")
     parser.add_argument("--preset", choices=PRESETS)
+    parser.add_argument("--scenario")
     parser.add_argument("--flow")
     parser.add_argument("--encoding", choices=("raw", "semantic"))
     parser.add_argument("--resume-from")
@@ -431,6 +432,8 @@ def main():
     if (args.mode == "agent" and args.decision == "choice" and args.choice_port is None
             and not (args.nanojev or args.openjev or args.decider or args.prewarm_choice)):
         args.decider = Path("build/deciders/d3-lite")
+    if args.scenario is not None and (not args.scenario or args.mode != "agent" or (args.brain, args.decision, args.clock, args.observation) != ("local", "direct", "paused", "data")):
+        parser.error("--scenario requires the agent local-direct preset")
     if args.split_decisions and not (args.mode == "agent" and args.brain == "local" and args.decision == "choice" and args.decider and args.encoding == "raw"):
         parser.error("--split-decisions requires a local hierarchical raw decider")
     if (args.intent_memory and (args.split_decisions or not (args.mode == "agent" and args.brain == "local" and args.decision == "choice"

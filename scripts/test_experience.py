@@ -15,6 +15,22 @@ import play_choice
 import play_experience
 
 
+SCENARIOS = {
+    "profiles": {
+        "front": {"reading": "read", "attentionLoss": 0.0, "motorLoss": 0.0},
+        "rear": {"reading": "skip", "attentionLoss": 0.0, "motorLoss": 0.0},
+    },
+    "scenarios": {
+        "mixed": {"manual": "L4", "seed": 7, "overrides": {}},
+        "guided": {"manual": "L4", "seed": 7, "overrides": {"Rear": {"reading": "read"}}},
+        "clumsy": {"manual": "L4", "seed": 7,
+                   "overrides": {"Front": {"motorLoss": 1.0}, "Rear": {"motorLoss": 1.0}}},
+        "blind": {"manual": "L4", "seed": 7,
+                  "overrides": {"Front": {"attentionLoss": 1.0}, "Rear": {"attentionLoss": 1.0}}},
+    },
+}
+
+
 def fill(schema):
     kind = schema["type"]
     if kind == "object":
@@ -178,11 +194,12 @@ class ExperienceTest(unittest.TestCase):
                       observation="data", baseline=None, resume_from=None, defer_assessment=False,
                       decider=None, openjev=None, nanojev=None, choice_port=None,
                       prewarm_decider=False, prewarm_choice=False, encoding="raw",
-                      split_decisions=False, intent_memory=False, preset="local-direct")
+                      split_decisions=False, intent_memory=False, preset="local-direct", scenario=None)
         values.update(changes)
         return SimpleNamespace(**values)
 
-    def run_fake_session(self, temp, retry, decision="direct", clock="paused", env=None):
+    def run_fake_session(self, temp, retry, decision="direct", clock="paused", env=None,
+                         actions=None, scenario=None, experience_env=True, scenarios_doc=None):
         root = Path(temp)
         folder = root / "playtest"
         folder.mkdir()
@@ -194,6 +211,8 @@ class ExperienceTest(unittest.TestCase):
             "objective": "OBJECTIVE-SENTINEL",
             "levels": dict({f"L{i}": f"MANUAL-L{i}-SENTINEL-TEXT" for i in range(5)}, L0=""),
         }), encoding="utf-8")
+        (folder / "scenarios.json").write_text(json.dumps(scenarios_doc if scenarios_doc is not None else SCENARIOS),
+                                               encoding="utf-8")
         trial = dict(id="trial", offset=0, variant="Hybrid", team={"Front": "front", "Rear": "rear"},
                      players={"Front": dict(style="careful", reaction=0),
                               "Rear": dict(style="careful", reaction=0)})
@@ -207,6 +226,8 @@ class ExperienceTest(unittest.TestCase):
             for role, event, at, ping in (("Front", "track", 1.0, None),
                                           ("Rear", "steer", 1.1, "→ 右")):
                 req = request(role, event=event, ping=ping, at=at)
+                if actions:
+                    req["actions"] = list(actions)
                 action = act(req)
                 events.append(dict(role=role, at=at, kind="decisionInput", value=action))
             return dict(mode=driver_trial["variant"], clear=False, elapsed=2.0, lives=4,
@@ -215,9 +236,9 @@ class ExperienceTest(unittest.TestCase):
         def fake_classify(port, rules, strategy, req):
             return {action: 1.0 / len(req["actions"]) for action in req["actions"]}
 
-        args = self.agent_args(decision=decision, clock=clock,
+        args = self.agent_args(decision=decision, clock=clock, scenario=scenario,
                                preset="local-direct" if decision == "direct" else None)
-        environment = {"KL_EXPERIENCE": "1"}
+        environment = {"KL_EXPERIENCE": "1"} if experience_env else {}
         environment.update(env or {})
         with patch.dict(os.environ, environment), \
                 patch.object(play_agent, "LocalModel", lambda port, name: model), \
@@ -343,6 +364,137 @@ class ExperienceTest(unittest.TestCase):
             with self.subTest(env=env), tempfile.TemporaryDirectory() as temp:
                 with self.assertRaises(ValueError):
                     self.run_fake_session(temp, retry="leave", env=env)
+
+    def gameplay_calls(self, model):
+        return [call for call in model.calls
+                if set(call["schema"]["properties"]) == {"action", "intent"}]
+
+    def revision_calls(self, model):
+        return [call for call in model.calls
+                if set(call["schema"]["properties"]) == set(play_experience.STATE_FIELDS)]
+
+    def test_scenario_mixed_seat_prompts_and_identity(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out, model, _ = self.run_fake_session(temp, retry="leave", scenario="mixed",
+                                                  experience_env=False)
+            gameplay = self.gameplay_calls(model)
+            revisions = self.revision_calls(model)
+            self.assertTrue(gameplay)
+            self.assertTrue(revisions)
+            front = [call for call in gameplay + revisions if call["data"]["player"]["role"] == "Front"]
+            rear = [call for call in gameplay + revisions if call["data"]["player"]["role"] == "Rear"]
+            self.assertTrue(front)
+            self.assertTrue(rear)
+            for call in front:
+                self.assertIn("MANUAL-L4-SENTINEL-TEXT", call["prompt"])
+            for call in rear:
+                self.assertNotIn("MANUAL-L4-SENTINEL-TEXT", call["prompt"])
+            for call in gameplay + revisions:
+                self.assertNotIn("partner's signals", call["prompt"])
+                self.assertIn("OBJECTIVE-SENTINEL", call["prompt"])
+            for call in gameplay:
+                self.assertNotIn("question", call["data"]["current"])
+                self.assertNotIn("criteria", call["data"]["current"])
+                self.assertNotIn("practice", json.dumps(call["data"], ensure_ascii=False))
+            identity = json.loads((out / "agent" / "trial" / "identity.json").read_text(encoding="utf-8"))
+            scenario = identity["identity"]["scenario"]
+            self.assertEqual("mixed", scenario["name"])
+            self.assertEqual("L4", scenario["manual"])
+            self.assertEqual(7, scenario["seed"])
+            self.assertEqual("read", scenario["seats"]["Front"]["reading"])
+            self.assertEqual("skip", scenario["seats"]["Rear"]["reading"])
+            self.assertIn("MANUAL-L4-SENTINEL-TEXT", scenario["prior"]["Front"])
+            self.assertNotIn("MANUAL-L4-SENTINEL-TEXT", scenario["prior"]["Rear"])
+            self.assertIn("OBJECTIVE-SENTINEL", scenario["prior"]["Rear"])
+            self.assertIn("synthetic", scenario["practiceModel"])
+            self.assertNotIn("exposure", identity["identity"])
+            self.assertTrue(identity["identity"]["experience"]["enabled"])
+
+    def test_scenario_override_reading_applies_per_role(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out, model, _ = self.run_fake_session(temp, retry="leave", scenario="guided",
+                                                  experience_env=False)
+            gameplay = self.gameplay_calls(model)
+            rear = [call for call in gameplay if call["data"]["player"]["role"] == "Rear"]
+            self.assertTrue(rear)
+            self.assertTrue(any("MANUAL-L4-SENTINEL-TEXT" in call["prompt"] for call in rear))
+
+    def test_scenario_motor_miss_forces_wait_preserving_intended_action(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out, model, _ = self.run_fake_session(temp, retry="leave", scenario="clumsy",
+                                                  actions=["Go", "Wait"], experience_env=False)
+            turns = [json.loads(line)
+                     for line in (out / "agent" / "trial" / "Front.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertTrue(turns)
+            for turn in turns:
+                self.assertEqual("Wait", turn["action"])
+                self.assertEqual("Go", turn["intendedAction"])
+                self.assertTrue(turn["motorMiss"])
+                self.assertIsNone(turn["infrastructureDeadlineMiss"])
+                self.assertEqual(0.5, turn["simulatedReactionSeconds"])
+                self.assertEqual(0, turn["priorExecutions"])
+                self.assertEqual(1.0, turn["effectiveMotorLoss"])
+            gameplay = self.gameplay_calls(model)
+            self.assertTrue(all(call["data"]["current"]["actions"] == ["Go", "Wait"] for call in gameplay))
+
+    def test_scenario_attention_miss_removes_ping(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out, model, _ = self.run_fake_session(temp, retry="leave", scenario="blind",
+                                                  experience_env=False)
+            root = out / "agent" / "trial"
+            rear = [json.loads(line)
+                    for line in (root / "Rear.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertTrue(rear)
+            self.assertTrue(all("ping" not in turn["view"] for turn in rear))
+            self.assertTrue(all(turn["attentionMiss"] for turn in rear))
+            front = [json.loads(line)
+                     for line in (root / "Front.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertTrue(all(turn["attentionMiss"] is False for turn in front))
+            revisions = self.revision_calls(model)
+            self.assertTrue(all(not call["data"]["current"]["view"].get("ping") for call in revisions))
+
+    def test_scenario_practice_counts_carry_into_retry_round(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out, model, exchanges = self.run_fake_session(temp, retry="retry", scenario="mixed",
+                                                          actions=["Go", "Wait"], experience_env=False)
+            self.assertEqual(2, len(exchanges))
+            first = [json.loads(line)
+                     for line in (out / "agent" / "trial" / "Front.jsonl").read_text(encoding="utf-8").splitlines()]
+            second_root = out / "experience" / "round-2" / "agent" / "trial"
+            second = [json.loads(line)
+                      for line in (second_root / "Front.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertTrue(first)
+            self.assertTrue(second)
+            self.assertEqual("Go", first[0]["action"])
+            self.assertEqual(0, first[0]["priorExecutions"])
+            self.assertFalse(first[0]["motorMiss"])
+            self.assertEqual(1, second[0]["priorExecutions"])
+            self.assertEqual(0.0, second[0]["effectiveMotorLoss"])
+
+    def test_invalid_scenario_configs_are_rejected(self):
+        bad_seed = dict(SCENARIOS, scenarios={"mixed": {"manual": "L4", "seed": 1.5, "overrides": {}}})
+        bad_bool_seed = dict(SCENARIOS, scenarios={"mixed": {"manual": "L4", "seed": True, "overrides": {}}})
+        bad_role = dict(SCENARIOS, scenarios={"mixed": {"manual": "L4", "seed": 7,
+                                                        "overrides": {"Side": {"reading": "read"}}}})
+        bad_loss = dict(SCENARIOS, profiles={"front": {"reading": "read", "attentionLoss": 1.5, "motorLoss": 0.0},
+                                             "rear": {"reading": "skip", "attentionLoss": 0.0, "motorLoss": 0.0}})
+        bad_reading = dict(SCENARIOS, profiles={"front": {"reading": "fast", "attentionLoss": 0.0, "motorLoss": 0.0},
+                                                "rear": {"reading": "skip", "attentionLoss": 0.0, "motorLoss": 0.0}})
+        bad_manual = dict(SCENARIOS, scenarios={"mixed": {"manual": "L9", "seed": 7, "overrides": {}}})
+        bad_override_key = dict(SCENARIOS, scenarios={"mixed": {"manual": "L4", "seed": 7,
+                                                                "overrides": {"Rear": {"speed": 1}}}})
+        for scenarios_doc in (bad_seed, bad_bool_seed, bad_role, bad_loss, bad_reading, bad_manual, bad_override_key):
+            with self.subTest(scenarios=scenarios_doc["scenarios"] if scenarios_doc != SCENARIOS else "base"), \
+                    tempfile.TemporaryDirectory() as temp:
+                with self.assertRaises(ValueError):
+                    self.run_fake_session(temp, retry="leave", scenario="mixed",
+                                          experience_env=False, scenarios_doc=scenarios_doc)
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaises(ValueError):
+                self.run_fake_session(temp, retry="leave", scenario="missing", experience_env=False)
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaises(ValueError):
+                self.run_fake_session(temp, retry="leave", scenario="mixed")
 
     def test_choice_retry_carries_state_into_extra_round(self):
         with tempfile.TemporaryDirectory() as temp:
