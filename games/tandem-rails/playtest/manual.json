@@ -1,0 +1,10 @@
+{
+  "objective": "Escape together in 75 seconds with at least one shared life. Coins, lives and synced actions score points.",
+  "levels": {
+    "L0": "",
+    "L1": "You can send signals to your partner.",
+    "L2": "Each seat sees different information. Signal what your partner cannot see.",
+    "L3": "Each seat sees different information. Front signals the safe lane to Rear. Rear signals how Front should defend. For example, PingLeft asks Rear to steer left.",
+    "L4": "Each seat sees different information. Front signals nextLane using PingLeft, PingCenter or PingRight. Rear steers on 左, 中央 or 右 with GoLeft, GoCenter or GoRight. Rear warns Front to jump for Tackle and guard for Punch. Front responds to ジャンプ or ガード with Jump or Guard. Defense lasts 0.85 seconds. JumpLate and GuardLate schedule defense 0.4 seconds before impact."
+  }
+}

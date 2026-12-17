@@ -99,6 +99,25 @@ Qwen3-4B に20入力の各結果を提示し、初期状態から光る最短入
 
 対照として、光った全時点に共通し、光らなかった時点に現れない最短の末尾列を探索すると4件とも復元できた。これは決定的な末尾規則を仮定した診断で、モデルには渡していない。仮の受付間隔250msでこの列を再生すると、間隔150/150msは4件成功、150/350msは0件。人間の技能や反復による上達を測った値ではない。
 
+## 説明の提示と経験
+
+末尾探索は上記の過去の対照実験のみ。現在の集計とプレイヤーからは除外した。
+
+```sh
+uv run scripts/play_discovery.py exposure build/exposure02.jsonl
+uv run scripts/play_discovery.py exposure-report build/exposure02.jsonl
+KL_EXPERIENCE=1 KL_MANUAL=L4 KL_READING=skip mise run playtest -- agent tandem-rails guide-skip01 --preset local-direct --variant Hybrid --trial 10
+KL_EXPERIENCE=1 KL_MANUAL=L4 KL_READING=read mise run playtest -- agent tandem-rails guide-read01 --preset local-direct --variant Hybrid --trial 10
+```
+
+再実行には新しい名前を使う。合成実験では説明なし、存在、概念、入力例、時間付き手順の5条件。説明は開始時のみ提示し、以後は固定の観測列から生成したメモと直近2件で回答する。本人の回答が次の観測を変える実験ではない。初回の生成中断分は除外した。
+
+Qwen3-4B は任意選択16件すべてで読む方を選んだ。指定して読ませた場合、開始時の完全一致は入力例4/4、時間付き3/4、ほかは0/4。10入力後も20入力後も全条件0件。メモへの要約で何が残るかと、手順を使えるかは別に検証する必要がある。
+
+Tandem Rails では manual.json の L0（目的のみ）から L4（合図と操作手順）までを指定する。両席とも read は毎回説明を参照可能、skip は目的のみ。質問・候補説明を除外するが操作名や公開観測は見える。既定の実行は変更しない。
+
+初回と再挑戦の合図選択数は read が9/9、15/15、skip が17/19、4/5。分母は両席で Ping 系操作が選べた判断数。全走未完走。合図の正しさや実際に届いたかはこの数から判断できない。1組の結果で説明の効果は確定しない。
+
 ## Studio と人間ログ
 
 Studio は studio-connect で接続し、実行中のマルチプレイのクライアントと席を確認する。各席で生成された `worker/spec.md` を画像対応Workerに渡す。

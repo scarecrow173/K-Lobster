@@ -198,14 +198,15 @@ def load_visual(folder):
     return adapter
 
 
-def decide(model, rules, trial, request, history, image=None, experience=None):
+def decide(model, rules, trial, request, history, image=None, experience=None, manual_mode=False):
     role = request["role"]
     options = request["actions"]
     if (not isinstance(options, list) or not options or not all(isinstance(x, str) for x in options)
             or not math.isfinite(request["view"]["elapsed"])):
         raise ValueError("invalid game request")
+    hint = "consider visible events" if manual_mode else "consider your partner's signals"
     prompt = ("Play only your assigned seat. Choose ONE available action now, including waiting if useful. "
-              "Follow your persona, interpret your own cues, consider your partner's signals, "
+              f"Follow your persona, interpret your own cues, {hint}, "
               "previous outcomes, risk and displayed rewards. No other player state is available. "
               "Return JSON action and a short public intent (one Japanese phrase, no reasoning).\n" + rules)
     recent = [dict(view=t["view"], event=t["event"], action=t["action"]) for t in history[-4:]]
@@ -307,6 +308,30 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
     experience = experience_enabled(args)
     root = out / "agent" / trial["id"]
     rules = (folder / "agent.txt").read_text(encoding="utf-8")
+    manual = os.getenv('KL_MANUAL')
+    reading = os.getenv('KL_READING', 'read')
+    if manual is not None:
+        if (args.brain, args.decision, args.clock, args.observation) != ('local', 'direct', 'paused', 'data'):
+            raise ValueError('KL_MANUAL requires local brain, direct decisions, paused clock and data observations')
+        if args.baseline or args.resume_from or args.defer_assessment:
+            raise ValueError('KL_MANUAL does not support baseline, resume or deferred assessment')
+        if os.environ.get('KL_EXPERIENCE') != '1':
+            raise ValueError('KL_MANUAL requires KL_EXPERIENCE=1')
+        if manual not in tuple(f'L{i}' for i in range(5)):
+            raise ValueError('KL_MANUAL must be one of L0-L4')
+        if reading not in ('read', 'skip'):
+            raise ValueError('KL_READING supports only read or skip')
+        guide = play_contract.read(folder / 'manual.json')
+        levels = guide.get('levels') if isinstance(guide, dict) else None
+        if (not isinstance(guide, dict) or not play_contract.text(guide.get('objective'))
+                or not isinstance(levels, dict) or not levels
+                or any(key not in tuple(f'L{i}' for i in range(5)) or (value != '' if key == 'L0' else not play_contract.text(value))
+                       for key, value in levels.items())
+                or manual not in levels):
+            raise ValueError('manual.json: expected a text objective and text L0-L4 levels')
+        rules = guide['objective'] + '\n' + (levels[manual] if reading == 'read' else '')
+    elif 'KL_READING' in os.environ:
+        raise ValueError('KL_READING requires KL_MANUAL')
     motives = json.loads((folder / "motives.json").read_text(encoding="utf-8"))
     trial = dict(trial, players={r: dict(p, motive=motives[trial["team"][r]]) for r, p in trial["players"].items()})
     local = LocalModel(args.port, args.model)
@@ -367,6 +392,8 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
     identity = dict(trial=trial, model=args.model if args.brain == "local" else "worker", runtime=runtime, driver="agent-lune",
                     brain=args.brain, decision=args.decision, clock=args.clock, observation=args.observation,
                     protocol=protocol.hexdigest())
+    if manual:
+        identity['exposure'] = dict(available=manual, reading=reading, source='manual', presented=rules)
     if experience:
         identity["experience"] = dict(enabled=True, round=experience_round, maxRounds=play_experience.MAX_ROUNDS,
                                       episodeLimit=play_experience.EPISODE_LIMIT, carried=experience_seed is not None)
@@ -447,6 +474,8 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
             return "Ready"
         role = request["role"]
         history = histories[role]
+        if manual:
+            request = {k: v for k, v in request.items() if k not in ('question', 'criteria')}
         image = None
         if visual:
             image = frame(request, len(history) + 1)
@@ -469,7 +498,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                 memory = seat_memory.snapshot()
             turn = (choice.act(request, history) if choice else
                     decide(models[role], rules, trial, {k: v for k, v in request.items() if k != "criteria"},
-                           history, image, experience=memory))
+                           history, image, experience=memory, manual_mode=bool(manual)))
             if vocabulary:
                 turn["decisionInput"], turn["candidateMap"] = play_contract.encode(vocabulary, turn)
         history.append(turn)

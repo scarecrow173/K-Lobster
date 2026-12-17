@@ -190,6 +190,10 @@ class ExperienceTest(unittest.TestCase):
         (folder / "agent.luau").write_text("-- fake driver", encoding="utf-8")
         (folder / "motives.json").write_text(json.dumps({"front": "finish", "rear": "finish"}), encoding="utf-8")
         (folder / "config.json").write_text(json.dumps({"sources": []}), encoding="utf-8")
+        (folder / "manual.json").write_text(json.dumps({
+            "objective": "OBJECTIVE-SENTINEL",
+            "levels": dict({f"L{i}": f"MANUAL-L{i}-SENTINEL-TEXT" for i in range(5)}, L0=""),
+        }), encoding="utf-8")
         trial = dict(id="trial", offset=0, variant="Hybrid", team={"Front": "front", "Rear": "rear"},
                      players={"Front": dict(style="careful", reaction=0),
                               "Rear": dict(style="careful", reaction=0)})
@@ -293,6 +297,52 @@ class ExperienceTest(unittest.TestCase):
         self.assertEqual("", memory.snapshot()["belief"])
         self.assertEqual(0, memory.revision)
         self.assertEqual({}, runtime.drain())
+
+    def test_skip_reading_hides_manual_text_and_question_from_model_calls(self):
+        with tempfile.TemporaryDirectory() as temp:
+            env = {"KL_MANUAL": "L4", "KL_READING": "skip"}
+            out, model, _ = self.run_fake_session(temp, retry="leave", env=env)
+            gameplay = [call for call in model.calls
+                        if set(call["schema"]["properties"]) == {"action", "intent"}]
+            revisions = [call for call in model.calls
+                         if set(call["schema"]["properties"]) == set(play_experience.STATE_FIELDS)]
+            self.assertTrue(gameplay)
+            self.assertTrue(revisions)
+            for call in gameplay + revisions:
+                self.assertNotIn("partner's signals", call["prompt"])
+                self.assertNotIn("MANUAL-L4-SENTINEL-TEXT", call["prompt"])
+                self.assertNotIn("MANUAL-L4-SENTINEL-TEXT", json.dumps(call["data"], ensure_ascii=False))
+                self.assertNotIn("question", call["data"]["current"])
+            self.assertTrue(all("criteria" not in call["data"]["current"] for call in gameplay))
+            identity = json.loads((out / "agent" / "trial" / "identity.json").read_text(encoding="utf-8"))
+            exposure = identity["identity"]["exposure"]
+            self.assertEqual("L4", exposure["available"])
+            self.assertEqual("skip", exposure["reading"])
+            self.assertEqual("manual", exposure["source"])
+            self.assertNotIn("MANUAL-L4-SENTINEL-TEXT", exposure["presented"])
+            self.assertIn("OBJECTIVE-SENTINEL", exposure["presented"])
+
+    def test_read_reading_presents_manual_text_in_model_calls(self):
+        with tempfile.TemporaryDirectory() as temp:
+            env = {"KL_MANUAL": "L4"}
+            out, model, _ = self.run_fake_session(temp, retry="leave", env=env)
+            gameplay = [call for call in model.calls
+                        if set(call["schema"]["properties"]) == {"action", "intent"}]
+            self.assertTrue(gameplay)
+            self.assertTrue(any("MANUAL-L4-SENTINEL-TEXT" in call["prompt"] for call in gameplay))
+            self.assertTrue(all("question" not in call["data"]["current"] for call in gameplay))
+            identity = json.loads((out / "agent" / "trial" / "identity.json").read_text(encoding="utf-8"))
+            exposure = identity["identity"]["exposure"]
+            self.assertEqual("read", exposure["reading"])
+            self.assertIn("MANUAL-L4-SENTINEL-TEXT", exposure["presented"])
+
+    def test_invalid_manual_modes_are_rejected(self):
+        for env in ({"KL_MANUAL": "L4", "KL_READING": "fast"},
+                    {"KL_MANUAL": "L5"},
+                    {"KL_READING": "read"}):
+            with self.subTest(env=env), tempfile.TemporaryDirectory() as temp:
+                with self.assertRaises(ValueError):
+                    self.run_fake_session(temp, retry="leave", env=env)
 
     def test_choice_retry_carries_state_into_extra_round(self):
         with tempfile.TemporaryDirectory() as temp:

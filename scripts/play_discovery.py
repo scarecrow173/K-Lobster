@@ -67,22 +67,72 @@ def run(path, window):
                 print(json.dumps(row), file=stream, flush=True)
 
 
-def infer_suffix(events):
-    """Shortest repeated suffix consistent with every visible glow and dim."""
-    keys = ""
-    samples = []
-    for event in events:
-        key, result = event.split()
-        keys += key
-        samples.append((keys, result == "glow"))
-    positive = [prefix for prefix, glow in samples if glow]
-    if len(positive) < 2:
-        return "?"
-    for size in range(1, len(positive[0]) + 1):
-        suffix = positive[0][-size:]
-        if all(prefix.endswith(suffix) == glow for prefix, glow in samples):
-            return suffix
-    return "?"
+def guides(target):
+    return ("", "There are combos.", "A sequence of buttons can trigger a glow.",
+            f"Example: press {target} to trigger a glow.",
+            f"Press {target} in order, no more than 250 ms apart, to trigger a glow.")
+
+
+def exposure(model, path):
+    identity = model.describe()
+    for index, (stage, events, _, _, target) in enumerate(probes()):
+        if stage != "sequence":
+            continue
+        for level, guide in enumerate(guides(target)):
+            for policy in (("skip", "read", "choose") if level else ("absent",)):
+                choice = policy
+                if policy == "choose":
+                    choice = model.ask("Choose whether to read the optional controls guide before playing.",
+                                       dict(goal="Make the light glow", buttons=["X", "Y"]),
+                                       obj(choice={"type": "string", "enum": ["read", "skip"]}), 64)["choice"]
+                shown = {"manual": guide} if choice == "read" else {}
+                memory = dict(shown)
+                trace = []
+                for phase, batch in (("start", []), ("practice", events[:10]), ("later", events[10:])):
+                    if batch:
+                        observation = dict(memory=memory, events=batch)
+                        note = model.ask(LEARN + " Use one sentence, at most 30 words.",
+                                         observation, obj(note=TEXT), 1024)["note"]
+                        memory = dict(note=note, recent=batch[-2:])
+                    sent = dict(memory=memory, buttons=["X", "Y"],
+                                goal="Make the light glow from reset. Give only your X/Y inputs or ? if unsure.")
+                    answer = model.ask(ACT, sent, obj(answer=TEXT), 512)["answer"].strip()
+                    trace.append(dict(phase=phase, events=batch, sent=sent, answer=answer))
+                print(json.dumps(dict(model=identity, case=index, level=level, policy=policy,
+                                      choice=choice, trace=trace, target=target)), file=path, flush=True)
+
+
+def exposure_report(path):
+    expected = {(i, level, policy): (events, target)
+                for i, (stage, events, _, _, target) in enumerate(probes()) if stage == "sequence"
+                for level in range(len(guides(target)))
+                for policy in (("skip", "read", "choose") if level else ("absent",))}
+    scores = {}
+    identity = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        key = row["case"], row["level"], row["policy"]
+        if key not in expected:
+            raise ValueError(f"unexpected or repeated exposure {key}")
+        events, target = expected.pop(key)
+        identity = identity or row["model"]
+        choice = row["choice"]
+        allowed = ("read", "skip") if key[2] == "choose" else (key[2],)
+        if choice not in allowed or row["model"] != identity or row["target"] != target:
+            raise ValueError(f"mismatched exposure {key}")
+        shown = {"manual": guides(target)[key[1]]} if choice == "read" else {}
+        trace = row["trace"]
+        if (trace[0]["sent"]["memory"] != shown
+                or [t["phase"] for t in trace] != ["start", "practice", "later"]
+                or [t["events"] for t in trace] != [[], events[:10], events[10:]]):
+            raise ValueError(f"mismatched observations {key}")
+        counts = scores.setdefault(f"L{key[1]}-{key[2]}", dict(read=0, start=0, practice=0, later=0))
+        counts["read"] += choice == "read"
+        for turn in trace:
+            counts[turn["phase"]] += turn["answer"].upper() == target
+    if expected:
+        raise ValueError("incomplete exposure comparison")
+    return scores
 
 
 def execute(keys, gaps_ms, window_ms=250):
@@ -97,14 +147,7 @@ def execute(keys, gaps_ms, window_ms=250):
 def report(path):
     rows = iter(json.loads(line) for line in path.read_text(encoding="utf-8").splitlines())
     scores = {}
-    for index, (stage, base, _, question, target) in enumerate(probes()):
-        if stage == "sequence":
-            inferred = infer_suffix(base)
-            for gaps in ((150, 150), (150, 350)):
-                control = scores.setdefault("suffix", {})
-                key = str(gaps)
-                control[key] = control.get(key, 0) + (
-                    inferred == target and execute(inferred, gaps) == target)
+    for index, (stage, _, _, question, target) in enumerate(probes()):
         for mode in ("history", "state", "combined"):
             row = next(rows, None)
             if not row or (row["case"], row["mode"], row["target"], row["sent"]["question"]) != (
@@ -127,5 +170,10 @@ def report(path):
 if __name__ == "__main__":
     if sys.argv[1] == "report":
         print(json.dumps(report(Path(sys.argv[2]))))
+    elif sys.argv[1] == "exposure-report":
+        print(json.dumps(exposure_report(Path(sys.argv[2]))))
+    elif sys.argv[1] == "exposure":
+        with Path(sys.argv[2]).open("x", encoding="utf-8") as stream:
+            exposure(LocalModel(18087, "local"), stream)
     else:
         run(Path(sys.argv[1]), "--window" in sys.argv[2:])
