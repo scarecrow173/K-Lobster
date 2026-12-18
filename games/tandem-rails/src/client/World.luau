@@ -35,6 +35,15 @@ export type Snapshot = {
 	selection: string,
 	decision: number,
 	history: string,
+	opponent: string,
+	catLane: number,
+	catCooldown: number,
+	trapLane: number,
+	trapAt: number,
+	catEnergy: number,
+	rotation: number,
+	hasCatState: boolean,
+	observationTarget: string,
 }
 
 local World = {}
@@ -131,6 +140,7 @@ function World.buildWorld(self: any)
 		table.insert(self.returnBlockers, { part = blocker, lane = lane })
 	end
 	self.laneSpring = Spring.new(0.8, 7, 0, 0)
+	self.catLaneSpring = Spring.new(0.8, 7, 0, 0)
 	self.flash = 0
 	self.lastLives = Config.Lives
 	self.lastAttack = ""
@@ -138,6 +148,17 @@ function World.buildWorld(self: any)
 	self:buildCourse()
 	self:buildCart()
 	self:buildCat()
+	self.trapPad = part("CatTrapPad", Vector3.new(4.8, 0.28, 5.8), Color3.fromRGB(190, 35, 35), self.folder, 1)
+	self.trapTeeth = {}
+	for index = 1, 3 do
+		local tooth =
+			part(`CatTrapTooth{index}`, Vector3.new(0.8, 1.4, 0.8), Color3.fromRGB(255, 105, 70), self.folder, 1)
+		table.insert(self.trapTeeth, {
+			part = tooth,
+			x = (index - 2) * 1.25,
+			z = if index == 2 then 0 else (index - 2) * 1.1,
+		})
+	end
 	self.shield = part("GuardShield", Vector3.new(6, 5, 6), Color3.fromRGB(55, 170, 255), self.folder, 1)
 	self.shield.Shape = Enum.PartType.Ball
 end
@@ -371,15 +392,25 @@ function World.buildCat(self: any)
 end
 
 function World.poseCat(self: any, root: CFrame, attack: string, strikeAlpha: number)
-	local crouch = attack == "Tackle"
-	local punch = attack == "Punch"
-	local tackleStrike = self.lastAttack == "Tackle" and strikeAlpha > 0
-	local punchStrike = self.lastAttack == "Punch" and strikeAlpha > 0
-	local lunge = if tackleStrike then -4 * math.sin(math.pi * strikeAlpha) else 0
-	local drop = if crouch then -1.5 elseif tackleStrike then -0.8 else 0
+	local crouch = attack == "Tackle" or attack == "CatTackle"
+	local punch = attack == "Punch" or attack == "CatPunch"
+	local dash = attack == "Dash" or attack == "CatDash"
+	local trap = attack == "Trap" or attack == "CatTrap"
+	local tackleStrike = (self.lastAttack == "Tackle" or self.lastAttack == "CatTackle") and strikeAlpha > 0
+	local punchStrike = (self.lastAttack == "Punch" or self.lastAttack == "CatPunch") and strikeAlpha > 0
+	local dashStrike = (self.lastAttack == "Dash" or self.lastAttack == "CatDash") and strikeAlpha > 0
+	local trapStrike = (self.lastAttack == "Trap" or self.lastAttack == "CatTrap") and strikeAlpha > 0
+	local lunge = if tackleStrike
+		then -4 * math.sin(math.pi * strikeAlpha)
+		elseif dashStrike then -6 * math.sin(math.pi * strikeAlpha)
+		elseif dash then -1.5
+		else 0
+	local drop = if crouch or trap or trapStrike then -1.5 elseif tackleStrike or dash or dashStrike then -0.8 else 0
 	local bodyColor = if crouch or tackleStrike
 		then Color3.fromRGB(235, 130, 45)
 		elseif punch or punchStrike then Color3.fromRGB(150, 72, 210)
+		elseif dash or dashStrike then Color3.fromRGB(55, 190, 235)
+		elseif trap or trapStrike then Color3.fromRGB(225, 190, 55)
 		else Color3.fromRGB(115, 115, 125)
 	self.catBody.Color = bodyColor
 	self.catBody.CFrame = root * CFrame.new(lunge, 3 + drop, 0)
@@ -387,14 +418,18 @@ function World.poseCat(self: any, root: CFrame, attack: string, strikeAlpha: num
 	self.leftEar.CFrame = self.catHead.CFrame * CFrame.new(0, 2.8, -1.6)
 	self.rightEar.CFrame = self.catHead.CFrame * CFrame.new(0, 2.8, 1.6)
 	self.face.CFrame = self.catHead.CFrame * CFrame.new(-2.55, 0, 0)
-	local pawY = if punch then 6.5 elseif punchStrike then 1.2 else 2.4
+	local pawY = if punch then 6.5 elseif punchStrike then 1.2 elseif trap or trapStrike then 0.8 else 2.4
 	self.leftPaw.CFrame = root * CFrame.new(lunge - 3.1, 2.2 + drop, -2.5)
 	self.rightPaw.CFrame = root * CFrame.new(lunge - 3.1, pawY, 2.5)
-	self.rightPaw.Color = if punch or punchStrike then Color3.fromRGB(195, 105, 255) else Color3.fromRGB(145, 145, 155)
+	self.rightPaw.Color = if punch or punchStrike
+		then Color3.fromRGB(195, 105, 255)
+		elseif dash or dashStrike then Color3.fromRGB(120, 230, 255)
+		elseif trap or trapStrike then Color3.fromRGB(255, 220, 90)
+		else Color3.fromRGB(145, 145, 155)
 end
 
 function World.update(self: any, snapshot: Snapshot, dt: number, camera: Camera)
-	if snapshot.lives < self.lastLives then
+	if snapshot.lives < self.lastLives and (snapshot.role == "Front" or snapshot.role == "Rear") then
 		self.flash = 0.35
 	end
 	self.lastLives = snapshot.lives
@@ -412,6 +447,9 @@ function World.update(self: any, snapshot: Snapshot, dt: number, camera: Camera)
 
 	self.laneSpring:setGoal(laneZ(snapshot.lanePosition))
 	local laneOffset = self.laneSpring:step(dt)
+	local catLane = if snapshot.hasCatState then snapshot.catLane else snapshot.lanePosition
+	self.catLaneSpring:setGoal(laneZ(catLane))
+	local catLaneOffset = self.catLaneSpring:step(dt)
 	local elapsed = snapshot.elapsed
 	if snapshot.status == "Running" then
 		elapsed += math.min(math.max(0, os.clock() - snapshot.receivedAt), 0.1)
@@ -430,7 +468,8 @@ function World.update(self: any, snapshot: Snapshot, dt: number, camera: Camera)
 		wheel.part.CFrame = root * CFrame.new(wheel.x, -0.75, wheel.z) * CFrame.Angles(0, 0, math.pi / 2)
 	end
 
-	local catRoot = CFrame.new(x + 17, 0, z)
+	local catPathOffset = self:courseOffset(math.max(0, elapsed - 17 / Config.Speed))
+	local catRoot = CFrame.new(x + 17, 0, catLaneOffset + catPathOffset)
 	self:poseCat(catRoot, snapshot.attack, strikeAlpha)
 	self.shield.CFrame = root * CFrame.new(0, 2.5, 0)
 	self.shield.Transparency = if snapshot.guardTimer > 0 then 0.35 else 1
@@ -469,6 +508,24 @@ function World.update(self: any, snapshot: Snapshot, dt: number, camera: Camera)
 		end
 	end
 
+	local trapVisible = snapshot.status == "Running" and snapshot.trapAt > 0 and snapshot.trapAt >= elapsed - 0.5
+	if trapVisible then
+		local trapOffset = self:courseOffset(snapshot.trapAt)
+		local trapRoot = CFrame.new(-snapshot.trapAt * Config.Speed, 0, laneZ(snapshot.trapLane) + trapOffset)
+		local pulse = math.sin(os.clock() * 10) * 0.08
+		self.trapPad.CFrame = trapRoot * CFrame.new(0, 0.18, 0)
+		self.trapPad.Transparency = 0.2 + pulse
+		for _, tooth in self.trapTeeth do
+			tooth.part.CFrame = trapRoot * CFrame.new(tooth.x, 0.85, tooth.z) * CFrame.Angles(0, math.rad(45), 0)
+			tooth.part.Transparency = 0.12 + pulse
+		end
+	else
+		self.trapPad.Transparency = 1
+		for _, tooth in self.trapTeeth do
+			tooth.part.Transparency = 1
+		end
+	end
+
 	local returnAt = snapshot.returnAt
 	for _, item in self.returnBlockers do
 		if snapshot.status == "Running" and returnAt ~= nil then
@@ -479,11 +536,38 @@ function World.update(self: any, snapshot: Snapshot, dt: number, camera: Camera)
 		end
 	end
 
-	local lookDirection = if snapshot.role == "Rear" then Vector3.xAxis else -Vector3.xAxis
-	local cameraRoot = root * CFrame.new(0, 4.5, 0)
-	camera.Focus = CFrame.new(cameraRoot.Position)
-	camera.CFrame = CFrame.lookAt(cameraRoot.Position, cameraRoot.Position + lookDirection)
-	if self.flash > 0 then
+	local cartFocus = root.Position + Vector3.new(0, 3, 0)
+	local catFocus = catRoot.Position + Vector3.new(0, 4.5, 0)
+	if snapshot.role == "Cat" then
+		local cameraPosition = catRoot.Position + Vector3.new(13, 8, 0)
+		local lookAt = catRoot.Position + Vector3.new(-10, 2.5, 0)
+		camera.Focus = CFrame.new(catFocus)
+		camera.CFrame = CFrame.lookAt(cameraPosition, lookAt)
+	elseif snapshot.role == "Spectator" then
+		local target = snapshot.observationTarget
+		local center = cartFocus
+		if target == "cat" then
+			center = catFocus
+		elseif target == "overview" then
+			center = (cartFocus + catFocus) / 2
+		end
+		local cameraPosition
+		if target == "cat" then
+			cameraPosition = center + Vector3.new(14, 8, 10)
+		elseif target == "overview" then
+			cameraPosition = center + Vector3.new(10, 32, 34)
+		else
+			cameraPosition = center + Vector3.new(16, 9, 18)
+		end
+		camera.Focus = CFrame.new(center)
+		camera.CFrame = CFrame.lookAt(cameraPosition, center)
+	else
+		local lookDirection = if snapshot.role == "Rear" then Vector3.xAxis else -Vector3.xAxis
+		local cameraRoot = root * CFrame.new(0, 4.5, 0)
+		camera.Focus = CFrame.new(cameraRoot.Position)
+		camera.CFrame = CFrame.lookAt(cameraRoot.Position, cameraRoot.Position + lookDirection)
+	end
+	if self.flash > 0 and (snapshot.role == "Front" or snapshot.role == "Rear") then
 		camera.CFrame *= CFrame.new(math.noise(os.clock() * 30) * 0.12, 0, 0)
 	end
 end

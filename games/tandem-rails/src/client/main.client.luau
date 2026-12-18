@@ -11,6 +11,7 @@ local StudioAdapter = require(ReplicatedStorage.AgentBridge.StudioAdapter)
 local Network = require(ReplicatedStorage.Shared.generated.TandemNetworkClient)
 local Config = require(ReplicatedStorage.Shared.GameConfig)
 local Round = require(ReplicatedStorage.Shared.Round)
+local ClientLogic = require(script.Parent.ClientLogic)
 local WorldModule = require(script.Parent.World)
 local HudModule = require(script.Parent.Hud)
 
@@ -38,9 +39,30 @@ local schema = {
 	PreferRisk = "button",
 	PreferSteady = "button",
 	PreferRecover = "button",
+	JoinCat = "button",
+	Watch = "button",
+	JoinRider = "button",
+	NextOpponent = "button",
+	ToggleRotation = "button",
+	WatchAI = "button",
+	WatchLive = "button",
+	ExitSpectator = "button",
+	CatLeft = "button",
+	CatRight = "button",
+	CatDash = "button",
+	CatTackle = "button",
+	CatPunch = "button",
+	CatTrap = "button",
 }
 local bus = ActionBus.new(schema, 173)
 
+local actionNames = {}
+for name in schema do
+	table.insert(actionNames, name)
+end
+table.sort(actionNames)
+
+local observationTarget = "cart"
 local snapshot = {
 	elapsed = 0,
 	receivedAt = os.clock(),
@@ -73,6 +95,17 @@ local snapshot = {
 	bonusLane = nil :: number?,
 	recoveryLane = nil :: number?,
 	returnAt = nil :: number?,
+	opponent = "CPU",
+	catLane = 0,
+	catCooldown = 0,
+	trapLane = 0,
+	trapAt = 0,
+	catEnergy = 0,
+	rotation = 0,
+	hasCatState = false,
+	spectatorKind = "",
+	spectatorStatus = "",
+	observationTarget = observationTarget,
 }
 
 StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
@@ -80,6 +113,11 @@ StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 local function dispatchAction(name: string)
 	bus.dispatch("human", name, true)
 	bus.dispatch("human", name, false)
+end
+
+local function cycleObservation()
+	observationTarget = ClientLogic.observationAfter(observationTarget)
+	snapshot.observationTarget = observationTarget
 end
 
 local hud = HudModule.new(dispatchAction)
@@ -126,9 +164,14 @@ warningSound.Parent = SoundService
 
 for name in schema do
 	bus.subscribe(name, function(value, source)
-		if value == true and (source == "human" or source == "agent") then
-			Network.Input.Fire(name)
+		if value ~= true or (source ~= "human" and source ~= "agent") then
+			return
 		end
+		if name == "Watch" and snapshot.role == "Spectator" then
+			cycleObservation()
+			return
+		end
+		Network.Input.Fire(name)
 	end)
 end
 
@@ -149,6 +192,17 @@ local keybinds = {
 		[Enum.KeyCode.One] = "PingJump",
 		[Enum.KeyCode.Two] = "PingGuard",
 	},
+	Cat = {
+		[Enum.KeyCode.A] = "CatLeft",
+		[Enum.KeyCode.Left] = "CatLeft",
+		[Enum.KeyCode.D] = "CatRight",
+		[Enum.KeyCode.Right] = "CatRight",
+		[Enum.KeyCode.Space] = "CatDash",
+		[Enum.KeyCode.LeftShift] = "CatDash",
+		[Enum.KeyCode.Q] = "CatTackle",
+		[Enum.KeyCode.E] = "CatPunch",
+		[Enum.KeyCode.F] = "CatTrap",
+	},
 }
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
@@ -156,15 +210,60 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.Tab then
-		dispatchAction("Swap")
+		if snapshot.solo and (snapshot.role == "Front" or snapshot.role == "Rear") then
+			dispatchAction("Swap")
+		end
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.R then
-		dispatchAction("Restart")
+		if snapshot.role ~= "Spectator" and snapshot.status ~= "Choosing" then
+			dispatchAction("Restart")
+		end
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.M then
-		dispatchAction("ModeMenu")
+		if snapshot.role ~= "Spectator" and snapshot.status ~= "Running" and snapshot.status ~= "Choosing" then
+			dispatchAction("ModeMenu")
+		end
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.J and snapshot.role == "Spectator" and snapshot.spectatorKind == "" then
+		dispatchAction("JoinRider")
+		return
+	end
+	if
+		input.KeyCode == Enum.KeyCode.C
+		and snapshot.role == "Spectator"
+		and snapshot.spectatorKind == ""
+		and ClientLogic.catJoinAllowed(snapshot.status, snapshot.opponent)
+	then
+		dispatchAction("JoinCat")
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.V then
+		dispatchAction("Watch")
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.X and snapshot.spectatorKind ~= "" then
+		dispatchAction("ExitSpectator")
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.T then
+		if snapshot.status == "Choosing" and snapshot.role ~= "Spectator" then
+			dispatchAction("ToggleRotation")
+		end
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.P then
+		if snapshot.status == "Choosing" or snapshot.spectatorKind == "replay" then
+			dispatchAction("WatchAI")
+		end
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.L then
+		if RunService:IsStudio() and (snapshot.status == "Choosing" or snapshot.spectatorKind == "live") then
+			dispatchAction("WatchLive")
+		end
 		return
 	end
 	if gameProcessed then
@@ -177,156 +276,181 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 			[Enum.KeyCode.Three] = "StartPurpose",
 			[Enum.KeyCode.Four] = "StartDifficulty",
 			[Enum.KeyCode.Five] = "StartHybrid",
+			[Enum.KeyCode.J] = "JoinRider",
+			[Enum.KeyCode.C] = "JoinCat",
+			[Enum.KeyCode.N] = "NextOpponent",
 		}
 		local menuAction = menuBinds[input.KeyCode]
-		if menuAction then
+		if menuAction and (snapshot.role ~= "Spectator" or menuAction == "JoinRider" or menuAction == "JoinCat") then
 			dispatchAction(menuAction)
 		end
 		return
 	end
-	local action = nil
-	if snapshot.decision > 0 then
+	local roleBinds = keybinds[snapshot.role]
+	local action = if roleBinds then roleBinds[input.KeyCode] else nil
+	if snapshot.decision > 0 and (snapshot.role == "Front" or snapshot.role == "Rear") then
 		if snapshot.role == "Front" then
 			local frontDecisions = {
 				[Enum.KeyCode.Q] = "ChooseRisk",
 				[Enum.KeyCode.W] = "ChooseSteady",
 				[Enum.KeyCode.E] = "ChooseRecover",
 			}
-			action = frontDecisions[input.KeyCode]
-		elseif snapshot.role == "Rear" then
+			action = frontDecisions[input.KeyCode] or action
+		else
 			local rearDecisions = {
 				[Enum.KeyCode.One] = "PreferRisk",
 				[Enum.KeyCode.Two] = "PreferSteady",
 				[Enum.KeyCode.Three] = "PreferRecover",
+				[Enum.KeyCode.Q] = "PingJump",
+				[Enum.KeyCode.E] = "PingGuard",
 			}
-			action = rearDecisions[input.KeyCode]
+			action = rearDecisions[input.KeyCode] or action
 		end
-	else
-		local roleBinds = keybinds[snapshot.role]
-		action = if roleBinds then roleBinds[input.KeyCode] else nil
 	end
 	if action and snapshot.status == "Running" then
-		dispatchAction(action)
+		if snapshot.role ~= "Cat" or ClientLogic.catActionAllowed(action, snapshot.opponent) then
+			dispatchAction(action)
+		end
 	end
 end)
 
-local sentReady = false
 local lastPing = 0
-Network.Snapshot.On(
-	function(
-		elapsed,
-		laneWire,
-		lives,
-		coins,
-		status,
-		role,
-		solo,
-		attack,
-		timeToImpact,
-		lanePosition,
-		jumpTimer,
-		guardTimer,
-		cooldownTimer,
-		pingId,
-		pingText,
-		score,
-		mode,
-		combo,
-		bonusScore,
-		returnAtWire,
-		history,
-		selection,
-		preference
-	)
-		if not sentReady then
-			sentReady = true
-			Network.Input.Fire("Ready")
-		end
-		snapshot.elapsed = elapsed
-		snapshot.receivedAt = os.clock()
-		snapshot.lane = laneWire - 2
-		snapshot.lives = lives
-		snapshot.coins = coins
-		snapshot.status = status
-		snapshot.role = role
-		snapshot.solo = solo
-		snapshot.attack = attack
-		snapshot.timeToImpact = timeToImpact
-		snapshot.lanePosition = lanePosition
-		snapshot.jumpTimer = jumpTimer
-		snapshot.guardTimer = guardTimer
-		snapshot.cooldownTimer = cooldownTimer
-		if status ~= "Running" then
-			pingId = 0
-			pingText = ""
-		end
-		snapshot.pingId = pingId
-		snapshot.pingText = pingText
-		snapshot.score = score
-		local roundMode: Round.Mode = if mode == "Routes"
-			then "Routes"
-			elseif mode == "Purpose" then "Purpose"
-			elseif mode == "Difficulty" then "Difficulty"
-			elseif mode == "Hybrid" then "Hybrid"
-			else "Classic"
-		if snapshot.mode ~= roundMode or snapshot.history ~= history then
-			world:setCourse(roundMode, history)
-		end
-		snapshot.mode = roundMode
-		snapshot.history = history
-		snapshot.selection = selection
-		snapshot.preference = preference
-		local info = Round.courseInfo(roundMode, history)
-		snapshot.segment = info.segment
-		snapshot.level = info.level
-		snapshot.course = info.course
-		snapshot.combo = combo
-		snapshot.bonusScore = bonusScore
-		snapshot.returnAt = if returnAtWire > 0 then returnAtWire else nil
-		snapshot.decision = Round.decision(snapshot :: any)
-		updateRouteCue()
-		if pingId ~= lastPing then
-			lastPing = pingId
-			hud:showPing(pingId, pingText, timeToImpact)
-			if pingId ~= 0 then
-				local sound = if pingText:find("ガード") then warningSound else pingSound
-				sound:Play()
-			end
+Network.Snapshot.On(function(...)
+	local values = { ... }
+	local elapsed = values[1]
+	local laneWire = values[2]
+	local lives = values[3]
+	local coins = values[4]
+	local status = values[5]
+	local role = values[6]
+	local solo = values[7]
+	local attack = values[8]
+	local timeToImpact = values[9]
+	local lanePosition = values[10]
+	local jumpTimer = values[11]
+	local guardTimer = values[12]
+	local cooldownTimer = values[13]
+	local pingId = values[14]
+	local pingText = values[15]
+	local score = values[16]
+	local mode = values[17]
+	local combo = values[18]
+	local bonusScore = values[19]
+	local returnAtWire = values[20]
+	local history = values[21]
+	local selection = values[22]
+	local preference = values[23]
+	local extended = ClientLogic.readExtended(values)
+
+	snapshot.elapsed = elapsed
+	snapshot.receivedAt = os.clock()
+	snapshot.lane = laneWire - 2
+	snapshot.lives = lives
+	snapshot.coins = coins
+	snapshot.status = status
+	snapshot.role = role
+	snapshot.solo = solo
+	snapshot.attack = attack
+	snapshot.timeToImpact = timeToImpact
+	snapshot.lanePosition = lanePosition
+	snapshot.jumpTimer = jumpTimer
+	snapshot.guardTimer = guardTimer
+	snapshot.cooldownTimer = cooldownTimer
+	if status ~= "Running" then
+		pingId = 0
+		pingText = ""
+	end
+	snapshot.pingId = pingId
+	snapshot.pingText = pingText
+	snapshot.score = score
+	local roundMode: Round.Mode = if mode == "Routes"
+		then "Routes"
+		elseif mode == "Purpose" then "Purpose"
+		elseif mode == "Difficulty" then "Difficulty"
+		elseif mode == "Hybrid" then "Hybrid"
+		else "Classic"
+	if snapshot.mode ~= roundMode or snapshot.history ~= history then
+		world:setCourse(roundMode, history)
+	end
+	snapshot.mode = roundMode
+	snapshot.history = history
+	snapshot.selection = selection
+	snapshot.preference = preference
+	local info = Round.courseInfo(roundMode, history)
+	snapshot.segment = info.segment
+	snapshot.level = info.level
+	snapshot.course = info.course
+	snapshot.combo = combo
+	snapshot.bonusScore = bonusScore
+	snapshot.returnAt = if returnAtWire > 0 then returnAtWire else nil
+	snapshot.decision = Round.decision(snapshot :: any)
+	snapshot.opponent = extended.opponent
+	snapshot.catLane = extended.catLane
+	snapshot.catCooldown = extended.catCooldown
+	snapshot.trapLane = extended.trapLane
+	snapshot.trapAt = extended.trapAt
+	snapshot.catEnergy = extended.catEnergy
+	snapshot.rotation = extended.rotation
+	snapshot.hasCatState = extended.hasCatState
+	snapshot.spectatorKind = extended.spectatorKind
+	snapshot.spectatorStatus = extended.spectatorStatus
+	snapshot.observationTarget = observationTarget
+	updateRouteCue()
+	if pingId ~= lastPing then
+		lastPing = pingId
+		hud:showPing(pingId, pingText, timeToImpact)
+		if pingId ~= 0 then
+			local sound = if pingText:find("ガード") then warningSound else pingSound
+			sound:Play()
 		end
 	end
-)
+end)
 
-local _, cleanupBridge = StudioAdapter.expose(bus)
+local function clientState()
+	return {
+		role = snapshot.role,
+		solo = snapshot.solo,
+		status = snapshot.status,
+		elapsed = snapshot.elapsed,
+		lives = snapshot.lives,
+		coins = snapshot.coins,
+		score = snapshot.score,
+		mode = snapshot.mode,
+		combo = snapshot.combo,
+		bonusScore = snapshot.bonusScore,
+		segment = snapshot.segment,
+		level = snapshot.level,
+		course = snapshot.course,
+		preference = snapshot.preference,
+		selection = snapshot.selection,
+		decision = snapshot.decision,
+		lane = snapshot.lane,
+		nextLane = snapshot.nextLane,
+		bonusLane = snapshot.bonusLane,
+		recoveryLane = snapshot.recoveryLane,
+		returnAt = if snapshot.role == "Front" then snapshot.returnAt else nil,
+		attack = if snapshot.role == "Front" then "" else snapshot.attack,
+		opponent = snapshot.opponent,
+		catLane = snapshot.catLane,
+		catCooldown = snapshot.catCooldown,
+		trapLane = snapshot.trapLane,
+		trapAt = snapshot.trapAt,
+		catEnergy = snapshot.catEnergy,
+		rotation = snapshot.rotation,
+		spectatorKind = snapshot.spectatorKind,
+		spectatorStatus = snapshot.spectatorStatus,
+		observationTarget = observationTarget,
+		availableActions = actionNames,
+		ping = if hud.ping.Visible then hud.ping.Text else "",
+	}
+end
+
+local bridge, cleanupBridge = StudioAdapter.expose(bus)
+bridge.registerProvider("tandem", clientState)
 if RunService:IsStudio() then
 	local view = Instance.new("BindableFunction")
 	view.Name = "TandemView"
-	view.OnInvoke = function()
-		return {
-			role = snapshot.role,
-			solo = snapshot.solo,
-			status = snapshot.status,
-			elapsed = snapshot.elapsed,
-			lives = snapshot.lives,
-			coins = snapshot.coins,
-			score = snapshot.score,
-			mode = snapshot.mode,
-			combo = snapshot.combo,
-			bonusScore = snapshot.bonusScore,
-			segment = snapshot.segment,
-			level = snapshot.level,
-			course = snapshot.course,
-			preference = snapshot.preference,
-			selection = snapshot.selection,
-			decision = snapshot.decision,
-			lane = snapshot.lane,
-			nextLane = snapshot.nextLane,
-			bonusLane = snapshot.bonusLane,
-			recoveryLane = snapshot.recoveryLane,
-			returnAt = if snapshot.role == "Front" then snapshot.returnAt else nil,
-			attack = if snapshot.role == "Rear" then snapshot.attack else "",
-			ping = if hud.ping.Visible then hud.ping.Text else "",
-		}
-	end
+	view.OnInvoke = clientState
 	view.Parent = ReplicatedStorage
 	script.Destroying:Connect(function()
 		view:Destroy()
@@ -335,6 +459,7 @@ end
 script.Destroying:Connect(cleanupBridge)
 
 RunService.RenderStepped:Connect(function(dt)
+	snapshot.observationTarget = observationTarget
 	world:update(snapshot, dt, camera)
 	hud:update(snapshot)
 end)

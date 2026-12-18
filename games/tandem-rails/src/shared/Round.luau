@@ -3,8 +3,16 @@
 local Config = require("./GameConfig")
 
 export type Role = "Front" | "Rear"
+export type Opponent = "CPU" | "Attacker" | "Chaser" | "Director" | "HybridCat"
 export type Mode = "Classic" | "Routes" | "Purpose" | "Difficulty" | "Hybrid"
 export type Status = "Choosing" | "Running" | "Clear" | "Failed"
+export type Cat = {
+	lane: number,
+	cooldown: number,
+	trapLane: number,
+	trapAt: number,
+	energy: number,
+}
 export type Row = {
 	time: number,
 	targetLane: number,
@@ -28,6 +36,8 @@ export type PingBoxes = {
 }
 export type State = {
 	mode: Mode,
+	opponent: Opponent,
+	cat: Cat,
 	combo: number,
 	bonusScore: number,
 	returnAt: number?,
@@ -70,8 +80,17 @@ export type State = {
 
 local Round = {}
 
+local noAttackImpact = 1000
+
 local function clampLane(lane: number): number
 	return math.clamp(lane, -1, 1)
+end
+
+local function normalizeOpponent(opponent: Opponent?): Opponent
+	if opponent == "Attacker" or opponent == "Chaser" or opponent == "Director" or opponent == "HybridCat" then
+		return opponent
+	end
+	return "CPU"
 end
 
 function Round.isCourseMode(mode: Mode): boolean
@@ -343,11 +362,29 @@ local function refreshCourse(state: State)
 	state.rows = Round.courseRows(state.mode, state.history)
 end
 
-function Round.new(mode: Mode?): State
+function Round.new(mode: Mode?, opponent: Opponent?): State
 	local roundMode: Mode = mode or "Classic"
-	local kind, telegraphAt, impactAt = attackAt(roundMode, 1)
+	local roundOpponent = normalizeOpponent(opponent)
+	local kind = ""
+	local telegraphAt = noAttackImpact
+	local impactAt = noAttackImpact
+	local attackIndex = 0
+	local attackResolved = true
+	if roundOpponent == "CPU" then
+		kind, telegraphAt, impactAt = attackAt(roundMode, 1)
+		attackIndex = 1
+		attackResolved = false
+	end
 	return {
 		mode = roundMode,
+		opponent = roundOpponent,
+		cat = {
+			lane = 0,
+			cooldown = 0,
+			trapLane = Config.CatNoLane,
+			trapAt = 0,
+			energy = Config.CatEnergyMax,
+		},
 		combo = 0,
 		bonusScore = 0,
 		returnAt = nil,
@@ -371,10 +408,10 @@ function Round.new(mode: Mode?): State
 		cooldownUntil = 0,
 		invulnerableUntil = 0,
 		attackKind = kind,
-		attackIndex = 1,
+		attackIndex = attackIndex,
 		attackTelegraphAt = telegraphAt,
 		attackImpactAt = impactAt,
-		attackResolved = false,
+		attackResolved = attackResolved,
 		rows = Round.courseRows(roundMode, ""),
 		nextRow = 1,
 		pingSerial = 0,
@@ -434,17 +471,25 @@ local function defend(state: State, action: string)
 	state.cooldownUntil = state.elapsed + Config.Cooldown
 end
 
+local function queueBotLaneResponse(state: State, lane: number)
+	state.botLaneTarget = clampLane(lane)
+	state.botLaneDue = state.elapsed + Config.BotDelay
+end
+
+local function queueBotDefenseResponse(state: State, action: string)
+	local duration = defenseDuration(action)
+	state.botDefenseAction = action
+	state.botDefenseDue = math.max(state.elapsed + Config.BotDelay, state.attackImpactAt - duration + 0.08)
+end
+
 local function scheduleBotPingResponse(state: State, recipient: Role, action: string, lane: number?, bot: Role?)
 	if bot ~= recipient then
 		return
 	end
 	if bot == "Rear" and lane ~= nil then
-		state.botLaneTarget = clampLane(lane)
-		state.botLaneDue = state.elapsed + Config.BotDelay
+		queueBotLaneResponse(state, lane)
 	elseif bot == "Front" and (action == "Jump" or action == "Guard") then
-		local duration = defenseDuration(action)
-		state.botDefenseAction = action
-		state.botDefenseDue = math.max(state.elapsed + Config.BotDelay, state.attackImpactAt - duration + 0.08)
+		queueBotDefenseResponse(state, action)
 	end
 end
 
@@ -519,6 +564,88 @@ function Round.input(state: State, role: Role, action: string, bot: Role?)
 	end
 end
 
+local function manualCat(state: State): boolean
+	return state.opponent ~= "CPU"
+end
+
+local function catAttackActive(state: State): boolean
+	return not state.attackResolved
+end
+
+local function catCanAttack(state: State): boolean
+	return state.opponent == "Attacker" or state.opponent == "HybridCat"
+end
+
+local function catCanDash(state: State): boolean
+	return state.opponent == "Chaser" or state.opponent == "HybridCat"
+end
+
+local function catCanTrap(state: State): boolean
+	return state.opponent == "Director" or state.opponent == "HybridCat"
+end
+
+local function spendCatEnergy(state: State, cost: number, cooldown: number): boolean
+	if state.cat.cooldown > 0 or state.cat.energy < cost then
+		return false
+	end
+	state.cat.energy -= cost
+	state.cat.cooldown = cooldown
+	return true
+end
+
+local function scheduleCatAttack(state: State, kind: string, telegraph: number)
+	state.attackIndex += 1
+	state.attackKind = kind
+	state.attackTelegraphAt = state.elapsed
+	state.attackImpactAt = state.elapsed + telegraph
+	state.attackResolved = false
+end
+
+function Round.catInput(state: State, action: string)
+	if state.status ~= "Running" or not manualCat(state) then
+		return
+	end
+
+	if action == "CatLeft" or action == "CatRight" then
+		if state.attackKind == "Dash" and catAttackActive(state) then
+			return
+		end
+		local direction = if action == "CatLeft" then -1 else 1
+		state.cat.lane = clampLane(state.cat.lane + direction)
+		return
+	end
+
+	if action == "CatTackle" or action == "CatPunch" then
+		if not catCanAttack(state) or catAttackActive(state) then
+			return
+		end
+		if spendCatEnergy(state, Config.CatAttackCost, Config.CatAttackCooldown) then
+			scheduleCatAttack(state, if action == "CatTackle" then "Tackle" else "Punch", Config.TelegraphDuration)
+		end
+		return
+	end
+
+	if action == "CatDash" then
+		if not catCanDash(state) or catAttackActive(state) then
+			return
+		end
+		if spendCatEnergy(state, Config.CatDashCost, Config.CatDashCooldown) then
+			scheduleCatAttack(state, "Dash", Config.CatDashTelegraph)
+		end
+		return
+	end
+
+	if action == "CatTrap" then
+		if not catCanTrap(state) or state.cat.trapLane ~= Config.CatNoLane then
+			return
+		end
+		if spendCatEnergy(state, Config.CatTrapCost, Config.CatTrapCooldown) then
+			state.cat.trapLane = state.cat.lane
+			state.cat.trapAt = state.elapsed + Config.CatTrapTelegraph
+		end
+	end
+end
+
 local function damage(state: State)
 	if state.elapsed < state.invulnerableUntil or state.lives <= 0 then
 		return
@@ -585,6 +712,15 @@ local function resolveRow(state: State, row: Row)
 end
 
 local function resolveAttack(state: State)
+	if state.attackKind == "Dash" then
+		if currentLane(state) == state.cat.lane then
+			damage(state)
+		end
+		state.attackResolved = true
+		state.pings.Front = emptyPing()
+		return
+	end
+
 	local defended = false
 	if state.attackKind == "Tackle" then
 		defended = state.elapsed < state.jumpUntil
@@ -602,6 +738,25 @@ local function resolveAttack(state: State)
 	)
 	state.attackResolved = true
 	state.pings.Front = emptyPing()
+end
+
+local function resolveCatTrap(state: State)
+	if state.cat.trapLane == Config.CatNoLane or state.elapsed < state.cat.trapAt then
+		return
+	end
+	if currentLane(state) == state.cat.trapLane then
+		damage(state)
+	end
+	state.cat.trapLane = Config.CatNoLane
+	state.cat.trapAt = 0
+end
+
+local function updateCat(state: State, dt: number)
+	if not manualCat(state) then
+		return
+	end
+	state.cat.cooldown = math.max(0, state.cat.cooldown - dt)
+	state.cat.energy = math.min(Config.CatEnergyMax, state.cat.energy + Config.CatEnergyRegen * dt)
 end
 
 local function advanceAttack(state: State)
@@ -634,7 +789,15 @@ local function botCourseChoice(state: State): string
 	return "Steady"
 end
 
-local function botCues(state: State, bot: Role)
+local function laneEscape(state: State, threatLane: number): number
+	threatLane = clampLane(math.round(threatLane))
+	if threatLane ~= 0 then
+		return 0
+	end
+	return if state.lane <= 0 then 1 else -1
+end
+
+local function botCues(state: State, bot: Role, bothBots: boolean?)
 	local decision = Round.decision(state)
 	if decision > 0 then
 		if bot == "Rear" and state.preference == "" then
@@ -652,6 +815,9 @@ local function botCues(state: State, bot: Role)
 			if state.botReturnAt ~= state.returnAt then
 				state.botReturnAt = state.returnAt
 				emitPing(state, "Rear", lanePingText(0))
+				if bothBots == true then
+					queueBotLaneResponse(state, 0)
+				end
 			end
 			return
 		end
@@ -666,11 +832,29 @@ local function botCues(state: State, bot: Role)
 				cueLane = row.bonusLane
 			end
 			emitPing(state, "Rear", lanePingText(cueLane))
+			if bothBots == true then
+				queueBotLaneResponse(state, cueLane)
+			end
 		end
-	elseif state.botCueAttack < state.attackIndex and state.attackImpactAt - state.elapsed <= 0.65 then
-		state.botCueAttack = state.attackIndex
-		local action = if state.attackKind == "Tackle" then "Jump" else "Guard"
-		emitPing(state, "Front", defensePingText(action))
+	elseif bot == "Rear" then
+		if state.cat.trapLane ~= Config.CatNoLane and state.lane == state.cat.trapLane then
+			local escapeLane = laneEscape(state, state.cat.trapLane)
+			if state.botLaneTarget ~= escapeLane then
+				queueBotLaneResponse(state, escapeLane)
+			end
+		end
+		if state.botCueAttack < state.attackIndex and state.attackImpactAt - state.elapsed <= 0.65 then
+			state.botCueAttack = state.attackIndex
+			if state.attackKind == "Dash" then
+				queueBotLaneResponse(state, laneEscape(state, state.cat.lane))
+			else
+				local action = if state.attackKind == "Tackle" then "Jump" else "Guard"
+				emitPing(state, "Front", defensePingText(action))
+				if bothBots == true then
+					queueBotDefenseResponse(state, action)
+				end
+			end
+		end
 	end
 end
 
@@ -721,11 +905,17 @@ local function lockDecision(state: State)
 	refreshCourse(state)
 end
 
-function Round.step(state: State, dt: number, bot: Role?)
+function Round.step(state: State, dt: number, bot: Role?, bothBots: boolean?)
 	if state.status ~= "Running" or dt <= 0 then
 		return
 	end
-	if bot ~= "Front" and bot ~= "Rear" then
+	local runBothBots = bothBots == true
+	if runBothBots then
+		botCues(state, "Rear", true)
+		botCues(state, "Front", true)
+		runQueuedBot(state, "Rear")
+		runQueuedBot(state, "Front")
+	elseif bot ~= "Front" and bot ~= "Rear" then
 		state.botLaneTarget = nil
 		state.botDefenseAction = nil
 	else
@@ -734,6 +924,7 @@ function Round.step(state: State, dt: number, bot: Role?)
 	end
 
 	state.elapsed = math.min(Config.Duration, state.elapsed + dt)
+	updateCat(state, dt)
 	lockDecision(state)
 	updateLane(state, dt)
 
@@ -758,10 +949,13 @@ function Round.step(state: State, dt: number, bot: Role?)
 		sync(state, passed and ping.id > 0 and ping.text == lanePingText(0) and ping.at >= due - Config.ReturnDelay)
 	end
 
+	if state.status == "Running" then
+		resolveCatTrap(state)
+	end
 	if state.status == "Running" and not state.attackResolved and state.elapsed >= state.attackImpactAt then
 		resolveAttack(state)
 	end
-	if state.attackResolved and state.attackImpactAt < Config.Duration then
+	if state.opponent == "CPU" and state.attackResolved and state.attackImpactAt < Config.Duration then
 		advanceAttack(state)
 	end
 
@@ -770,7 +964,10 @@ function Round.step(state: State, dt: number, bot: Role?)
 		state.finishReason = "finish"
 	end
 
-	if bot == "Front" or bot == "Rear" then
+	if runBothBots then
+		runQueuedBot(state, "Rear")
+		runQueuedBot(state, "Front")
+	elseif bot == "Front" or bot == "Rear" then
 		runQueuedBot(state, bot)
 	end
 end

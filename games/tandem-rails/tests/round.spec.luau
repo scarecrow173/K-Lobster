@@ -757,6 +757,212 @@ return function(test: Test)
 		end
 	end)
 
+	test("opponent contract exposes a CPU default and a clean cat state", function()
+		local state = Round.new()
+		assert(state.opponent == "CPU", "default opponent remains the CPU")
+		assert(state.cat.lane == 0, "cat starts in the center lane")
+		assert(state.cat.cooldown == 0, "cat starts off cooldown")
+		assert(state.cat.trapLane == Config.CatNoLane, "cat starts without a trap")
+		assert(state.cat.trapAt == 0, "cat has no trap impact time")
+		assert(state.cat.energy == Config.CatEnergyMax, "cat starts with full energy")
+		assert(state.attackKind == "Tackle" and state.attackIndex == 1, "CPU keeps the original opening attack")
+
+		for _, opponent in { "Attacker", "Chaser", "Director", "HybridCat" } do
+			local controlled = Round.new(nil, opponent :: Round.Opponent)
+			assert(controlled.opponent == opponent, "selected opponent is stored")
+			assert(controlled.attackIndex == 0 and controlled.attackResolved, "controlled cats wait for cat input")
+			assert(controlled.cat.trapLane == Config.CatNoLane, "controlled cats use the no-trap sentinel")
+		end
+	end)
+
+	test("manual cat lane movement clamps and CPU cat input remains inert", function()
+		local state = Round.new(nil, "Chaser")
+		Round.catInput(state, "CatRight")
+		Round.catInput(state, "CatRight")
+		assert(state.cat.lane == 1, "cat lane clamps right")
+		Round.catInput(state, "CatLeft")
+		Round.catInput(state, "CatLeft")
+		Round.catInput(state, "CatLeft")
+		assert(state.cat.lane == -1, "cat lane clamps left")
+
+		local cpu = Round.new()
+		Round.catInput(cpu, "CatRight")
+		Round.catInput(cpu, "CatTackle")
+		assert(cpu.cat.lane == 0, "CPU cat ignores manual lane input")
+		assert(cpu.attackIndex == 1, "CPU cat ignores manual attack input")
+	end)
+
+	test("opponent ability gates keep attacker chaser and director independent", function()
+		local attacker = Round.new(nil, "Attacker")
+		Round.catInput(attacker, "CatDash")
+		Round.catInput(attacker, "CatTrap")
+		assert(attacker.attackResolved, "attacker cannot dash")
+		assert(attacker.cat.trapLane == Config.CatNoLane, "attacker cannot trap")
+
+		local chaser = Round.new(nil, "Chaser")
+		Round.catInput(chaser, "CatTackle")
+		Round.catInput(chaser, "CatTrap")
+		assert(chaser.attackResolved, "chaser cannot use timed attacks")
+		assert(chaser.cat.trapLane == Config.CatNoLane, "chaser cannot trap")
+
+		local director = Round.new(nil, "Director")
+		Round.catInput(director, "CatTackle")
+		Round.catInput(director, "CatDash")
+		assert(director.attackResolved, "director cannot use timed attacks or dash")
+	end)
+
+	test("attacker tackle and punch are timed choices with the matching defenses", function()
+		local tackle = Round.new(nil, "Attacker")
+		tackle.rows = {}
+		tackle.elapsed = 2.25
+		Round.catInput(tackle, "CatTackle")
+		assert(tackle.attackKind == "Tackle", "cat tackle selects a tackle")
+		assert(tackle.attackTelegraphAt == 2.25, "manual attack telegraphs when chosen")
+		assert(tackle.attackImpactAt == 2.25 + Config.TelegraphDuration, "manual attack uses the standard warning")
+		Round.catInput(tackle, "CatPunch")
+		assert(tackle.attackKind == "Tackle", "an active attack cannot be overwritten")
+		stepUntil(tackle, tackle.attackImpactAt - 0.2)
+		Round.input(tackle, "Front", "Jump")
+		stepUntil(tackle, tackle.attackImpactAt + 0.02)
+		assert(tackle.lives == Config.Lives, "jump answers a chosen tackle")
+
+		local punch = Round.new(nil, "Attacker")
+		punch.rows = {}
+		Round.catInput(punch, "CatPunch")
+		assert(punch.attackKind == "Punch", "cat punch selects a punch")
+		stepUntil(punch, punch.attackImpactAt - 0.2)
+		Round.input(punch, "Front", "Guard")
+		stepUntil(punch, punch.attackImpactAt + 0.02)
+		assert(punch.lives == Config.Lives, "guard answers a chosen punch")
+
+		local open = Round.new(nil, "Attacker")
+		open.rows = {}
+		Round.catInput(open, "CatPunch")
+		stepUntil(open, open.attackImpactAt + 0.02)
+		assert(open.lives == Config.Lives - 1, "an unanswered chosen punch damages")
+	end)
+
+	test("cat energy spends on attacks and cooldown counts down while energy regenerates", function()
+		local state = Round.new(nil, "Attacker")
+		state.rows = {}
+		Round.catInput(state, "CatTackle")
+		assert(state.cat.energy == Config.CatEnergyMax - Config.CatAttackCost, "attack spends energy")
+		assert(state.cat.cooldown == Config.CatAttackCooldown, "attack starts its cooldown")
+		Round.step(state, 0.5)
+		assert(math.abs(state.cat.cooldown - (Config.CatAttackCooldown - 0.5)) < 1e-6, "cooldown counts down")
+		assert(
+			math.abs(state.cat.energy - (Config.CatEnergyMax - Config.CatAttackCost + Config.CatEnergyRegen * 0.5))
+				< 1e-6,
+			"energy regenerates over time"
+		)
+	end)
+
+	test("chaser dash hits only the cat lane and is lane avoidable", function()
+		local hit = Round.new(nil, "Chaser")
+		hit.rows = {}
+		laneTo(hit, 1)
+		Round.catInput(hit, "CatRight")
+		Round.catInput(hit, "CatDash")
+		assert(hit.attackKind == "Dash", "cat dash becomes a lane attack")
+		assert(hit.attackImpactAt > hit.attackTelegraphAt, "cat dash has a warning window")
+		stepUntil(hit, hit.attackImpactAt + 0.02)
+		assert(hit.lives == Config.Lives - 1, "rider in the cat lane is hit by the dash")
+
+		local avoid = Round.new(nil, "Chaser")
+		avoid.rows = {}
+		Round.catInput(avoid, "CatRight")
+		Round.catInput(avoid, "CatDash")
+		stepUntil(avoid, avoid.attackImpactAt + 0.02)
+		assert(avoid.lives == Config.Lives, "rider outside the cat lane avoids the dash")
+	end)
+
+	test("director trap is telegraphed lane pressure that can be avoided", function()
+		local hit = Round.new(nil, "Director")
+		hit.rows = {}
+		laneTo(hit, 1)
+		Round.catInput(hit, "CatRight")
+		Round.catInput(hit, "CatTrap")
+		assert(hit.cat.trapLane == 1, "trap is placed in the cat lane")
+		assert(hit.cat.trapAt == hit.elapsed + Config.CatTrapTelegraph, "trap impact time is visible immediately")
+		Round.catInput(hit, "CatLeft")
+		assert(hit.cat.trapLane == 1, "moving after placement does not move an armed trap")
+		assert(Config.CatTrapTelegraph > Config.LaneTime, "trap telegraph leaves time to change lanes")
+		stepUntil(hit, hit.cat.trapAt + 0.02)
+		assert(hit.lives == Config.Lives - 1, "rider remaining in the trap lane is hit")
+		assert(hit.cat.trapLane == Config.CatNoLane and hit.cat.trapAt == 0, "resolved trap clears to the sentinel")
+
+		local avoid = Round.new(nil, "Director")
+		avoid.rows = {}
+		Round.catInput(avoid, "CatRight")
+		Round.catInput(avoid, "CatTrap")
+		stepUntil(avoid, Config.CatTrapTelegraph + 0.02)
+		assert(avoid.lives == Config.Lives, "rider outside the trap lane avoids it")
+	end)
+
+	test("hybrid cat uses timed attacks traps and dashes", function()
+		local state = Round.new(nil, "HybridCat")
+		state.rows = {}
+		Round.catInput(state, "CatRight")
+		Round.catInput(state, "CatTrap")
+		assert(state.cat.trapLane == 1, "hybrid can place a trap")
+		stepUntil(state, Config.CatTrapCooldown + 0.05)
+		assert(state.cat.trapLane == Config.CatNoLane, "hybrid trap resolves independently")
+		Round.catInput(state, "CatDash")
+		assert(state.attackKind == "Dash", "hybrid can also dash")
+
+		local attack = Round.new(nil, "HybridCat")
+		attack.rows = {}
+		Round.catInput(attack, "CatTackle")
+		assert(attack.attackKind == "Tackle", "hybrid keeps the timed attack choice")
+	end)
+
+	test("controlled opponents do not use the CPU automatic attack schedule", function()
+		for _, opponent in { "Attacker", "Chaser", "Director", "HybridCat" } do
+			local state = Round.new("Hybrid", opponent :: Round.Opponent)
+			state.rows = {}
+			step(state, 6)
+			assert(state.attackIndex == 0 and state.attackResolved, "controlled opponent stays quiet without cat input")
+			assert(state.lives == Config.Lives, "course obstacles remain independent of controlled cat pressure")
+		end
+	end)
+
+	test("both rider bots finish Classic and course rounds without manual rider input", function()
+		local classic = Round.new()
+		while classic.status == "Running" do
+			Round.step(classic, 0.025, nil, true)
+		end
+		assert(classic.status == "Clear", "both-bots round reaches the finish")
+		assert(classic.lives == Config.Lives, "both bots coordinate defenses")
+		assert(classic.coins == #classic.rows, "both bots coordinate lane movement")
+
+		local course = Round.new("Hybrid")
+		while course.status == "Running" do
+			Round.step(course, 0.025, nil, true)
+		end
+		assert(course.status == "Clear", "both-bots course round reaches the finish")
+		assert(course.history ~= "", "both bots lock course decisions")
+		assert(course.lives == Config.Lives, "both bots coordinate course rows and attacks")
+	end)
+
+	test("rear bot movement in both-bots mode avoids dash and trap lanes", function()
+		local dash = Round.new(nil, "Chaser")
+		dash.rows = {}
+		Round.catInput(dash, "CatDash")
+		while not dash.attackResolved and dash.status == "Running" do
+			Round.step(dash, 0.025, nil, true)
+		end
+		assert(dash.lives == Config.Lives, "bots leave the dash lane")
+		assert(dash.lane ~= 0, "dash avoidance moves the cart")
+
+		local trap = Round.new(nil, "Director")
+		trap.rows = {}
+		Round.catInput(trap, "CatTrap")
+		while trap.cat.trapLane ~= Config.CatNoLane and trap.status == "Running" do
+			Round.step(trap, 0.025, nil, true)
+		end
+		assert(trap.lives == Config.Lives, "bots leave the telegraphed trap lane")
+	end)
+
 	test("restart state is clean", function()
 		local state = Round.new()
 		state.lives = 0
