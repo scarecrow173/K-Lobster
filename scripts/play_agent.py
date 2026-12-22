@@ -157,7 +157,7 @@ def experience_request(args):
             raise ValueError('--scenario requires the local-direct preset')
         if args.baseline or args.resume_from or args.defer_assessment:
             raise ValueError('--scenario does not support baseline, resume or deferred assessment')
-        return "persistent", None
+        return "session", None
     configured = getattr(args, "experience", None)
     if configured is None:
         configured = os.environ.get("KL_EXPERIENCE") == "1"
@@ -345,7 +345,8 @@ def run_agent(args, folder, trial, out, exchange):
         return run_session(args, folder, trial, out, exchange, stack)
 
 
-def run_session(args, folder, trial, out, exchange, stack, experience_round=1, experience_seed=None, practice=None):
+def run_session(args, folder, trial, out, exchange, stack, experience_round=1, experience_seed=None, practice=None,
+                profile_root=None):
     experience_default, _ = experience_request(args)
     modes = experience_modes(args, trial["team"])
     experience = any(play_experience.uses_memory(mode) for mode in modes.values())
@@ -358,6 +359,22 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
             ("assessment", "spectator") if studio else ("assessment",), args.brain,
             "hierarchical" if args.decision == "choice" else "direct",
             "data" if args.observation == "data" else "visual", experience_default)
+    profile_root = profile_root or out.parent / "profiles"
+    profile_paths = {}
+    for role, spec in config_session.seats.items():
+        if spec.experience not in ("persistent", "fork"):
+            continue
+        name = spec.profile or trial["team"][role]
+        path = profile_root / name / f"{role}.json"
+        profile_paths[role] = path
+        if experience_round == 1:
+            if path.exists():
+                saved = play_contract.read(path)
+                if saved.get("persona") != trial["team"][role] or saved.get("role") != role:
+                    raise ValueError(f"{role}: profile persona or seat mismatch")
+                experience_seed = dict(experience_seed or {}, **{role: saved["memory"]})
+            elif spec.experience == "fork":
+                raise ValueError(f"{role}: missing fork source {path}")
     session = PlaySession(config_session, exchange)
     root = out / "agent" / trial["id"]
     rules = (folder / "agent.txt").read_text(encoding="utf-8")
@@ -682,8 +699,8 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
         seeds = experience_seed or {}
         if set(seeds) - set(histories):
             raise ValueError("carried experience has an unknown seat")
-        memory_roles = {role for role, mode in modes.items() if play_experience.uses_memory(mode)}
-        if set(seeds) - memory_roles:
+        memory_roles = [role for role in histories if play_experience.uses_memory(modes[role])]
+        if set(seeds) - set(memory_roles):
             raise ValueError("carried experience requires a memory-enabled seat")
         experiences = {role: play_experience.SeatExperience(models[role], seat_rules(role), seat(trial, role), seeds.get(role))
                        for role in memory_roles}
@@ -759,9 +776,14 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
         experience_record = dict(round=experience_round, outcome=outcome, decisions=decisions,
                                  retry=retry, capped=capped, modes=modes, continuation=kind,
                                  memories={role: memory.snapshot() for role, memory in experiences.items()})
+        carried = {role: memory.carried(outcome, decisions[role]) for role, memory in experiences.items()}
+        for role, path in profile_paths.items():
+            snapshot = dict(role=role, persona=trial["team"][role], memory=carried[role])
+            write(root / f"{role}.profile.json", snapshot)
+            if modes[role] == "persistent":
+                path.parent.mkdir(parents=True, exist_ok=True)
+                write(path, snapshot)
         if retry and not capped:
-            carried = {role: experiences[role].carried(outcome, decisions[role])
-                       for role in play_experience.carried_roles(modes, kind)}
             child_out = out / "experience" / f"round-{experience_round + 1}"
             continuation = (experience_round + 1, child_out, carried)
             experience_record["carried"] = carried
@@ -802,4 +824,5 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
         next_round, child_out, carried = continuation
         with ExitStack() as child_stack:
             run_session(args, folder, trial, child_out, exchange, child_stack,
-                        experience_round=next_round, experience_seed=carried, practice=practice_state)
+                        experience_round=next_round, experience_seed=carried, practice=practice_state,
+                        profile_root=profile_root)

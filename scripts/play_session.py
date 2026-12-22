@@ -16,6 +16,7 @@ class Seat:
     persona: str | None = None
     host: str | None = None
     experience: str = "none"
+    profile: str | None = None
 
     def __post_init__(self):
         object.__setattr__(self, "experience", normalize_mode(self.experience))
@@ -59,7 +60,7 @@ class SessionConfig:
         if not isinstance(data.get("seats"), dict) or not data["seats"]:
             raise ValueError("provide a non-empty seats object")
         for role, spec in data["seats"].items():
-            fields(spec, {"controller", "persona", "host", "experience"})
+            fields(spec, {"controller", "persona", "host", "experience", "profile"})
             controller, persona = spec.get("controller"), spec.get("persona")
             if controller not in ("agent", "human", "cpu", "fixed-policy", "recorded"):
                 raise ValueError(f"{role}: unknown controller")
@@ -82,7 +83,10 @@ class SessionConfig:
             if override is not None and controller != "agent" and uses_memory(override):
                 raise ValueError(f"{role}: experience requires an agent controller")
             experience_overrides[role] = override
-            seats[role] = Seat(controller, persona, host, override or "none")
+            profile = spec.get("profile")
+            if profile is not None and (not isinstance(profile, str) or not re.fullmatch("[A-Za-z0-9_-]+", profile)):
+                raise ValueError(f"{role}: invalid experience profile")
+            seats[role] = Seat(controller, persona, host, override or "none", profile)
         controllers = [s.controller for s in seats.values()]
         ai = data.get("agent", {})
         fields(ai, {"brain", "decision", "observation", "experience"})
@@ -115,8 +119,11 @@ class SessionConfig:
         experience = normalize_mode(ai.get("experience", False))
         seats = {role: Seat(seat.controller, seat.persona, seat.host,
                             experience_overrides[role] if experience_overrides[role] is not None
-                            else experience if seat.controller == "agent" else "none")
+                            else experience if seat.controller == "agent" else "none", seat.profile)
                  for role, seat in seats.items()}
+        for role, seat in seats.items():
+            if seat.profile and seat.experience not in ("persistent", "fork"):
+                raise ValueError(f"{role}: profiles require persistent or fork experience")
         if observation == "visual" and any(uses_memory(seat.experience) for seat in seats.values()):
             raise ValueError("experience requires data observations")
         return cls(runtime, clock, seats, tuple(observers), brain, decision, observation, experience, recording)

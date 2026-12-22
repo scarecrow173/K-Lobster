@@ -1,10 +1,4 @@
-"""Bounded per-seat experience memory for local and Worker agent runs.
-
-Modes form the seat memory lifecycle. ``none`` disables memory, ``session``
-uses memory only inside the current match, ``persistent`` continues memory
-when every persistent seat chooses to retry, and ``fork`` copies the memory
-of the whole match into a speculative retry branch even when the seats leave.
-"""
+"""Bounded per-seat memory for local and Worker agent runs."""
 import copy
 
 EPISODE_LIMIT = 8
@@ -20,7 +14,7 @@ def normalize_mode(value):
         return "none"
     if value is True:
         # The original boolean opt-in carried memory into a mutually chosen retry.
-        return "persistent"
+        return "session"
     if isinstance(value, str) and value in EXPERIENCE_MODES:
         return value
     raise ValueError(f"experience must be one of {EXPERIENCE_MODES}")
@@ -47,20 +41,9 @@ def continuation(modes, decisions):
     memory = {role: mode for role, mode in modes.items() if uses_memory(mode)}
     if not memory:
         return None
-    if "fork" in memory.values():
-        return "fork"
-    persistent = [role for role, mode in memory.items() if mode == "persistent"]
-    if persistent and all(decisions[role]["choice"] == "retry" for role in persistent):
-        return "persistent"
+    if all(decisions[role]["choice"] == "retry" for role in memory):
+        return "session"
     return None
-
-
-def carried_roles(modes, kind):
-    if kind == "fork":
-        return [role for role, mode in modes.items() if uses_memory(mode)]
-    if kind == "persistent":
-        return [role for role, mode in modes.items() if mode == "persistent"]
-    return []
 
 
 def obj(**fields):

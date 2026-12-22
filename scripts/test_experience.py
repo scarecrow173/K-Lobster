@@ -131,7 +131,7 @@ class ExperienceTest(unittest.TestCase):
                     self.assertEqual(mode, SessionConfig.parse(data).experience)
         legacy = copy.deepcopy(base)
         legacy["agent"]["experience"] = True
-        self.assertEqual("persistent", SessionConfig.parse(legacy).experience)
+        self.assertEqual("session", SessionConfig.parse(legacy).experience)
 
     def test_session_config_rejects_invalid_experience_scope(self):
         base = {
@@ -235,17 +235,17 @@ class ExperienceTest(unittest.TestCase):
             self.assertFalse(record["retry"])
             self.assertFalse((out / "experience" / "round-2").exists())
 
-    def test_session_experience_stays_inside_one_round(self):
+    def test_session_experience_stays_inside_one_run(self):
         with tempfile.TemporaryDirectory() as temp:
             out, model, exchanges = self.run_fake_session(temp, retry="retry", experience_mode="session")
-            self.assertEqual(1, len(exchanges))
+            self.assertEqual(2, len(exchanges))
             root = out / "agent" / "trial"
             record = json.loads((root / "experience.json").read_text(encoding="utf-8"))
-            self.assertFalse(record["retry"])
-            self.assertIsNone(record["continuation"])
+            self.assertTrue(record["retry"])
+            self.assertEqual("session", record["continuation"])
             self.assertEqual({"Front": "session", "Rear": "session"}, record["modes"])
-            self.assertNotIn("carried", record)
-            self.assertFalse((out / "experience" / "round-2").exists())
+            self.assertIn("carried", record)
+            self.assertFalse((out.parent / "profiles").exists())
             logged_turn = json.loads((root / "Front.jsonl").read_text(encoding="utf-8").splitlines()[0])
             self.assertIn("belief", logged_turn["experience"])
             self.assertGreater(model.revisions, 0)
@@ -260,20 +260,18 @@ class ExperienceTest(unittest.TestCase):
             self.assertNotIn("experience", logged_turn)
             self.assertEqual(0, model.revisions)
 
-    def test_fork_experience_branches_even_when_seats_leave(self):
+    def test_fork_restores_profile_without_modifying_source(self):
         with tempfile.TemporaryDirectory() as temp:
-            out, _, exchanges = self.run_fake_session(temp, retry="leave", experience_mode="fork")
-            self.assertEqual(2, len(exchanges))
-            first_root = out / "agent" / "trial"
-            second_root = out / "experience" / "round-2" / "agent" / "trial"
-            first = json.loads((first_root / "experience.json").read_text(encoding="utf-8"))
-            self.assertTrue(first["retry"])
-            self.assertEqual("fork", first["continuation"])
-            self.assertEqual({"Front", "Rear"}, set(first["carried"]))
-            self.assertTrue(all(item["choice"] == "leave" for item in first["decisions"].values()))
-            seed = json.loads((second_root / "experience.seed.json").read_text(encoding="utf-8"))
-            self.assertEqual("outcome", seed["Rear"]["episodes"][-1]["event"])
-            self.assertFalse((out / "experience" / "round-3").exists())
+            self.run_fake_session(temp, retry="leave", experience_mode="persistent")
+            profile = Path(temp) / "profiles/front/Front.json"
+            original = profile.read_bytes()
+            out, _, exchanges = self.run_fake_session(temp, retry="leave", experience_mode="fork", run="branch")
+            self.assertEqual(1, len(exchanges))
+            root = out / "agent/trial"
+            seed = json.loads((root / "experience.seed.json").read_bytes())
+            self.assertEqual(json.loads(original)["memory"], seed["Front"])
+            self.assertEqual(original, profile.read_bytes())
+            self.assertNotEqual(original, (root / "Front.profile.json").read_bytes())
 
     def test_seat_overrides_can_exclude_one_agent(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -303,6 +301,17 @@ class ExperienceTest(unittest.TestCase):
             self.assertIn("belief", logged_turn["experience"])
             self.assertGreater(model.revisions, 0)
 
+    def test_play_session_config_drives_worker_hierarchical_experience(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out, model, exchanges = self.run_fake_session(
+                temp, retry="leave", decision="choice", brain="worker", session_experience="session")
+            self.assertEqual(1, len(exchanges))
+            plan_calls = [call for call in model.calls
+                          if set(call["schema"]["properties"]) == {"objective", "priorities"}]
+            self.assertTrue(plan_calls)
+            self.assertTrue(all("experience" in call["data"] for call in plan_calls))
+            self.assertGreater(model.revisions, 0)
+
     @staticmethod
     def agent_args(**changes):
         values = dict(port=1, model="fake", brain="local", decision="direct", clock="paused",
@@ -315,10 +324,10 @@ class ExperienceTest(unittest.TestCase):
 
     def run_fake_session(self, temp, retry, decision="direct", clock="paused", env=None,
                          actions=None, scenario=None, experience_env=True, scenarios_doc=None,
-                         brain="local", experience_mode=None, seat_experiences=None, session_experience=None):
+                         brain="local", experience_mode=None, seat_experiences=None, session_experience=None, run="out"):
         root = Path(temp)
         folder = root / "playtest"
-        folder.mkdir()
+        folder.mkdir(exist_ok=True)
         (folder / "agent.txt").write_text("rules", encoding="utf-8")
         (folder / "agent.luau").write_text("-- fake driver", encoding="utf-8")
         (folder / "motives.json").write_text(json.dumps({"front": "finish", "rear": "finish"}), encoding="utf-8")
@@ -332,7 +341,7 @@ class ExperienceTest(unittest.TestCase):
         trial = dict(id="trial", offset=0, variant="Hybrid", team={"Front": "front", "Rear": "rear"},
                      players={"Front": dict(style="careful", reaction=0),
                               "Rear": dict(style="careful", reaction=0)})
-        out = root / "out"
+        out = root / run
         model = FakeModel(retry)
         exchanges = []
 
