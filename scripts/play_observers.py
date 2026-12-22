@@ -1,16 +1,4 @@
-"""Composable PlaySession observers.
-
-``observe`` scopes observer side effects around one play attempt and yields a
-one-shot ``finish(result)`` finalizer.  The input recorder writes
-``inputs.json``.  The video observer uses the repository's loopback OBS capture
-bridge and writes trial-scoped bridge metadata to ``video.json``.
-
-``spectator``, ``assessment`` and ``metrics`` are validated observer slots in
-the session contract.  They do not produce artifacts in this module because
-those behaviors need session/runtime collaborators that are outside the
-observer boundary.
-"""
-
+"""Capture accepted primitive inputs and manage one bridge-owned recording."""
 from __future__ import annotations
 
 import json
@@ -21,7 +9,8 @@ import tempfile
 import urllib.error
 import urllib.request
 import uuid
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -120,7 +109,7 @@ def write_json(path: Path, data: Mapping[str, Any]) -> None:
         raise
 
 
-def _valid_input_parts(event: Mapping[str, Any]) -> tuple[float, str, str]:
+def _valid_input_parts(event: Mapping[str, Any]) -> tuple[int | float, str, str]:
     at = event.get("at")
     role = event.get("role")
     action = event.get("value")
@@ -130,7 +119,7 @@ def _valid_input_parts(event: Mapping[str, Any]) -> tuple[float, str, str]:
         raise ValueError("input events require a non-empty role")
     if not isinstance(action, str) or not INPUT_ACTION_RE.fullmatch(action):
         raise ValueError("input events require a replayable primitive value")
-    return float(at), role, action
+    return at, role, action
 
 
 def accepted_input_rows(events: Any) -> list[dict[str, Any]]:
@@ -143,7 +132,7 @@ def accepted_input_rows(events: Any) -> list[dict[str, Any]]:
     if not isinstance(events, list):
         raise ValueError("result.events must be a list")
     entries: list[dict[str, Any]] = []
-    previous_at: float | None = None
+    previous_at: int | float | None = None
     for event in events:
         if not isinstance(event, Mapping):
             raise ValueError("result.events entries must be objects")
@@ -169,28 +158,7 @@ def accepted_input_rows(events: Any) -> list[dict[str, Any]]:
     ]
 
 
-class SessionObserver:
-    name = "observer"
-
-    def start(self) -> None:
-        pass
-
-    def finish(self, result: Mapping[str, Any]) -> Mapping[str, Any] | None:
-        return None
-
-    def abort(self) -> None:
-        pass
-
-    def artifact_paths(self) -> tuple[Path, ...]:
-        return ()
-
-
-class PassiveObserver(SessionObserver):
-    def __init__(self, name: str):
-        self.name = name
-
-
-class InputRecordingObserver(SessionObserver):
+class InputRecordingObserver:
     name = "input-recording"
 
     def __init__(self, root: Path, trial: Mapping[str, Any]):
@@ -203,9 +171,6 @@ class InputRecordingObserver(SessionObserver):
         self.root = root
         self.trial = trial
         self.path = root / INPUTS_JSON
-
-    def artifact_paths(self) -> tuple[Path, ...]:
-        return (self.path,)
 
     def finish(self, result: Mapping[str, Any]) -> Mapping[str, Any]:
         if not isinstance(result, Mapping):
@@ -220,7 +185,7 @@ class InputRecordingObserver(SessionObserver):
         return {"path": self.path.name, "inputs": len(rows)}
 
 
-class VideoCaptureObserver(SessionObserver):
+class VideoCaptureObserver:
     name = "video-capture"
 
     def __init__(
@@ -247,9 +212,6 @@ class VideoCaptureObserver(SessionObserver):
         self.path = root / VIDEO_JSON
         self.request_id: str | None = None
         self.recording = False
-
-    def artifact_paths(self) -> tuple[Path, ...]:
-        return (self.path,)
 
     def start(self) -> None:
         request_id = self.request_id_factory()
@@ -305,159 +267,44 @@ class VideoCaptureObserver(SessionObserver):
         return response
 
 
-class Observation:
-    def __init__(
-        self,
-        game: str,
-        root: str | os.PathLike[str],
-        trial: Mapping[str, Any],
-        observers: Iterable[str],
-        *,
-        bridge: Any = None,
-        bridge_port: int | None = None,
-        capture_mode: str = "debug",
-        scene_id: str = "play_session",
-        request_id_factory: Callable[[], str] | None = None,
-    ):
-        if not isinstance(game, str) or not GAME_RE.fullmatch(game):
-            raise ValueError("game must be a safe capture path component")
-        if not isinstance(trial, Mapping):
-            raise ValueError("trial must be a mapping")
-        if isinstance(observers, (str, bytes)):
-            raise ValueError("observers must be an iterable of observer names, not a string")
-        names = list(observers)
-        unknown = [name for name in names if not isinstance(name, str) or name not in OBSERVER_NAMES]
-        if unknown:
-            raise ValueError(f"unknown observers: {unknown}")
-        if len(set(names)) != len(names):
-            raise ValueError("observers must not contain duplicates")
-
-        self.game = game
-        self.root = Path(root)
-        self.trial = trial
-        self.names = tuple(names)
-        self._entered = False
-        self._closed = False
-        self._finish_attempted = False
-        self._started: list[SessionObserver] = []
-
-        if "video-capture" in names and bridge is None:
-            bridge = ObsBridgeClient(bridge_port if bridge_port is not None else configured_bridge_port())
-        self._observers: list[SessionObserver] = []
-        for name in names:
-            if name == "input-recording":
-                self._observers.append(InputRecordingObserver(self.root, trial))
-            elif name == "video-capture":
-                self._observers.append(
-                    VideoCaptureObserver(
-                        game,
-                        self.root,
-                        trial,
-                        bridge,
-                        capture_mode,
-                        scene_id,
-                        request_id_factory or (lambda: uuid.uuid4().hex),
-                    )
-                )
-            else:
-                self._observers.append(PassiveObserver(name))
-
-    def __enter__(self) -> Callable[[Mapping[str, Any]], dict[str, Any]]:
-        if self._entered:
-            raise ObserverError("an observation context cannot be re-entered")
-        self._entered = True
-        self.root.mkdir(parents=True, exist_ok=True)
-        occupied = [path for observer in self._observers for path in observer.artifact_paths() if path.exists()]
-        if occupied:
-            raise FileExistsError(f"observer artifact already exists: {occupied[0]}")
-
-        try:
-            for observer in self._observers:
-                observer.start()
-                self._started.append(observer)
-        except Exception:
-            for observer in reversed(self._started):
-                try:
-                    observer.abort()
-                except Exception:
-                    pass
-            self._closed = True
-            raise
-        return self.finish
-
-    def finish(self, result: Mapping[str, Any]) -> dict[str, Any]:
-        if not self._entered or self._closed:
-            raise ObserverError("finish(result) requires an active observation context")
-        if self._finish_attempted:
-            raise ObserverError("finish(result) may be called only once")
-        self._finish_attempted = True
-
-        artifacts: dict[str, Any] = {}
-        errors: list[Exception] = []
-        for observer in self._finish_order():
-            try:
-                artifact = observer.finish(result)
-                if artifact is not None:
-                    artifacts[observer.name] = dict(artifact)
-            except Exception as exc:
-                errors.append(exc)
-                try:
-                    observer.abort()
-                except Exception:
-                    pass
-        if errors:
-            if len(errors) == 1:
-                raise errors[0]
-            raise ExceptionGroup("multiple observers failed to finish", errors)
-        return artifacts
-
-    def _finish_order(self) -> list[SessionObserver]:
-        def priority(observer: SessionObserver) -> int:
-            return 0 if observer.name == "video-capture" else 1
-
-        return sorted(self._started, key=priority)
-
-    def __exit__(self, exc_type: Any, exc: BaseException | None, traceback: Any) -> bool:
-        del traceback
-        self._closed = True
-        if self._finish_attempted:
-            return False
-
-        abort_errors: list[Exception] = []
-        for observer in reversed(self._started):
-            try:
-                observer.abort()
-            except Exception as abort_error:
-                abort_errors.append(abort_error)
-        if exc_type is not None:
-            # Never hide the play failure with best-effort recording cleanup.
-            if exc is not None:
-                for abort_error in abort_errors:
-                    exc.add_note(f"observer cleanup also failed: {abort_error!r}")
-            return False
-        if abort_errors:
-            if len(abort_errors) == 1:
-                raise abort_errors[0]
-            raise ExceptionGroup("multiple observers failed to stop", abort_errors)
-        raise ObserverError("finish(result) was not called inside the observation context")
+def observe(game, root, trial, observers, *, bridge=None, bridge_port=None, capture_mode="debug",
+            scene_id="play_session", request_id_factory=None):
+    if not GAME_RE.fullmatch(game) or isinstance(observers, str):
+        raise ValueError("invalid game or observers")
+    if set(observers) - OBSERVER_NAMES or len(set(observers)) != len(observers):
+        raise ValueError("unknown or duplicate observer")
+    active = []
+    video = None
+    if "video-capture" in observers:
+        client = bridge or ObsBridgeClient(bridge_port if bridge_port is not None else configured_bridge_port())
+        video = VideoCaptureObserver(game, Path(root), trial, client, capture_mode, scene_id,
+                                     request_id_factory or (lambda: uuid.uuid4().hex))
+        active.append(video)
+    if "input-recording" in observers:
+        active.append(InputRecordingObserver(Path(root), trial))
+    return observation_scope(active, video)
 
 
-def observe(
-    game: str,
-    root: str | os.PathLike[str],
-    trial: Mapping[str, Any],
-    observers: Iterable[str],
-    **options: Any,
-) -> Observation:
-    """Create a composable observer scope for one play attempt.
+@contextmanager
+def observation_scope(active, video):
+    for observer in active:
+        if observer.path.exists():
+            raise FileExistsError(observer.path)
+    finished = False
 
-    Usage::
+    def finish(result):
+        nonlocal finished
+        if finished:
+            raise ObserverError("finish(result) can be called only once")
+        finished = True
+        return {observer.name: observer.finish(result) for observer in active}
 
-        with observe(game, root, trial, ("video-capture", "input-recording")) as finish:
-            finish(run_play_session())
-
-    Keyword options are dependency injection points used by tests and by the
-    session runtime: ``bridge``, ``bridge_port``, ``capture_mode``,
-    ``scene_id`` and ``request_id_factory``.
-    """
-    return Observation(game, root, trial, observers, **options)
+    if video:
+        video.start()
+    try:
+        yield finish
+        if not finished:
+            raise ObserverError("finish(result) was not called inside the observation context")
+    finally:
+        if video and not finished:
+            video.abort()
