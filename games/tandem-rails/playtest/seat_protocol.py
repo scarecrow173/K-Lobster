@@ -279,9 +279,9 @@ def bind(trial, act):
     controllers = trial.get('controllers')
     if controllers is not None:
         missing = [role for role, controller in controllers.items()
-                   if controller == 'agent' and role not in trial['players']]
+                   if controller != 'cpu' and role not in trial['players']]
         if missing:
-            raise ValueError(f'agent seats missing player profiles: {missing}')
+            raise ValueError(f'noncpu seats missing player profiles: {missing}')
     trackers = {role: SeatTracker(role, check_view) for role in trial['players']
                 if controller_for(trial, role) == 'agent'}
 
