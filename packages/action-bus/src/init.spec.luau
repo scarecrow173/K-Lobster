@@ -2,6 +2,7 @@
 
 local ActionBus = require("../src")
 local HumanAdapter = require("../src/HumanAdapter")
+local InputJournal = require("../src/InputJournal")
 
 type Test = (name: string, body: () -> ()) -> ()
 
@@ -39,6 +40,18 @@ local function playbackLog(stepSizes: { number }): { any }
 end
 
 return function(test: Test)
+	test("accepted inputs retain same-tick ordering across seats and isolated snapshots", function()
+		local journal = InputJournal.new()
+		journal.record(1, "Rear", "Left")
+		local first = journal.snapshot()
+		journal.record(1, "Front", "Jump")
+		assert(#first == 1, "later inputs changed the snapshot")
+		table.clear(first)
+		local entries = journal.snapshot()
+		assert(entries[1].role == "Rear" and entries[2].sequence == 2, "same-tick order changed")
+		assert(entries[2].action == "Jump" and table.isfrozen(entries[2]), "expected immutable jump")
+	end)
+
 	test("dispatches button input to subscribers and disconnects them", function()
 		local bus = ActionBus.new({ Move = "axis", Jump = "button" }, 42)
 		local captured = capture(bus, "Jump")
