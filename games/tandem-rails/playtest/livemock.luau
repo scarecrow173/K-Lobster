@@ -2,12 +2,20 @@
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
+local serde = require("@lune/serde")
 
 local replicatedStorage = { Shared = { Round = "../src/shared/Round", SeatDecisions = "../src/shared/SeatDecisions" } }
+local httpService = {}
+function httpService:JSONDecode(text: string)
+	return serde.decode("json", text)
+end
 local gameService = {}
 function gameService:GetService(name: string)
 	if name == "ReplicatedStorage" then
 		return replicatedStorage
+	end
+	if name == "HttpService" then
+		return httpService
 	end
 	return nil
 end
@@ -30,6 +38,17 @@ local function nearly(actual: number, expected: number, message: string)
 	assert(math.abs(actual - expected) < 0.04, `{message}: expected {expected}, got {actual}`)
 end
 
+local matchId = 0
+local function submit(seat: string, inputs: { any }, deadline: number?, label: string?): (boolean, string?)
+	return LiveMatch.submitAction(
+		seat,
+		serde.encode(
+			"json",
+			{ matchId = matchId, inputs = inputs, deadline = deadline, label = label or `{seat} {deadline}` }
+		)
+	)
+end
+
 local function containsKey(value: unknown, key: string): boolean
 	if type(value) ~= "table" then
 		return false
@@ -45,126 +64,185 @@ local function containsKey(value: unknown, key: string): boolean
 	return false
 end
 
-local ROLE_FORBIDDEN = {
-	Front = { "cat", "visibleCat", "catAttack", "attackKind", "attackImpactAt", "attackTelegraphAt", "rows", "pings" },
-	Rear = { "rows", "forwardRows", "returnCenterIn", "partnerWarning", "pings", "energy", "cooldown" },
-	Cat = {
-		"rows",
-		"forwardRows",
+-- Keys that are present on every poll. Row cues, return times, offers and
+-- countdowns appear only while their situation is visible, so they stay optional.
+local SEAT_REQUIRED = {
+	Front = {
+		"timeToImpact",
+		"jumpDuration",
+		"guardDuration",
+		"pingId",
+		"pingText",
 		"decision",
-		"laneSignal",
-		"partnerWarning",
+		"lane",
+		"elapsed",
+		"status",
+	},
+	Rear = {
+		"attack",
+		"timeToImpact",
+		"catLane",
+		"trapLane",
+		"trapAt",
+		"pingId",
+		"pingText",
+		"lane",
+		"elapsed",
+		"status",
+	},
+	Cat = {
+		"catActions",
+		"catLane",
+		"catEnergy",
+		"catCooldown",
+		"lane",
+		"lanePosition",
+		"jumping",
+		"guarding",
+		"elapsed",
+		"status",
+	},
+}
+local SEAT_FORBIDDEN = {
+	Front = { "catLane", "catEnergy", "catCooldown", "trapLane", "attack", "catActions", "rows", "pings" },
+	Rear = {
+		"nextLane",
+		"nextRowAt",
+		"returnAt",
+		"catEnergy",
+		"catCooldown",
+		"catActions",
+		"rows",
 		"pings",
-		"coins",
+		"jumpDuration",
+	},
+	Cat = {
+		"decision",
+		"offers",
+		"pingId",
+		"pingText",
 		"score",
 		"combo",
 		"course",
 		"level",
 		"segment",
+		"coins",
+		"rows",
+		"pings",
 	},
 }
 
-local function has(actions: { string }, action: string): boolean
-	return table.find(actions, action) ~= nil
+local function assertSeatSnapshots(packet: any)
+	assert(type(packet.seats) == "table", "poll exposes per-seat snapshots")
+	for seat, required in SEAT_REQUIRED do
+		local view = packet.seats[seat]
+		assert(type(view) == "table", `{seat} snapshot is present`)
+		for _, key in required do
+			assert(view[key] ~= nil, `{seat} snapshot lacks {key}`)
+		end
+		for _, key in SEAT_FORBIDDEN[seat] do
+			assert(not containsKey(view, key), `{seat} snapshot leaks {key}`)
+		end
+	end
 end
 
-local function assertPublicQuestion(question: any, seen: { [string]: boolean })
-	assert(type(question.id) == "string" and question.id ~= "", "pending question has a stable string id")
-	assert(type(question.event) == "string" and question.event ~= "", "pending question has an event")
-	assert(type(question.actions) == "table" and #question.actions > 0, "pending question exposes action ids")
-	assert(type(question.opportunity) == "table", "pending question exposes only public opportunity data")
-	assert(type(question.view) == "table", "pending question exposes only public view data")
-	assert(question.view.role == question.seat, "question view role matches its seat")
-	assert(ROLE_FORBIDDEN[question.seat] ~= nil, `unknown live seat {tostring(question.seat)}`)
-	local unique = {}
-	for _, action in question.actions do
-		assert(type(action) == "string" and action ~= "", "action ids are nonempty strings")
-		assert(unique[action] ~= true, `duplicate action id {action}`)
-		unique[action] = true
-	end
-	for _, key in ROLE_FORBIDDEN[question.seat] do
-		assert(not containsKey(question.view, key), `{question.seat} observation leaks {key}`)
-		assert(not containsKey(question.opportunity, key), `{question.seat} opportunity leaks {key}`)
-	end
-	seen[question.seat] = true
+-- Paused clock: one fixed tick per poll, frozen without polls.
+local state = LiveMatch.start("Classic", "HybridCat")
+assert(LiveMatch.status(state) == "connecting", "a new live match starts connecting")
+local first = LiveMatch.pendingQuestions(state, false)
+assert(first.active == true and first.roundStatus == "Running", "a started live match is active")
+matchId = first.matchId
+assertSeatSnapshots(first)
+nearly(first.elapsed, 1 / 30, "the first paused poll advances exactly one tick")
+local second = LiveMatch.pendingQuestions(state, false)
+nearly(second.elapsed, 2 / 30, "each paused poll advances exactly one tick")
+nearly(state.elapsed, 2 / 30, "poll ticking matches round time")
+LiveMatch.step(state, 0.5)
+nearly(state.elapsed, 2 / 30, "an unarmed paused match ignores the heartbeat")
+assertSeatSnapshots(second)
+
+-- Validation: malformed submissions are rejected without scheduling inputs.
+assert(not LiveMatch.submitAction("Cat", "not json"), "non-JSON input payloads are rejected")
+assert(not LiveMatch.submitAction("Spectator", serde.encode("json", { inputs = {} })), "unknown seats are rejected")
+assert(
+	not LiveMatch.submitAction("Cat", serde.encode("json", { inputs = { { at = 1, action = "GoLeft" } } })),
+	"rider actions are rejected for the cat seat"
+)
+assert(
+	not LiveMatch.submitAction("Rear", serde.encode("json", { inputs = { { at = 1, action = "Jump" } } })),
+	"front defenses are rejected for the rear seat"
+)
+assert(
+	not LiveMatch.submitAction("Front", serde.encode("json", { inputs = { { at = 1, action = "CatTackle" } } })),
+	"cat actions are rejected for rider seats"
+)
+assert(
+	not LiveMatch.submitAction("Cat", serde.encode("json", { inputs = { { at = 1, action = "CatFly" } } })),
+	"unknown cat actions are rejected"
+)
+assert(
+	not LiveMatch.submitAction("Rear", serde.encode("json", { inputs = { { at = "soon", action = "Left" } } })),
+	"inputs without finite times are rejected"
+)
+assert(
+	not LiveMatch.submitAction("Rear", serde.encode("json", { deadline = 1 })),
+	"payloads without inputs are rejected"
+)
+
+-- Scripted three-seat coordination through primitive input batches.
+local accepted, reason
+local function mustSubmit(seat: string, inputs: { any }, deadline: number?)
+	accepted, reason = submit(seat, inputs, deadline)
+	assert(accepted, `valid {seat} inputs were rejected: {tostring(reason)}`)
 end
 
-local function chooseAction(question: any): string
-	local actions = question.actions
-	local event = question.event
-	if event == "act" then
-		for _, action in { "CatTackle", "CatPunch", "CatDash", "CatTrap", "CatRight", "CatLeft", "Wait" } do
-			if has(actions, action) then
-				return action
-			end
-		end
-	elseif event == "warn" then
-		local now = if question.opportunity.attack == "Punch" then "PingGuardNow" else "PingJumpNow"
-		local late = if question.opportunity.attack == "Punch" then "PingGuardLate" else "PingJumpLate"
-		if has(actions, late) then
-			return late
-		end
-		if has(actions, now) then
-			return now
-		end
-	elseif event == "warnUrgent" then
-		local now = if question.opportunity.attack == "Punch" then "PingGuardNow" else "PingJumpNow"
-		if has(actions, now) then
-			return now
-		end
-	elseif event == "defend" then
-		if string.find(tostring(question.opportunity.signal), "ガード", 1, true) ~= nil then
-			return "Guard"
-		end
-		return "Jump"
-	elseif event == "track" or event == "return" then
-		local lane = question.opportunity.safeLane
-		if lane == "left" then
-			return "PingLeft"
-		end
-		if lane == "right" then
-			return "PingRight"
-		end
-		return "PingCenter"
-	elseif event == "steer" then
-		local signal = tostring(question.opportunity.signal)
-		if string.find(signal, "左", 1, true) ~= nil then
-			return "GoLeft"
-		end
-		if string.find(signal, "右", 1, true) ~= nil then
-			return "GoRight"
-		end
-		return "GoCenter"
-	elseif event == "trap" or event == "dash" then
-		local dangerLane = question.opportunity.trapLane or question.opportunity.catLane
-		if dangerLane == "left" then
-			return "GoRight"
-		end
-		return "GoLeft"
-	elseif event == "prefer" then
-		return "PreferSteady"
-	elseif event == "choose" then
-		return "ChooseSteady"
+local observed: { [string]: boolean } = {}
+local tackled = false
+local warned = false
+local defended = false
+local signaled = false
+local steered = false
+local guard = 0
+while state.status == "Running" and state.elapsed + 1e-6 < 3.4 do
+	guard += 1
+	assert(guard < 400, "live mock exceeded its simulation budget")
+	local packet = LiveMatch.pendingQuestions(state, false)
+	local elapsed = packet.elapsed
+	local cat = packet.seats.Cat
+	local rear = packet.seats.Rear
+	local front = packet.seats.Front
+	if not tackled and elapsed >= 1 and table.find(cat.catActions, "CatTackle") ~= nil then
+		mustSubmit("Cat", { { at = elapsed + 0.2, action = "CatTackle" } }, elapsed + 0.2)
+		tackled = true
 	end
-	return "Wait"
-end
-
-local function answerPending(state: any, seen: { [string]: boolean }): number
-	local payload = LiveMatch.pendingQuestions(state)
-	assert(payload.active == true, "a started live match is active")
-	local count = 0
-	for _, question in payload.questions do
-		assertPublicQuestion(question, seen)
-		local action = chooseAction(question)
-		assert(has(question.actions, action), `mock chose unavailable action {action} for {question.id}`)
-		local accepted, reason = LiveMatch.submitAction(question.id, action)
-		assert(accepted, `valid action {action} was rejected: {tostring(reason)}`)
-		count += 1
+	if not warned and rear.attack == "Tackle" then
+		mustSubmit("Rear", { { at = elapsed + 0.24, action = "PingJump" } }, elapsed + 0.24)
+		warned = true
 	end
-	return count
-end
-
-local function observe(state: any, observed: { [string]: boolean })
+	if not defended and string.find(tostring(front.pingText), "ジャンプ", 1, true) ~= nil then
+		-- The rider contract times the defense on impact: JumpLate in seat_protocol
+		-- becomes a bare Jump input delayed to cover the impact window.
+		local delay = math.max(0.22, (front.timeToImpact or 0) - 0.4)
+		mustSubmit("Front", { { at = elapsed + delay, action = "Jump" } }, elapsed + 0.22)
+		defended = true
+	end
+	if not signaled and front.nextLane ~= nil and front.nextRowAt ~= nil and front.nextRowAt - elapsed <= 2 then
+		local lane = front.nextLane
+		local ping = if lane < 0 then "PingLeft" elseif lane > 0 then "PingRight" else "PingCenter"
+		mustSubmit("Front", { { at = elapsed + 0.22, action = ping } }, elapsed + 0.22)
+		signaled = true
+	end
+	if not steered and string.find(tostring(rear.pingText), "右", 1, true) ~= nil then
+		local delta = 1 - rear.lane
+		local inputs = {}
+		for index = 0, math.abs(delta) - 1 do
+			table.insert(inputs, { at = elapsed + 0.24 + index * 0.15, action = if delta > 0 then "Right" else "Left" })
+		end
+		if #inputs > 0 then
+			mustSubmit("Rear", inputs, elapsed + 0.24)
+		end
+		steered = true
+	end
 	if state.pings.Front.text == "ジャンプ！" then
 		observed.jumpWarning = true
 	end
@@ -178,105 +256,70 @@ local function observe(state: any, observed: { [string]: boolean })
 		observed.movedRight = true
 	end
 end
-
-local function runLive(state: any, targetElapsed: number, seen: { [string]: boolean }, observed: { [string]: boolean }?)
-	local guard = 0
-	while state.status == "Running" and state.elapsed + 1e-6 < targetElapsed do
-		guard += 1
-		assert(guard < 1200, "live mock exceeded its simulation budget")
-		LiveMatch.step(state, 1 / 30)
-		if observed ~= nil then
-			observe(state, observed)
-		end
-		answerPending(state, seen)
-	end
-end
-
-local function stepUntilEvent(state: any, event: string): any
-	for _ = 1, 120 do
-		LiveMatch.step(state, 1 / 30)
-		local payload = LiveMatch.pendingQuestions(state)
-		for _, question in payload.questions do
-			if question.event == event then
-				return question
-			end
-		end
-	end
-	error(`no pending {event} question appeared`)
-end
-
-local seen = {}
-local observed = {}
-local state = LiveMatch.start("Classic", "HybridCat")
-assert(LiveMatch.status(state) == "connecting", "a new live match starts connecting")
-
-local catQuestion = stepUntilEvent(state, "act")
-nearly(state.elapsed, 1, "the first cat question appears at the public cat decision time")
-assert(catQuestion.seat == "Cat", "the first live question is the cat turn")
-assertPublicQuestion(catQuestion, seen)
-assert(has(catQuestion.actions, "CatTackle"), "the first hybrid cat turn can choose Tackle")
-
-local pausedAt = state.elapsed
-LiveMatch.step(state, 0.5)
-assert(state.elapsed == pausedAt, "an unanswered public question pauses round time")
-local retryPayload = LiveMatch.pendingQuestions(state)
-assert(#retryPayload.questions == 1, "the missing driver can retry polling the first question")
-assert(retryPayload.questions[1].id == catQuestion.id, "the first question keeps its id while the driver is missing")
-
-local unknownAccepted = LiveMatch.submitAction("missing", "Wait")
-assert(not unknownAccepted, "an unknown question id is rejected")
-local invalidAccepted = LiveMatch.submitAction(catQuestion.id, "GoLeft")
-assert(not invalidAccepted, "an action outside the question's action ids is rejected")
-retryPayload = LiveMatch.pendingQuestions(state)
-assert(#retryPayload.questions == 1, "rejected submissions do not consume the pending question")
-
-local accepted, reason = LiveMatch.submitAction(catQuestion.id, "CatTackle")
-assert(accepted, `the validated cat action is accepted: {tostring(reason)}`)
-assert(LiveMatch.status(state) == "live", "the first accepted driver answer marks the match live")
-assert(#LiveMatch.pendingQuestions(state).questions == 0, "an accepted submission consumes the question")
-
-runLive(state, 3.4, seen, observed)
-assert(state.attackKind == "Tackle", "the cat answer schedules the selected cat attack")
-assert(state.attackResolved, "the fixed round reaches and resolves the cat attack")
-assert(observed.jumpWarning == true, "the Rear seat warns Front through the module")
-assert(observed.jumpActive == true, "the Front seat uses the warned defense through the module")
-assert(observed.rightSignal == true, "the Front seat sends the visible safe-lane signal")
-assert(observed.movedRight == true, "the Rear seat steers from Front's public signal")
+assert(LiveMatch.status(state) == "live", "accepted input batches mark the match live")
+assert(tackled and state.attackKind == "Tackle", "the cat input batch schedules the cat attack")
+assert(state.attackResolved, "the round reaches and resolves the cat attack")
+assert(observed.jumpWarning == true, "the Rear seat warns Front through primitive inputs")
+assert(observed.jumpActive == true, "the Front seat defends through primitive inputs")
+assert(observed.rightSignal == true, "the Front seat signals the visible lane")
+assert(observed.movedRight == true, "the Rear seat steers through primitive inputs")
 assert(state.lives == 5, "the coordinated seats avoid the first attack and row")
-assert(seen.Front and seen.Rear and seen.Cat, "the live mock exercises all three seats")
 
+-- Course mode: preference and choice inputs lock a course.
 local course = LiveMatch.start("Hybrid", "HybridCat")
 course.lives = 99
-runLive(course, 15.2, seen, nil)
-assert(LiveMatch.status(course) == "live", "course-mode live play remains healthy")
-assert(#course.history >= 1, "live Front/Rear course inputs lock a course choice")
-
-local realtime = LiveMatch.start("Classic", "Attacker")
-LiveMatch.step(realtime, 1.5)
-local first = LiveMatch.pendingQuestions(realtime, true)
-local late = first.questions[1]
-LiveMatch.step(realtime, 0.5)
-local advanced = LiveMatch.pendingQuestions(realtime)
-assert(advanced.elapsed > first.elapsed + 0.4, "inference cannot pause an armed match")
-assert(advanced.expired[1] == late.id, "unanswered input expires on the game clock")
-assert(not LiveMatch.submitAction(late.id, "CatPunch"), "stale attack cannot reach a later turn")
-local nextTurn = nil
-for _ = 1, 100 do
-	LiveMatch.step(realtime, 1 / 30)
-	nextTurn = LiveMatch.pendingQuestions(realtime).questions[1]
-	if nextTurn then
-		break
+local chose = false
+guard = 0
+while course.status == "Running" and course.elapsed + 1e-6 < 15.2 do
+	guard += 1
+	assert(guard < 1200, "course mock exceeded its simulation budget")
+	local packet = LiveMatch.pendingQuestions(course, false)
+	matchId = packet.matchId
+	local front = packet.seats.Front
+	if not chose and (front.decision or 0) > 0 and (front.decisionEndsIn or 99) <= 2.8 then
+		mustSubmit("Rear", { { at = packet.elapsed + 0.24, action = "PreferSteady" } }, packet.elapsed + 0.24)
+		mustSubmit("Front", { { at = packet.elapsed + 0.22, action = "ChooseSteady" } }, packet.elapsed + 0.22)
+		chose = true
 	end
 end
-assert(nextTurn and LiveMatch.submitAction(nextTurn.id, "Wait"), "voluntary wait is a valid choice")
-LiveMatch.step(realtime, 0.3)
-assert(not table.find(advanced.expired, nextTurn.id), "Wait is not a missed deadline")
+assert(LiveMatch.status(course) == "live", "course-mode live play remains healthy")
+assert(#course.history >= 1, "live Front/Rear primitive inputs lock a course choice")
 
+-- Realtime clock: the heartbeat steps the round and expired decisions are rejected.
+local realtime = LiveMatch.start("Classic", "Attacker")
+local armed = LiveMatch.pendingQuestions(realtime, true)
+assert(not submit("Cat", { { at = 1, action = "CatTackle" } }, 1, "stale"), "reject inputs for an older round")
+matchId = armed.matchId
+assert(armed.realtime == true, "the first realtime poll arms the match clock")
+assert(LiveMatch.status(realtime) == "live", "arming a realtime match marks it live")
+LiveMatch.step(realtime, 0.5)
+assert(realtime.elapsed > 0.4, "a realtime match follows the heartbeat")
+local lateDeadline = realtime.elapsed - 0.1
+local expiredAccepted, expiredReason =
+	submit("Cat", { { at = realtime.elapsed + 0.2, action = "CatTackle" } }, lateDeadline, "late tackle")
+assert(
+	not expiredAccepted and expiredReason == "decision deadline expired",
+	"a batch past its decision deadline is rejected"
+)
+local packetAfter = LiveMatch.pendingQuestions(realtime, true)
+assert(packetAfter.expired[#packetAfter.expired] == "late tackle", "expired decisions are reported with their label")
+assert(realtime.attackKind == "", "an expired cat decision cannot reach the round")
+local okFuture =
+	submit("Cat", { { at = realtime.elapsed + 0.2, action = "CatTackle" } }, realtime.elapsed + 0.2, "armed tackle")
+assert(
+	not submit("Cat", { { at = realtime.elapsed + 0.2, action = "CatTackle" } }, realtime.elapsed + 0.2, "armed tackle"),
+	"reject repeated decisions"
+)
+assert(okFuture, "a decision inside its deadline is accepted in realtime")
+for _ = 1, 30 do
+	LiveMatch.step(realtime, 1 / 30)
+end
+assert(realtime.attackKind == "Tackle", "realtime inputs apply at their scheduled round time")
+
+-- CPU opponents are not controlled cats and never pause for a driver.
 local invalid = LiveMatch.start("Classic", "CPU")
 assert(LiveMatch.status(invalid) == "failed", "an inert CPU opponent is not a controlled live cat")
 LiveMatch.step(invalid, 0.1)
 assert(invalid.elapsed > 0.09, "a failed live match does not stay paused for a driver")
 
-print(
-	`livemock ok: {LiveMatch.status(state)} driver-polled three-seat contract, first question retry, validated actions`
-)
+print("livemock ok: driver-polled snapshots, primitive input validation, deadline expiry, paused and realtime clocks")

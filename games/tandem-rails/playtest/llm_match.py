@@ -1,4 +1,4 @@
-"""Record direct-model decisions; Luau owns public observations and input timing."""
+"""Record direct-model decisions; seat_protocol owns decision opportunities and input timing."""
 import argparse
 import asyncio
 import collections
@@ -11,11 +11,18 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from direct_model import LocalLLM, ask_all
+from seat_protocol import SeatTracker, check_view, input_chain
 
 ROOT = Path(__file__).resolve().parents[3]
 BRIDGE = Path(__file__).with_name("llm_round_bridge.luau")
 DT = 1 / 30
 OPPONENTS = ["CPU", "Attacker", "Chaser", "Director", "HybridCat"]
+ROLES = ("Front", "Rear", "Cat")
+# Fixed offline reactions matching the previous spectator contract. The cue
+# delay equals the reaction so signal and hazard decisions share one budget.
+REACTION = {"Front": 0.22, "Rear": 0.24, "Cat": 0.20}
+CAT_INTERVAL = 3.0
+PLAYERS = {role: {"reaction": seconds, "cue": seconds} for role, seconds in REACTION.items()}
 
 
 def dump_json(path, data):
@@ -95,6 +102,8 @@ class MatchRunner:
         self.decision_path = evidence_dir / f"decisions-{opponent}.jsonl"
         self.decision_file = self.decision_path.open("w", encoding="utf-8", newline="\n")
         self.input_sequence = 0
+        self.question_serial = 0
+        self.trackers = {role: SeatTracker(role, check_view) for role in ROLES}
         self.pending = []
         self.recording = []
         self.llm_calls = 0
@@ -111,6 +120,28 @@ class MatchRunner:
     def close(self):
         self.decision_file.close()
 
+    def events(self, packet):
+        found = []
+        for role in ROLES:
+            seat_state = packet[role]
+            tracker = self.trackers[role]
+            for request, kind, *extra in tracker.poll(seat_state, seat_state["elapsed"], PLAYERS, 0):
+                if role == "Cat" and self.opponent == "CPU":
+                    # An inert CPU cat has no decisions; asking the model to Wait is noise.
+                    continue
+                self.question_serial += 1
+                found.append({
+                    "id": f"q{self.question_serial}",
+                    "seat": role,
+                    "event": request["event"],
+                    "actions": list(request["actions"]),
+                    "view": request["view"],
+                    "opportunity": {"kind": request["event"], "prompt": request["question"]},
+                    "request": request,
+                    "lane": seat_state.get("lane") or 0,
+                })
+        return found
+
     def decide(self, bridge, state, questions):
         answers = asyncio.run(ask_all(self.model, questions))
         for question, answer in zip(questions, answers, strict=True):
@@ -122,20 +153,31 @@ class MatchRunner:
             self.seat_decision_counts[question["seat"]] += 1
             if question["seat"] == "Cat":
                 self.cat_decision_counts[answer["action"]] += 1
-            scheduled = bridge.call(op="schedule", id=question["id"], action=answer["action"])["inputs"]
-            for item in scheduled:
+            request = question["request"]
+            decided_at = request["view"]["elapsed"]
+            chain = input_chain(request, answer["action"], question["lane"])
+            scheduled = []
+            for delay, primitive in chain:
                 self.input_sequence += 1
-                item.update(tick=round(item["at"] / DT), sequence=self.input_sequence, decision=question["id"])
+                item = {
+                    "at": decided_at + delay,
+                    "seat": question["seat"],
+                    "action": primitive,
+                    "tick": round((decided_at + delay) / DT),
+                    "sequence": self.input_sequence,
+                    "decision": question["id"],
+                }
                 self.pending.append(item)
+                scheduled.append(item)
             self.pending.sort(key=lambda item: (item["tick"], item["sequence"]))
-            question["view"]["opportunity"] = question["opportunity"]
+            public_view = dict(request["view"], opportunity=question["opportunity"])
             append_jsonl(self.decision_file, {
                 "id": question["id"],
                 "opponent": self.opponent,
                 "at": finite(state["elapsed"]),
                 "seat": question["seat"],
                 "event": question["event"],
-                "publicView": question["view"],
+                "publicView": public_view,
                 "availableActions": question["actions"],
                 "assessment": answer["assessment"],
                 "action": answer["action"],
@@ -191,13 +233,14 @@ class MatchRunner:
             state = bridge.call(op="new", mode=self.mode, opponent=self.opponent)
             if not state.get("contract", {}).get("hasCatInput") or not state.get("contract", {}).get("hasOpponent"):
                 raise RuntimeError("Round does not expose the required opponent/cat contract")
-            timing = state["timing"]
+            timing = {"catInterval": CAT_INTERVAL, "reaction": dict(REACTION)}
             previous_lives = state["lives"]
             guard = 0
             while state["status"] == "Running" and guard < 2400:
                 guard += 1
                 state = self.apply_due(bridge, state)
-                questions = bridge.call(op="collect")["questions"]
+                packet = bridge.call(op="seats")["seats"]
+                questions = self.events(packet)
                 if questions:
                     self.decide(bridge, state, questions)
                 state = bridge.call(op="step", dt=DT)

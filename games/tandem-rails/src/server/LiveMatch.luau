@@ -1,26 +1,40 @@
 --!strict
 
+-- Solo live spectator match. The module transports per-seat public snapshots and
+-- applies validated primitive inputs at their scheduled round times. Decision
+-- opportunities, deadlines and input chains are owned by the Python driver
+-- (seat_protocol); this module enforces only the input contract and the clock.
+--
+-- Clock modes: a paused match advances exactly one fixed tick per driver poll,
+-- so round time freezes while the driver is answering. A realtime match follows
+-- the server heartbeat and rejects input batches whose decision deadline passed.
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Round = require(ReplicatedStorage.Shared.Round)
 local Decisions = require(ReplicatedStorage.Shared.SeatDecisions)
 local FIXED_DT = Decisions.dt
 local TIME_EPSILON = Decisions.epsilon
-type Question = Decisions.Question
 type Status = "connecting" | "failed" | "live"
+type Seat = "Front" | "Rear" | "Cat"
+
+type TimedInput = {
+	at: number,
+	seat: Seat,
+	action: string,
+}
 
 type Controller = {
 	realtime: boolean,
 	expired: { string },
+	answered: { [string]: boolean },
 	serial: number,
 	phase: Status,
 	accumulator: number,
-	tracker: Decisions.Tracker,
 	events: { any },
 	hits: number,
 	heals: number,
-	pendingQuestions: { Question },
-	questionById: { [string]: Question },
+	inputs: { TimedInput },
 }
 
 local controllers: { [Round.State]: Controller } = {}
@@ -34,47 +48,43 @@ local function round3(value: number): number
 	return math.floor(value * 1000 + 0.5) / 1000
 end
 
-local function fail(controller: Controller, reason: string?)
-	if controller.phase ~= "failed" then
-		warn(`[LiveMatch] {reason or "unknown live match failure"}`)
-	end
-	controller.phase = "failed"
-end
-
-local function applyDueInputs(controller: Controller, state: Round.State)
-	while
-		#controller.tracker.pendingInputs > 0
-		and controller.tracker.pendingInputs[1].at <= state.elapsed + TIME_EPSILON
-	do
-		local input = table.remove(controller.tracker.pendingInputs, 1)
+local function applyDue(controller: Controller, state: Round.State)
+	while #controller.inputs > 0 and controller.inputs[1].at <= state.elapsed + TIME_EPSILON do
+		local input = table.remove(controller.inputs, 1)
 		if state.status == "Running" then
 			table.insert(
 				controller.events,
 				{ at = state.elapsed, role = input.seat, kind = "input", value = input.action }
 			)
-			if input.seat == "Cat" then
-				Round.catInput(state, input.action)
-			else
-				Round.input(state, input.seat :: Round.Role, input.action, nil)
-			end
+			Decisions.apply(state, input.seat, input.action)
 		end
 	end
 end
 
-local function publicQuestion(question: Question): Question
-	return {
-		id = question.id,
-		deadline = question.deadline,
-		seat = question.seat,
-		event = question.event,
-		actions = table.clone(question.actions),
-		opportunity = table.clone(question.opportunity),
-		view = table.clone(question.view),
-	}
+local function stepTick(controller: Controller, state: Round.State)
+	applyDue(controller, state)
+	local lives = state.lives
+	Round.step(state, FIXED_DT, nil)
+	local delta = state.lives - lives
+	if delta ~= 0 then
+		controller.hits += math.max(0, -delta)
+		controller.heals += math.max(0, delta)
+		table.insert(controller.events, {
+			at = state.elapsed,
+			role = "team",
+			kind = if delta > 0 then "heal" else "damage",
+			value = math.abs(delta),
+		})
+	end
+	applyDue(controller, state)
 end
 
-local function waitingForDriver(controller: Controller): boolean
-	return not controller.realtime and controller.phase ~= "failed" and #controller.pendingQuestions > 0
+local function advance(controller: Controller, state: Round.State, dt: number)
+	controller.accumulator += dt
+	while controller.accumulator >= FIXED_DT and state.status == "Running" do
+		controller.accumulator -= FIXED_DT
+		stepTick(controller, state)
+	end
 end
 
 local function latestController(): (Round.State?, Controller?)
@@ -98,51 +108,29 @@ local function resolveController(state: Round.State?): (Round.State?, Controller
 	return latestController()
 end
 
-local function queueQuestions(controller: Controller, questions: { Question })
-	for _, question in questions do
-		controller.questionById[question.id] = question
-		table.insert(controller.pendingQuestions, question)
-	end
-end
-
-local function findQuestion(questionId: string): (Round.State?, Controller?, Question?)
-	for state, controller in controllers do
-		local question = controller.questionById[questionId]
-		if question ~= nil then
-			return state, controller, question
-		end
-	end
-	return nil, nil, nil
-end
-
-local function removeQuestion(controller: Controller, question: Question)
-	controller.questionById[question.id] = nil
-	for index, candidate in controller.pendingQuestions do
-		if candidate.id == question.id then
-			table.remove(controller.pendingQuestions, index)
-			return
-		end
-	end
+local function inactivePacket()
+	return {
+		active = false,
+		status = "connecting",
+		roundStatus = "",
+		elapsed = 0,
+		seats = {},
+	}
 end
 
 function LiveMatch.pendingQuestions(state: Round.State?, realtime: boolean?): { [string]: any }
 	local target, controller = resolveController(state)
 	if target == nil or controller == nil then
-		return {
-			active = false,
-			status = "connecting",
-			roundStatus = "",
-			elapsed = 0,
-			questions = {},
-		}
+		return inactivePacket()
 	end
 	if realtime and controller.phase == "connecting" then
 		controller.realtime = true
 		controller.phase = "live"
 	end
-	local questions: { Question } = {}
-	for _, question in controller.pendingQuestions do
-		table.insert(questions, publicQuestion(question))
+	if not realtime and not controller.realtime and target.status == "Running" then
+		-- Paused matches advance exactly one fixed tick per driver poll. Round
+		-- time cannot pass while the driver is answering a question.
+		stepTick(controller, target)
 	end
 	return {
 		active = true,
@@ -168,17 +156,28 @@ function LiveMatch.pendingQuestions(state: Round.State?, realtime: boolean?): { 
 		status = controller.phase,
 		roundStatus = target.status,
 		elapsed = round3(target.elapsed),
-		questions = questions,
+		seats = {
+			Front = Decisions.snapshot(target, "Front"),
+			Rear = Decisions.snapshot(target, "Rear"),
+			Cat = Decisions.snapshot(target, "Cat"),
+		},
 	}
 end
 
-function LiveMatch.submitAction(questionId: string, action: string): (boolean, string?)
-	if type(questionId) ~= "string" or type(action) ~= "string" then
-		return false, "question id and action must be strings"
+local function finiteNumber(value: any): boolean
+	return type(value) == "number" and value == value and math.abs(value) ~= math.huge
+end
+
+function LiveMatch.submitAction(seat: any, payload: any): (boolean, string?)
+	if type(seat) ~= "string" or type(payload) ~= "string" then
+		return false, "seat and input payload must be strings"
 	end
-	local state, controller, question = findQuestion(questionId)
-	if state == nil or controller == nil or question == nil then
-		return false, "unknown pending question"
+	if seat ~= "Front" and seat ~= "Rear" and seat ~= "Cat" then
+		return false, `unknown live seat {seat}`
+	end
+	local state, controller = latestController()
+	if state == nil or controller == nil then
+		return false, "no live match is running"
 	end
 	if state.status ~= "Running" then
 		return false, "the round is not running"
@@ -186,57 +185,51 @@ function LiveMatch.submitAction(questionId: string, action: string): (boolean, s
 	if controller.phase == "failed" then
 		return false, "the live match has failed"
 	end
-	if table.find(question.actions, action) == nil then
-		return false, `action {action} is not available for {question.id}`
-	end
-	local scheduleOk, scheduleError = pcall(function()
-		Decisions.schedule(controller.tracker, state, question, action)
+	local decoded: any = nil
+	local parseOk = pcall(function()
+		decoded = game:GetService("HttpService"):JSONDecode(payload)
 	end)
-	if not scheduleOk then
-		fail(controller, `live input scheduling failed: {tostring(scheduleError)}`)
-		return false, "live input scheduling failed"
+	if not parseOk or type(decoded) ~= "table" then
+		return false, "input payload is not a JSON object"
 	end
-	removeQuestion(controller, question)
+	local batch = decoded :: any
+	local inputs = batch.inputs
+	if type(inputs) ~= "table" then
+		return false, "input payload lacks an inputs array"
+	end
+	local deadline = batch.deadline
+	if not finiteNumber(deadline) then
+		return false, "input batch deadline must be a finite number"
+	end
+	local label = batch.label
+	if batch.matchId ~= controller.serial or type(label) ~= "string" or label == "" or controller.answered[label] then
+		return false, "stale or duplicate decision"
+	end
+	local staged: { TimedInput } = {}
+	for index, item in inputs do
+		if type(item) ~= "table" or not finiteNumber(item.at) or type(item.action) ~= "string" then
+			return false, `input {index} lacks a finite time and action`
+		end
+		if not Decisions.validInput(state, seat :: Seat, item.action) then
+			return false, `input {item.action} is not available for {seat}`
+		end
+		table.insert(staged, { at = item.at, seat = seat :: Seat, action = item.action })
+	end
+	controller.answered[label] = true
+	if state.elapsed + TIME_EPSILON > deadline then
+		table.insert(controller.expired, label)
+		return false, "decision deadline expired"
+	end
+	for _, input in staged do
+		table.insert(controller.inputs, input)
+	end
+	table.sort(controller.inputs, function(left, right)
+		return left.at < right.at
+	end)
 	if controller.phase == "connecting" then
 		controller.phase = "live"
 	end
 	return true, nil
-end
-
-local function contractAvailable(state: Round.State): boolean
-	return type(Round.input) == "function"
-		and type(Round.catInput) == "function"
-		and type((state :: any).cat) == "table"
-end
-
-local function updateLiveSeats(controller: Controller, state: Round.State)
-	applyDueInputs(controller, state)
-	if controller.realtime then
-		for index = #controller.pendingQuestions, 1, -1 do
-			local question = controller.pendingQuestions[index]
-			if state.elapsed + TIME_EPSILON >= question.deadline then
-				table.insert(controller.expired, question.id)
-				removeQuestion(controller, question)
-			end
-		end
-	end
-	if controller.phase == "failed" or waitingForDriver(controller) or state.status ~= "Running" then
-		return
-	end
-	if not contractAvailable(state) then
-		fail(controller, "Round live three-seat contract is unavailable")
-		return
-	end
-	local collectOk, questions = pcall(function()
-		return Decisions.collect(controller.tracker, state)
-	end)
-	if not collectOk then
-		fail(controller, `public observation failed: {tostring(questions)}`)
-		return
-	end
-	if #questions > 0 then
-		queueQuestions(controller, questions)
-	end
 end
 
 function LiveMatch.start(mode: Round.Mode, opponent: Round.Opponent): Round.State
@@ -251,14 +244,13 @@ function LiveMatch.start(mode: Round.Mode, opponent: Round.Opponent): Round.Stat
 		serial = controllerSerial,
 		realtime = false,
 		expired = {},
+		answered = {},
 		phase = phase,
 		accumulator = 0,
-		tracker = Decisions.new(),
 		events = {},
 		hits = 0,
 		heals = 0,
-		pendingQuestions = {},
-		questionById = {},
+		inputs = {},
 	}
 	return state
 end
@@ -268,31 +260,16 @@ function LiveMatch.step(state: Round.State, dt: number)
 	if controller == nil or state.status ~= "Running" or dt <= 0 then
 		return
 	end
-	updateLiveSeats(controller, state)
-	if waitingForDriver(controller) then
+	if controller.phase == "failed" then
+		-- A failed match never waits for its driver.
+		advance(controller, state, dt)
 		return
 	end
-	controller.accumulator += dt
-	while controller.accumulator >= FIXED_DT and state.status == "Running" do
-		controller.accumulator -= FIXED_DT
-		local lives = state.lives
-		Round.step(state, FIXED_DT, nil)
-		local delta = state.lives - lives
-		if delta ~= 0 then
-			controller.hits += math.max(0, -delta)
-			controller.heals += math.max(0, delta)
-			table.insert(controller.events, {
-				at = state.elapsed,
-				role = "team",
-				kind = if delta > 0 then "heal" else "damage",
-				value = math.abs(delta),
-			})
-		end
-		updateLiveSeats(controller, state)
-		if waitingForDriver(controller) then
-			break
-		end
+	if controller.phase == "connecting" or not controller.realtime then
+		-- Paused matches follow driver polls; unarmed matches stay frozen.
+		return
 	end
+	advance(controller, state, dt)
 end
 
 function LiveMatch.status(state: Round.State): string

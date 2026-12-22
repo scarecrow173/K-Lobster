@@ -1,12 +1,14 @@
 --!nonstrict
 
+-- Offline recording bridge. The bridge transports per-seat public snapshots and
+-- applies primitive inputs; decision opportunities and input timing are owned by
+-- the Python seat_protocol module in llm_match.py.
 local serde = require("@lune/serde")
 local stdio = require("@lune/stdio")
 local Round = require("../src/shared/Round")
 local Decisions = require("../src/shared/SeatDecisions")
 
-local state, tracker
-local questions = {}
+local state
 
 local function snapshot()
 	return {
@@ -25,39 +27,38 @@ local function snapshot()
 	}
 end
 
+local function seats()
+	return {
+		Front = Decisions.snapshot(state, "Front"),
+		Rear = Decisions.snapshot(state, "Rear"),
+		Cat = Decisions.snapshot(state, "Cat"),
+	}
+end
+
 local function execute(command)
 	if command.op == "new" then
 		state = Round.new(command.mode, command.opponent)
-		tracker = Decisions.new()
-		questions = {}
 		local initial = snapshot()
 		initial.contract = { hasCatInput = type(Round.catInput) == "function", hasOpponent = state.opponent ~= nil }
-		initial.timing = { catInterval = Decisions.catInterval, reaction = Decisions.reaction }
 		return initial
 	end
 	assert(type(state) == "table", "bridge has no round; send op=new first")
-	if command.op == "collect" then
-		local batch = Decisions.collect(tracker, state)
-		questions = {}
-		for _, question in batch do
-			questions[question.id] = question
-		end
-		return { questions = batch }
-	elseif command.op == "schedule" then
-		local question = questions[command.id]
-		assert(question and table.find(question.actions, command.action), "unknown question or unavailable action")
-		questions[command.id] = nil
-		Decisions.schedule(tracker, state, question, command.action)
-		local inputs = tracker.pendingInputs
-		tracker.pendingInputs = {}
-		return { inputs = inputs }
+	if command.op == "seats" then
+		return { seats = seats() }
 	elseif command.op == "step" then
-		questions = {}
 		Round.step(state, tonumber(command.dt) or 1 / 30, nil)
 	elseif command.op == "input" then
+		assert(
+			Decisions.validInput(state, command.seat, command.action),
+			`input {tostring(command.action)} is not available for {tostring(command.seat)}`
+		)
 		Round.input(state, command.seat, command.action, nil)
 	elseif command.op == "catInput" then
 		assert(type(Round.catInput) == "function", "Round.catInput is unavailable")
+		assert(
+			Decisions.validInput(state, "Cat", command.action),
+			`cat input {tostring(command.action)} is not available`
+		)
 		Round.catInput(state, command.action)
 	elseif command.op ~= "snapshot" then
 		error(`unknown bridge op: {tostring(command.op)}`)

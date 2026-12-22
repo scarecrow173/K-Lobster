@@ -8,9 +8,10 @@ Start WatchLive in a Studio Server session, then run this from the repository ro
 
     uv run games/tandem-rails/playtest/live_driver.py --studio-id ID --preset local-hierarchical
 
-The driver keeps one persistent local Studio MCP connection. It polls only the
-public pending seat questions exposed by LiveMatch in the Server datamodel,
-and submits validated action ids. Use local-direct to pause for each answer.
+The driver keeps one persistent local Studio MCP connection. It polls per-seat
+public snapshots exposed by LiveMatch in the Server datamodel, generates seat
+decisions through the shared seat_protocol contract and submits validated
+primitive input batches. Use local-direct to pause for each answer.
 """
 import argparse
 import asyncio
@@ -30,26 +31,19 @@ import play_agent
 import playtest
 import studio_agent
 from play_studio import connect
-from seat_rules import RULES, assert_public_view
+from seat_protocol import SeatTracker, check_view, input_chain
+from seat_rules import RULES
 
 TERMINAL_ROUND_STATUSES = {"Clear", "Failed"}
 LIVE_STATUSES = {"connecting", "live", "failed"}
+SEATS = ("Front", "Rear", "Cat")
 POLL_CODE = """
 local folder=game.ServerScriptService.TandemRailsServer
-local mode='%s'
-local untilTime=os.clock()+0.5
-repeat
-    local driver=folder:FindFirstChild('LiveDriver')
-    if not driver then
-        return game.HttpService:JSONEncode({active=false,status='connecting',roundStatus='',elapsed=0,questions={}})
-    end
-    local packet=driver:Invoke(nil,mode)
-    if mode=='paused' or #packet.questions>0 or packet.roundStatus~='Running'
-        or packet.status=='failed' or os.clock()>=untilTime then
-        return game.HttpService:JSONEncode(packet)
-    end
-    task.wait()
-until false
+local driver=folder:FindFirstChild('LiveDriver')
+if not driver then
+    return game.HttpService:JSONEncode({active=false,status='connecting',roundStatus='',elapsed=0,seats={}})
+end
+return game.HttpService:JSONEncode(driver:Invoke(nil,'%s'))
 """
 
 
@@ -57,10 +51,10 @@ def lua_quote(value):
     return json.dumps(str(value), ensure_ascii=False)
 
 
-def submit_code(question_id, action):
+def submit_code(seat, payload):
     return (
         "local driver=game.ServerScriptService.TandemRailsServer.LiveDriver; "
-        f"local accepted,reason=driver:Invoke({lua_quote(question_id)},{lua_quote(action)}); "
+        f"local accepted,reason=driver:Invoke({lua_quote(seat)},{lua_quote(payload)}); "
         "return game.HttpService:JSONEncode({accepted=accepted,reason=reason})"
     )
 
@@ -76,45 +70,18 @@ def finite_number(value):
     return type(value) in (int, float) and math.isfinite(value)
 
 
-def validate_question(item):
-    if not isinstance(item, dict):
-        raise RuntimeError("pending question is not an object")
-    question_id = item.get("id")
-    seat = item.get("seat")
-    event = item.get("event")
-    actions = item.get("actions")
-    opportunity = item.get("opportunity")
-    view = item.get("view")
-    if not isinstance(question_id, str) or not question_id:
-        raise RuntimeError("pending question lacks a nonempty string id")
-    if seat not in RULES:
-        raise RuntimeError(f"pending question {question_id} has unknown seat {seat!r}")
-    if not isinstance(event, str) or not event:
-        raise RuntimeError(f"pending question {question_id} lacks an event")
-    if (
-        not isinstance(actions, list)
-        or not actions
-        or any(not isinstance(action, str) or not action for action in actions)
-        or len(set(actions)) != len(actions)
-    ):
-        raise RuntimeError(f"pending question {question_id} lacks distinct action ids")
-    if not isinstance(opportunity, dict) or not isinstance(view, dict):
-        raise RuntimeError(f"pending question {question_id} lacks public opportunity/view objects")
-    if view.get("role") != seat:
-        raise RuntimeError(f"pending question {question_id} public view role does not match its seat")
-    try:
-        assert_public_view({"role": seat, "view": view, "opportunity": opportunity}, seat)
-    except AssertionError as exc:
-        raise RuntimeError(f"pending question {question_id} is not public: {exc}") from exc
-    return {
-        "id": question_id,
-        "seat": seat,
-        "event": event,
-        "actions": list(actions),
-        "opportunity": opportunity,
-        "view": view,
-        "deadline": item.get("deadline"),
-    }
+def validate_seats(seats, match_active):
+    if seats == {}:
+        # Roblox JSONEncode cannot distinguish an empty Lua table from an object.
+        return {}
+    if not isinstance(seats, dict):
+        raise RuntimeError("LiveMatch poll seats are not an object")
+    if match_active:
+        for seat in SEATS:
+            view = seats.get(seat)
+            if not isinstance(view, dict) or not finite_number(view.get("elapsed")):
+                raise RuntimeError(f"LiveMatch poll lacks a usable {seat} snapshot")
+    return seats
 
 
 def validate_poll(payload):
@@ -124,13 +91,9 @@ def validate_poll(payload):
     status = payload.get("status")
     round_status = payload.get("roundStatus")
     elapsed = payload.get("elapsed")
-    questions = payload.get("questions")
-    if questions == {}:
-        # Roblox JSONEncode cannot distinguish an empty Lua array from an object.
-        questions = []
     if type(active) is not bool or status not in LIVE_STATUSES or not isinstance(round_status, str):
         raise RuntimeError(f"LiveMatch poll metadata is invalid: {payload!r}")
-    if not finite_number(elapsed) or not isinstance(questions, list):
+    if not finite_number(elapsed):
         raise RuntimeError(f"LiveMatch poll payload is invalid: {payload!r}")
     return {
         "active": active,
@@ -143,7 +106,7 @@ def validate_poll(payload):
         "status": status,
         "roundStatus": round_status,
         "elapsed": float(elapsed),
-        "questions": [validate_question(item) for item in questions],
+        "seats": validate_seats(payload.get("seats"), active),
     }
 
 
@@ -165,8 +128,9 @@ async def poll_pending(call, studio_id, realtime=False):
     return validate_poll(decode_json(await execute_server(call, studio_id, code), "LiveMatch poll result"))
 
 
-async def submit_action(call, studio_id, question, action):
-    text = await execute_server(call, studio_id, submit_code(question["id"], action))
+async def submit_inputs(call, studio_id, seat, inputs, deadline, label, match_id):
+    payload = json.dumps({"matchId": match_id, "inputs": inputs, "deadline": deadline, "label": label}, separators=(",", ":"))
+    text = await execute_server(call, studio_id, submit_code(seat, payload))
     return validate_submit(decode_json(text, "LiveMatch submit result"))
 
 
@@ -175,7 +139,8 @@ class LiveExchange:
     driver = "agent-live"
     seat_rules = RULES
     sources = (Path(__file__), ROOT / "games/tandem-rails/src/shared/SeatDecisions.luau",
-               ROOT / "games/tandem-rails/src/server/LiveMatch.luau")
+               ROOT / "games/tandem-rails/src/server/LiveMatch.luau",
+               Path(__file__).with_name("seat_protocol.py"))
 
     def __init__(self, args):
         self.args = args
@@ -200,13 +165,50 @@ class LiveExchange:
         if (packet['mode'], packet['opponent']) != (trial['variant'], trial['opponent']):
             raise RuntimeError('retry requires the same mode and opponent')
         self.previous = packet['matchId']
-        return asyncio.run(self.drive(act))
+        return asyncio.run(self.drive(trial, act))
 
-    async def drive(self, act):
+    async def handle_event(self, call, act, events, locks, role, request, lane):
+        async with locks[role]:
+            action = await asyncio.to_thread(act, request)
+            if action not in request['actions']:
+                raise RuntimeError(f'invalid {role} action from the agent: {action}')
+            at = request['view']['elapsed']
+            events.append(dict(at=at, role=role, kind='decisionInput', value=action))
+            chain = input_chain(request, action, lane)
+            if not chain:
+                return
+            inputs = [dict(at=round(at + delay, 6), action=primitive) for delay, primitive in chain]
+            deadline = at + request['budget']
+            label = f"{role}/{request['event']}@{round(at, 2)}"
+            accepted, reason = await submit_inputs(call, self.args.studio_id, role, inputs, deadline, label, self.previous)
+            if not accepted:
+                if reason == 'decision deadline expired' and self.realtime:
+                    events.append(dict(at=at, role=role, kind='transportRejected', value=action))
+                    print(json.dumps(dict(event='expired', seat=role, action=action, elapsed=at)), flush=True)
+                    return
+                raise RuntimeError(f'live input batch rejected: {reason}')
+            print(json.dumps(dict(event='decision', seat=role, action=action, inputs=len(inputs),
+                                  elapsed=at, accepted=accepted)), flush=True)
+
+    async def drive(self, trial, act):
         events = []
-        next_update = {seat: 6 for seat in RULES}
+        players = trial['players']
+        offset = trial['offset']
+        roles = [role for role in trial['team'] if role in SEATS]
+        trackers = {role: SeatTracker(role, check_view) for role in roles}
+        locks = {role: asyncio.Lock() for role in roles}
+        tasks = set()
+        errors = []
+
+        def capture(task):
+            tasks.discard(task)
+            if not task.cancelled() and task.exception() is not None:
+                errors.append(task.exception())
+
         async with connect() as call:
             while True:
+                if errors:
+                    raise RuntimeError(f'live agent worker failed: {errors[0]}') from errors[0]
                 packet = await poll_pending(call, self.args.studio_id, self.realtime)
                 if not packet['active'] or packet['matchId'] != self.previous or packet['status'] == 'failed':
                     raise RuntimeError('live match exited, failed or changed')
@@ -214,6 +216,11 @@ class LiveExchange:
                     raise RuntimeError('Studio clock does not match the requested preset')
                 if packet['roundStatus'] in TERMINAL_ROUND_STATUSES:
                     result = packet['result']
+                    pending = list(tasks)
+                    if pending:
+                        await asyncio.gather(*pending, return_exceptions=True)
+                    if errors:
+                        raise RuntimeError(f'live agent worker failed: {errors[0]}') from errors[0]
                     events.extend(result['events'] or [])
                     result['events'] = sorted(events, key=lambda e: e['at'])
                     result['expired'] = packet['expired']
@@ -222,28 +229,21 @@ class LiveExchange:
                     return result
                 if self.realtime:
                     act(dict(event='clock-sync', elapsed=packet['elapsed']))
-                if not packet['questions']:
-                    await asyncio.sleep(self.args.poll_interval)
-                for q in sorted(packet['questions'], key=lambda item: item['deadline']):
-                    seat = q['seat']
-                    view = dict(q['view'], opportunity=q['opportunity'])
-                    del view['role']
-                    at = view['elapsed']
-                    refresh = at >= next_update[seat]
-                    if refresh:
-                        next_update[seat] = at + 6
-                    request = dict(role=seat, event=q['event'], actions=q['actions'], view=view,
-                                   question=q['opportunity']['prompt'], replan=refresh,
-                                   epoch=view.get('segment'), budget=q['deadline'] - at)
-                    action = act(request)
-                    events.append(dict(at=at, role=seat, kind='decisionInput', value=action))
-                    accepted, reason = await submit_action(call, self.args.studio_id, q, action)
-                    if not accepted:
-                        if not self.realtime or reason not in {'unknown pending question', 'the round is not running'}:
-                            raise RuntimeError(reason)
-                        events.append(dict(at=at, role=seat, kind='transportRejected', value=action))
-                    print(json.dumps(dict(event='decision', questionId=q['id'], seat=seat, action=action,
-                                          elapsed=at, accepted=accepted)), flush=True)
+                seats = packet['seats']
+                for role in roles:
+                    seat_state = seats.get(role)
+                    if not isinstance(seat_state, dict):
+                        continue
+                    lane = seat_state.get('lane') or 0
+                    for request, kind, *extra in trackers[role].poll(seat_state, seat_state['elapsed'], players, offset):
+                        if self.realtime:
+                            task = asyncio.create_task(
+                                self.handle_event(call, act, events, locks, role, request, lane))
+                            tasks.add(task)
+                            task.add_done_callback(capture)
+                        else:
+                            await self.handle_event(call, act, events, locks, role, request, lane)
+                await asyncio.sleep(self.args.poll_interval)
 
 
 def run(args):
