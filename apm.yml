@@ -6,7 +6,6 @@ targets: [agent-skills, claude, codex]
 dependencies:
   apm:
     - LuminaBench/lumina-sfx#v1.5.0
-    - blader/humanizer#v4.0.0
     - gamedev-skills/awesome-gamedev-agent-skills/router#v2.0.0
     - gamedev-skills/awesome-gamedev-agent-skills/skills/workflows/prototype-fast#v2.0.0
     - gamedev-skills/awesome-gamedev-agent-skills/skills/other-engines/roblox-luau#v2.0.0
@@ -29,7 +28,7 @@ dependencies:
     - anthropics/skills/skills/theme-factory#c82f95bc9d46711013adb11f692bcd915f559ce0
     - anthropics/skills/skills/canvas-design#c82f95bc9d46711013adb11f692bcd915f559ce0
     - anthropics/skills/skills/frontend-design#c82f95bc9d46711013adb11f692bcd915f559ce0
-    - scarecrow173/apm-packages/packages/japanese-tech-writing#main
+    - scarecrow173/apm-packages/packages/basic-dev-foundation#main
     - scarecrow173/apm-packages/packages/pstack-devin#main
   mcp:
     - name: Roblox_Studio
