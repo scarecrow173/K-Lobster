@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Round = require(ReplicatedStorage.Shared.Round)
+local InputJournal = require(ReplicatedStorage.ActionBus.InputJournal)
 local Network = require(ReplicatedStorage.Shared.generated.TandemNetworkServer)
 local Lobby = require(script.Parent.Lobby)
 
@@ -13,6 +14,15 @@ Players.CharacterAutoLoads = false
 local session = Lobby.new()
 local selectedMode: Round.Mode = "Classic"
 local state: Round.State
+local journal = InputJournal.new()
+if RunService:IsStudio() then
+	local reader = Instance.new("BindableFunction")
+	reader.Name = "ReadInputs"
+	reader.OnInvoke = function()
+		return journal.snapshot()
+	end
+	reader.Parent = script
+end
 
 type SpectatorKind = "replay" | "live"
 type SpectatorMatch = {
@@ -89,6 +99,10 @@ local function startRound(mode: Round.Mode?)
 		selectedMode = mode
 	end
 	state = Round.new(selectedMode, Lobby.roundOpponent(session))
+	if RunService:IsStudio() then
+		journal = InputJournal.new()
+		state.recordInput = journal.record
+	end
 	Lobby.beginRound(session)
 end
 

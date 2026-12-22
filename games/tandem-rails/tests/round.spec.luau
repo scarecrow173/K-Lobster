@@ -2,6 +2,7 @@
 
 local Round = require("../src/shared/Round")
 local Config = require("../src/shared/GameConfig")
+local InputJournal = require("../../../packages/action-bus/src/InputJournal")
 type Test = (name: string, body: () -> ()) -> ()
 
 local function step(state: Round.State, seconds: number, bot: Round.Role?)
@@ -30,6 +31,25 @@ local function pingForLane(lane: number): string
 end
 
 return function(test: Test)
+	test("CPU riders can be replaced by their accepted input stream", function()
+		local source = Round.new("Hybrid", "CPU")
+		local journal = InputJournal.new()
+		source.recordInput = journal.record
+		while source.status == "Running" do
+			Round.step(source, 1 / 60, nil, true)
+		end
+		local entries = journal.snapshot()
+		assert(#entries > 0, "expected rider inputs")
+		local replay = Round.new("Hybrid", "CPU")
+		for _, entry in entries do
+			stepUntil(replay, entry.elapsed, nil)
+			Round.input(replay, entry.role :: Round.Role, entry.action, nil)
+		end
+		stepUntil(replay, source.elapsed, nil)
+		assert(replay.status == source.status and replay.score == source.score, "replay outcome changed")
+		assert(replay.lives == source.lives and replay.coins == source.coins, "replay rewards changed")
+	end)
+
 	test("seat cues respect visibility and never share the other rider's ping", function()
 		local state = Round.new("Classic")
 		state.pings.Front.text = "defense"

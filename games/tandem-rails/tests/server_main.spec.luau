@@ -5,6 +5,7 @@ local luau = require("@lune/luau")
 
 local Round = require("../src/shared/Round")
 local Lobby = require("../src/server/Lobby")
+local InputJournal = require("../../../packages/action-bus/src/InputJournal")
 
 type Test = (name: string, body: () -> ()) -> ()
 
@@ -92,6 +93,7 @@ local function loadServerMain(studio: boolean)
 	end
 
 	local replicatedStorage = {
+		ActionBus = { InputJournal = InputJournal },
 		Shared = {
 			Round = roundToken,
 			generated = {
@@ -131,6 +133,9 @@ local function loadServerMain(studio: boolean)
 	end
 
 	local function localRequire(target: any)
+		if target == InputJournal then
+			return InputJournal
+		end
 		if target == roundToken then
 			return Round
 		end
@@ -158,6 +163,11 @@ local function loadServerMain(studio: boolean)
 		debugName = "TandemRailsServerMain",
 		environment = {
 			game = gameService,
+			Instance = {
+				new = function()
+					return {}
+				end,
+			},
 			require = localRequire,
 			script = { Parent = serverFolder },
 			Enum = enum,

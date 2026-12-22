@@ -35,6 +35,7 @@ export type PingBoxes = {
 	Rear: Ping,
 }
 export type State = {
+	recordInput: ((number, string, string) -> ())?,
 	mode: Mode,
 	opponent: Opponent,
 	cat: Cat,
@@ -503,10 +504,20 @@ local function emitPing(state: State, recipient: Role, text: string)
 	end
 end
 
+local function accepted(state: State, role: string, action: string)
+	if state.recordInput then
+		state.recordInput(state.elapsed, role, action)
+	end
+end
+
 local function beginLane(state: State, target: number)
 	target = clampLane(target)
 	if target == state.lane then
 		return
+	end
+	-- A bot can cross two lanes in one tick. Replay uses relative moves.
+	for _ = 1, math.abs(target - state.lane) do
+		accepted(state, "Rear", if target < state.lane then "Left" else "Right")
 	end
 	state.transitionFrom = state.lanePosition
 	state.transitionElapsed = 0
@@ -529,6 +540,7 @@ local function defend(state: State, action: string)
 		state.jumpUntil = 0
 	end
 	state.cooldownUntil = state.elapsed + Config.Cooldown
+	accepted(state, "Front", action)
 end
 
 local function queueBotLaneResponse(state: State, lane: number)
@@ -596,8 +608,10 @@ function Round.input(state: State, role: Role, action: string, bot: Role?)
 		if Round.decision(state) > 0 then
 			if role == "Front" and choice ~= nil then
 				state.selection = choice
+				accepted(state, role, action)
 			elseif role == "Rear" and preference ~= nil then
 				state.preference = preference
+				accepted(state, role, action)
 			end
 		end
 		return
@@ -609,6 +623,7 @@ function Round.input(state: State, role: Role, action: string, bot: Role?)
 		elseif action == "PingLeft" or action == "PingCenter" or action == "PingRight" then
 			local lane = if action == "PingLeft" then -1 elseif action == "PingRight" then 1 else 0
 			emitPing(state, "Rear", lanePingText(lane))
+			accepted(state, role, action)
 			scheduleBotPingResponse(state, "Rear", "Lane", lane, bot)
 		end
 	else
@@ -619,6 +634,7 @@ function Round.input(state: State, role: Role, action: string, bot: Role?)
 		elseif action == "PingJump" or action == "PingGuard" then
 			local defense = if action == "PingJump" then "Jump" else "Guard"
 			emitPing(state, "Front", defensePingText(defense))
+			accepted(state, role, action)
 			scheduleBotPingResponse(state, "Front", defense, nil, bot)
 		end
 	end
@@ -697,6 +713,7 @@ function Round.catInput(state: State, action: string)
 	if state.status ~= "Running" or not canUseCat(state.opponent, cat, attack, action) then
 		return
 	end
+	accepted(state, "Cat", action)
 	if action == "CatLeft" or action == "CatRight" then
 		cat.lane += if action == "CatLeft" then -1 else 1
 		return
@@ -869,12 +886,17 @@ local function botCues(state: State, bot: Role, bothBots: boolean?)
 	local decision = Round.decision(state)
 	if decision > 0 then
 		if bot == "Rear" and state.preference == "" then
-			state.preference = botCourseChoice(state)
+			Round.input(state, bot, "Prefer" .. botCourseChoice(state), nil)
 		elseif bot == "Front" then
 			if state.preference ~= "" then
-				state.selection = state.preference
+				if state.selection ~= state.preference then
+					Round.input(state, bot, "Choose" .. state.preference, nil)
+				end
 			elseif Round.decisionEnd(decision) - state.elapsed <= 0.7 then
-				state.selection = botCourseChoice(state)
+				local course = botCourseChoice(state)
+				if state.selection ~= course then
+					Round.input(state, bot, "Choose" .. course, nil)
+				end
 			end
 		end
 	end
@@ -882,10 +904,7 @@ local function botCues(state: State, bot: Role, bothBots: boolean?)
 		if state.returnAt ~= nil then
 			if state.botReturnAt ~= state.returnAt then
 				state.botReturnAt = state.returnAt
-				emitPing(state, "Rear", lanePingText(0))
-				if bothBots == true then
-					queueBotLaneResponse(state, 0)
-				end
+				Round.input(state, bot, "PingCenter", if bothBots then "Rear" else nil)
 			end
 			return
 		end
@@ -899,10 +918,8 @@ local function botCues(state: State, bot: Role, bothBots: boolean?)
 			elseif row.bonusLane ~= nil and state.combo >= 2 then
 				cueLane = row.bonusLane
 			end
-			emitPing(state, "Rear", lanePingText(cueLane))
-			if bothBots == true then
-				queueBotLaneResponse(state, cueLane)
-			end
+			local ping = if cueLane < 0 then "PingLeft" elseif cueLane > 0 then "PingRight" else "PingCenter"
+			Round.input(state, bot, ping, if bothBots then "Rear" else nil)
 		end
 	elseif bot == "Rear" then
 		if state.cat.trapLane ~= Config.CatNoLane and state.lane == state.cat.trapLane then
@@ -917,10 +934,7 @@ local function botCues(state: State, bot: Role, bothBots: boolean?)
 				queueBotLaneResponse(state, laneEscape(state, state.cat.lane))
 			else
 				local action = if state.attackKind == "Tackle" then "Jump" else "Guard"
-				emitPing(state, "Front", defensePingText(action))
-				if bothBots == true then
-					queueBotDefenseResponse(state, action)
-				end
+				Round.input(state, bot, "Ping" .. action, if bothBots then "Front" else nil)
 			end
 		end
 	end
