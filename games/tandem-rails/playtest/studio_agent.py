@@ -53,6 +53,11 @@ SeatTracker = _seats['SeatTracker']
 
 
 class Driver(RoundDriver):
+    read_inputs_code = """
+local folder = game.ServerScriptService.TandemRailsServer
+local reader = assert(folder:FindFirstChild("ReadInputs", true), "missing server journal")
+return game.HttpService:JSONEncode(reader:Invoke())
+"""
     roles = ('Front', 'Rear', 'Cat', 'Spectator')
     rules = _seats['RULES']
     state_key = 'tandem'

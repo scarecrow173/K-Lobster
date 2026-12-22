@@ -375,6 +375,7 @@ def create_parser():
     parser.add_argument("--role")
     parser.add_argument("--client")
     parser.add_argument("--clients", nargs="+", default=[])
+    parser.add_argument("--studio-server", help="Studio server ID for authoritative input recording")
     parser.add_argument("--poll-interval", type=float, default=0.03)
     parser.add_argument("--worker-guide", type=Path)
     parser.add_argument("--port", type=int, default=18087)
@@ -424,6 +425,10 @@ def configured_session(args, folder, config, trial, out, adapter):
     if session.runtime == "studio":
         transport = StudioExchange(args.clients, adapter, config, args.poll_interval,
                                    controllers=controllers, spectator="spectator" in session.observers)
+        if "input-recording" in session.observers:
+            if not args.studio_server or args.studio_server in args.clients:
+                raise ValueError("Studio input recording requires a distinct --studio-server ID")
+            transport.recording_server = args.studio_server
     elif args.clients:
         raise ValueError("Lune does not use Studio clients")
     trial["id"] = "-".join(trial["team"].values()) + "-" + str(args.trial)

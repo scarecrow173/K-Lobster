@@ -197,6 +197,22 @@ class RoundDriver:
 
     async def run(self):
         await self.wait_for_bridge()
+        server = getattr(self.outer, "recording_server", None)
+        if server:
+            job = await self.outer.call("execute_luau", studio_id=server, datamodel_type="Server", code="""
+local storage = game.ReplicatedStorage
+local id = storage:GetAttribute("PlaytestServer") or game.HttpService:GenerateGUID(false)
+storage:SetAttribute("PlaytestServer", id)
+return id
+""")
+            for client in self.clients.values():
+                if not job or await self.execute(client, """
+local storage = game.ReplicatedStorage
+local deadline = os.clock() + 3
+while not storage:GetAttribute("PlaytestServer") and os.clock() < deadline do task.wait() end
+return storage:GetAttribute("PlaytestServer")
+""") != job:
+                    raise RuntimeError("recording server and clients must share a Studio test")
         observed = await self.observe_roles()
         await self.start_round(observed)
         if self.origin is None:
@@ -221,7 +237,22 @@ class RoundDriver:
         if self.errors:
             raise RuntimeError(f"studio agent worker failed: {self.errors[0]}") from self.errors[0]
         self.events.sort(key=lambda item: item["at"])
+        if server:
+            text = await self.outer.call("execute_luau", studio_id=server, datamodel_type="Server",
+                                         code=self.read_inputs_code)
+            final["acceptedInputs"] = journal_rows(json.loads(text), self.outer.participant_roles)
         return dict(final, events=self.events)
+
+
+def journal_rows(entries, roles):
+    if not isinstance(entries, list):
+        raise ValueError("expected a server input journal")
+    rows = []
+    for sequence, entry in enumerate(entries, 1):
+        if not isinstance(entry, dict) or entry.get("sequence") != sequence:
+            raise ValueError("missing or reordered server input")
+        rows.append({"at": entry.get("elapsed"), "seat": entry.get("role"), "action": entry.get("action")})
+    return validate_inputs(rows, roles)
 
 
 class StudioExchange:

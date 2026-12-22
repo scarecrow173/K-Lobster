@@ -15,6 +15,17 @@ import play_studio_agent
 from play_studio_agent import RoundDriver, StudioExchange
 
 
+class JournalTest(unittest.TestCase):
+    def test_server_order_includes_non_agent_seats(self):
+        entries = [{"sequence": 1, "elapsed": 1, "role": "Front", "action": "Jump"},
+                   {"sequence": 2, "elapsed": 1, "role": "Rear", "action": "Left"}]
+        roles = ["Front", "Rear"]
+        rows = play_studio_agent.journal_rows(entries, roles)
+        self.assertEqual([row["seat"] for row in rows], roles)
+        with self.assertRaises(ValueError):
+            play_studio_agent.journal_rows(entries[1:], roles)
+
+
 class TwoSeatDriver(RoundDriver):
     roles = ('Front', 'Rear')
     rules = {'Front': 'front rules', 'Rear': 'rear rules'}

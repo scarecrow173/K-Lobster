@@ -175,7 +175,7 @@ class InputRecordingObserver:
     def finish(self, result: Mapping[str, Any]) -> Mapping[str, Any]:
         if not isinstance(result, Mapping):
             raise ValueError("finish(result) requires a result object")
-        rows = accepted_input_rows(result.get("events"))
+        rows = result["acceptedInputs"] if "acceptedInputs" in result else accepted_input_rows(result.get("events"))
         data = {
             "variant": self.trial.get("variant"),
             "opponent": self.trial.get("opponent"),
