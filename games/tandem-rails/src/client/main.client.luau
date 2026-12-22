@@ -128,6 +128,7 @@ local function updateRouteCue()
 	snapshot.nextLane = nil
 	snapshot.bonusLane = nil
 	snapshot.recoveryLane = nil
+	snapshot.nextRowAt = nil
 	if snapshot.role ~= "Front" then
 		return
 	end
@@ -142,6 +143,7 @@ local function updateRouteCue()
 				snapshot.nextLane = row.targetLane
 				snapshot.bonusLane = row.bonusLane
 				snapshot.recoveryLane = Round.recoveryLane(row, snapshot.lives)
+				snapshot.nextRowAt = row.time
 			end
 			break
 		end
@@ -406,6 +408,23 @@ Network.Snapshot.On(function(...)
 	end
 end)
 
+local function visibleCourseOffers(): { [string]: any }?
+	if snapshot.decision <= 0 or not Round.isCourseMode(snapshot.mode) then
+		return nil
+	end
+	local offers = {}
+	for _, choice in { "Risk", "Steady", "Recover" } do
+		local difficultyLevel, rewardLevel = Round.projectedLevel(snapshot.mode, snapshot.level, choice)
+		offers[choice] = {
+			level = difficultyLevel,
+			rewardLevel = rewardLevel,
+			coinsPerNormalRow = Config.SegmentRewards[rewardLevel],
+			healingRows = Config.SegmentHealRows[rewardLevel],
+		}
+	end
+	return offers
+end
+
 local function clientState()
 	return {
 		role = snapshot.role,
@@ -424,8 +443,13 @@ local function clientState()
 		preference = snapshot.preference,
 		selection = snapshot.selection,
 		decision = snapshot.decision,
+		decisionEndsIn = if snapshot.decision > 0
+			then math.max(0, Round.decisionEnd(snapshot.decision) - snapshot.elapsed)
+			else 0,
 		lane = snapshot.lane,
+		lanePosition = snapshot.lanePosition,
 		nextLane = snapshot.nextLane,
+		nextRowAt = if snapshot.role == "Front" then snapshot.nextRowAt else nil,
 		bonusLane = snapshot.bonusLane,
 		recoveryLane = snapshot.recoveryLane,
 		returnAt = if snapshot.role == "Front" then snapshot.returnAt else nil,
@@ -442,6 +466,13 @@ local function clientState()
 		observationTarget = observationTarget,
 		availableActions = actionNames,
 		ping = if hud.ping.Visible then hud.ping.Text else "",
+		pingId = snapshot.pingId,
+		pingText = snapshot.pingText,
+		timeToImpact = snapshot.timeToImpact,
+		jumping = snapshot.jumpTimer > 0,
+		guarding = snapshot.guardTimer > 0,
+		offers = visibleCourseOffers(),
+		snapshotAge = math.max(0, os.clock() - snapshot.receivedAt),
 	}
 end
 

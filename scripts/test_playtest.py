@@ -1230,6 +1230,44 @@ class Driver(RoundDriver):
             self.assertEqual([play_studio_agent.dispatch_code("Ignite")], inputs)
             self.assertEqual(["Launch", "Ignite"], [e["value"] for e in result["events"]])
 
+    def test_studio_agent_cli_adds_cat_and_selects_opponent(self):
+        argv = ["studio-agent", "tandem-rails", "cli-studio-agent", "--preset", "local-hierarchical",
+                "--variant", "Hybrid", "--trial", "10", "--opponent", "Attacker",
+                "--clients", "front", "rear", "cat", "spectator"]
+        with patch.object(sys, 'argv', ['playtest.py', *argv]), patch.object(playtest, 'run_agent') as agent, patch.object(Path, 'mkdir'):
+            playtest.main()
+        studio = agent.call_args.args[4]
+        self.assertEqual(argv[-4:], studio.clients)
+        self.assertEqual('Attacker', agent.call_args.args[2]['opponent'])
+        agent.assert_called_once()
+        trial = agent.call_args.args[2]
+        self.assertEqual("cat-regular", trial["team"]["Cat"])
+        self.assertIn("Cat", trial["players"])
+        self.assertTrue(trial["id"].endswith("-cat-cat-regular"))
+
+    def test_studio_reset_lobby_returns_terminal_state_to_choosing(self):
+        tandem = play_studio_agent.load_adapter(Path('games/tandem-rails/playtest'))
+        driver = object.__new__(tandem.Driver)
+        actions = []
+        observations = []
+
+        async def dispatch(role, action):
+            actions.append((role, action))
+            return True
+
+        async def observe_roles():
+            return observations.pop(0) if observations else {"Front": ({"status": "Choosing"}, 0, 0)}
+
+        driver.dispatch = dispatch
+        driver.observe_roles = observe_roles
+
+        async def run():
+            observed = await tandem.Driver.reset_lobby(driver, {"Front": ({"status": "Failed"}, 0, 0)})
+            self.assertEqual("Choosing", observed["Front"][0]["status"])
+
+        asyncio.run(run())
+        self.assertEqual([("Front", "JoinRider"), ("Front", "ModeMenu")], actions)
+
     def test_studio_dispatch_press_releases_stale_button_hold(self):
         code = play_studio_agent.dispatch_code("Jump")
         release_first = code.index("b:Invoke('dispatch',\"Jump\",false)")
@@ -1237,6 +1275,27 @@ class Driver(RoundDriver):
         release_last = code.rindex("b:Invoke('dispatch',\"Jump\",false)")
         self.assertLess(release_first, press)
         self.assertLess(press, release_last)
+
+    def test_studio_input_chain_expands_destinations_and_late_defense(self):
+        tandem = play_studio_agent.load_adapter(Path('games/tandem-rails/playtest'))
+        driver = object.__new__(tandem.Driver)
+        steer = dict(event="steer", budget=0.25, view={})
+        self.assertEqual([(0.25, "Right"), (0.4, "Right")], driver.input_chain(steer, "GoRight", -1))
+        self.assertEqual([], driver.input_chain(steer, "GoCenter", 0))
+        defend = dict(event="defend", budget=0.2, view={"secondsLeft": 1.8})
+        self.assertEqual([(1.4, "Jump")], driver.input_chain(defend, "JumpLate", 0))
+        self.assertEqual([(0.2, "Guard")], driver.input_chain(defend, "Guard", 0))
+
+    def test_studio_cat_legal_actions_follow_opponent_and_resources(self):
+        tandem = play_studio_agent.load_adapter(Path('games/tandem-rails/playtest'))
+        view = dict(opponent="HybridCat", catLane=0, catCooldown=0, catEnergy=100, trapLane=99, attack="")
+        self.assertEqual(["CatLeft", "CatRight", "CatDash", "CatTackle", "CatPunch", "CatTrap", "Wait"],
+                         tandem.cat_legal_actions(view))
+        attacker = dict(view, opponent="Attacker")
+        self.assertNotIn("CatDash", tandem.cat_legal_actions(attacker))
+        self.assertNotIn("CatTrap", tandem.cat_legal_actions(attacker))
+        busy = dict(view, catEnergy=10)
+        self.assertEqual(["CatLeft", "CatRight", "Wait"], tandem.cat_legal_actions(busy))
 
     def test_realtime_pending_strategy_and_stale_update(self):
         entered, release = Event(), Event()
