@@ -3,126 +3,56 @@
 local serde = require("@lune/serde")
 local stdio = require("@lune/stdio")
 local Round = require("../src/shared/Round")
-local Config = require("../src/shared/GameConfig")
+local Decisions = require("../src/shared/SeatDecisions")
 
-local state = nil
-
-local function pingCopy(ping)
-	if type(ping) ~= "table" then
-		return { id = 0, text = "", at = 0 }
-	end
-	return {
-		id = ping.id or 0,
-		text = ping.text or "",
-		at = ping.at or 0,
-	}
-end
-
-local function catCopy(cat)
-	if type(cat) ~= "table" then
-		return nil
-	end
-	return {
-		lane = cat.lane,
-		cooldown = cat.cooldown,
-		trapLane = cat.trapLane,
-		trapAt = cat.trapAt,
-		energy = cat.energy,
-	}
-end
-
-local function rowCopy(row)
-	return {
-		time = row.time,
-		targetLane = row.targetLane,
-		blocked = row.blocked,
-		coinLane = row.coinLane,
-		bonusLane = row.bonusLane,
-		window = row.window,
-		reward = row.reward,
-		heal = row.heal,
-		segment = row.segment,
-		course = row.course,
-	}
-end
-
-local function offers()
-	local index = Round.decision(state)
-	if index == 0 or not Round.isCourseMode(state.mode) then
-		return {}
-	end
-	local result = {}
-	for _, choice in { "Risk", "Steady", "Recover" } do
-		local difficulty, reward = Round.projectedLevel(state.mode, state.level, choice)
-		table.insert(result, {
-			choice = choice,
-			level = difficulty,
-			rewardLevel = reward,
-			coinsPerNormalRow = Config.SegmentRewards[reward],
-			healingRows = Config.SegmentHealRows[reward],
-		})
-	end
-	return result
-end
+local state, tracker
+local questions = {}
 
 local function snapshot()
-	local rows = {}
-	for index, row in state.rows do
-		rows[index] = rowCopy(row)
-	end
-	local decision = Round.decision(state)
 	return {
-		mode = state.mode,
-		opponent = state.opponent,
-		elapsed = state.elapsed,
 		status = state.status,
 		finishReason = state.finishReason,
-		lane = state.lane,
-		lanePosition = state.lanePosition,
+		elapsed = state.elapsed,
 		lives = state.lives,
 		coins = state.coins,
+		score = Round.score(state),
 		combo = state.combo,
 		bonusScore = state.bonusScore,
-		score = Round.score(state),
-		segment = state.segment,
-		level = state.level,
-		course = state.course,
-		history = state.history,
-		selection = state.selection,
-		preference = state.preference,
-		jumpUntil = state.jumpUntil,
-		guardUntil = state.guardUntil,
-		cooldownUntil = state.cooldownUntil,
+		cat = state.cat,
 		attackKind = state.attackKind,
 		attackIndex = state.attackIndex,
-		attackTelegraphAt = state.attackTelegraphAt,
-		attackImpactAt = state.attackImpactAt,
 		attackResolved = state.attackResolved,
-		returnAt = state.returnAt,
-		rows = rows,
-		nextRow = state.nextRow,
-		pings = {
-			Front = pingCopy(state.pings and state.pings.Front),
-			Rear = pingCopy(state.pings and state.pings.Rear),
-		},
-		cat = catCopy(state.cat),
-		decision = decision,
-		decisionEnd = if decision > 0 then Round.decisionEnd(decision) else 0,
-		offers = offers(),
-		contract = {
-			hasCatInput = type(Round.catInput) == "function",
-			hasOpponent = state.opponent ~= nil,
-		},
 	}
 end
 
 local function execute(command)
 	if command.op == "new" then
 		state = Round.new(command.mode, command.opponent)
-		return snapshot()
+		tracker = Decisions.new()
+		questions = {}
+		local initial = snapshot()
+		initial.contract = { hasCatInput = type(Round.catInput) == "function", hasOpponent = state.opponent ~= nil }
+		initial.timing = { catInterval = Decisions.catInterval, reaction = Decisions.reaction }
+		return initial
 	end
 	assert(type(state) == "table", "bridge has no round; send op=new first")
-	if command.op == "step" then
+	if command.op == "collect" then
+		local batch = Decisions.collect(tracker, state)
+		questions = {}
+		for _, question in batch do
+			questions[question.id] = question
+		end
+		return { questions = batch }
+	elseif command.op == "schedule" then
+		local question = questions[command.id]
+		assert(question and table.find(question.actions, command.action), "unknown question or unavailable action")
+		questions[command.id] = nil
+		Decisions.schedule(tracker, state, question, command.action)
+		local inputs = tracker.pendingInputs
+		tracker.pendingInputs = {}
+		return { inputs = inputs }
+	elseif command.op == "step" then
+		questions = {}
 		Round.step(state, tonumber(command.dt) or 1 / 30, nil)
 	elseif command.op == "input" then
 		Round.input(state, command.seat, command.action, nil)

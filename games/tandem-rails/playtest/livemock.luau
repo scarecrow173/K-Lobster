@@ -3,14 +3,7 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 
-local roundToken = {}
-local configToken = {}
-local replicatedStorage = {
-	Shared = {
-		Round = roundToken,
-		GameConfig = configToken,
-	},
-}
+local replicatedStorage = { Shared = { Round = "../src/shared/Round", SeatDecisions = "../src/shared/SeatDecisions" } }
 local gameService = {}
 function gameService:GetService(name: string)
 	if name == "ReplicatedStorage" then
@@ -19,14 +12,8 @@ function gameService:GetService(name: string)
 	return nil
 end
 
-local function localRequire(target: unknown)
-	if target == roundToken then
-		return require("../src/shared/Round")
-	end
-	if target == configToken then
-		return require("../src/shared/GameConfig")
-	end
-	return require(target :: string)
+local function localRequire(target: string)
+	return require(target)
 end
 
 local source = fs.readFile("games/tandem-rails/src/server/LiveMatch.luau")
