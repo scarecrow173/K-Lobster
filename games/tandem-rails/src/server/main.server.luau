@@ -464,7 +464,10 @@ if RunService:IsStudio() then
 		end
 		assert(spectatorMatch == nil, "spectator round active")
 		if command == "input" then
-			assert(action and action ~= "WatchLive" and action ~= "WatchAI" and action ~= "ExitSpectator")
+			assert(
+				action and action ~= "WatchLive" and action ~= "WatchAI" and action ~= "ExitSpectator",
+				"test seats require a gameplay or lobby action"
+			)
 			handleInput(key, action)
 			return true
 		end

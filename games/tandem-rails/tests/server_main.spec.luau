@@ -258,22 +258,31 @@ end
 
 return function(test: Test)
 	test("Studio server seat shares human inputs, role visibility and lifecycle", function()
-		assert(not pcall(loadServerMain(false).seat, "run", "Rear", "claim"))
+		assert(
+			not pcall(loadServerMain(false).seat, "run", "Rear", "claim"),
+			"test bridge must be absent outside Studio"
+		)
 		local rig = loadServerMain(true)
 		local human = rig.addPlayer()
 		rig.input(human, "JoinRider")
 		rig.seat("run", "Rear", "claim")
-		assert(not pcall(rig.seat, "other", "Rear", "input", "JoinRider"))
+		assert(not pcall(rig.seat, "other", "Rear", "input", "JoinRider"), "another run cannot control this seat")
 		rig.seat("run", "Rear", "input", "JoinRider")
 		rig.input(human, "StartHybrid")
 		rig.pump(0.1)
 		local view = rig.seat("run", "Rear", "observe")
-		assert(view.role == "Rear" and view.elapsed > 0 and view.nextLane == nil)
+		assert(
+			view.role == "Rear" and view.elapsed > 0 and view.nextLane == nil,
+			"Rear sees its own running state without Front route cues"
+		)
 		rig.seat("run", "Rear", "input", "Right")
 		local rows = rig.readInputs()
-		assert(rows[#rows].role == "Rear" and rows[#rows].action == "Right")
+		assert(
+			rows[#rows].role == "Rear" and rows[#rows].action == "Right",
+			"server seat actions must reach the shared journal"
+		)
 		rig.seat("run", "Rear", "release")
-		assert(not pcall(rig.seat, "run", "Rear", "observe"))
+		assert(not pcall(rig.seat, "run", "Rear", "observe"), "released seats cannot observe")
 	end)
 	test("live spectator snapshots distinguish inference status from round status", function()
 		local rig = loadServerMain(true)
