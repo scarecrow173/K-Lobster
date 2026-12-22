@@ -116,7 +116,7 @@ class RoundDriver:
             raise RuntimeError(f"{role} observation lacks a finite elapsed time")
         age = max(0, state.get("snapshotAge") or 0)
         rtt = received - started
-        correction = age + max(0, rtt / 2)
+        correction = age + max(0, rtt / 2) if state.get("status") == "Running" else 0
         corrected = float(elapsed) + correction
         state = dict(state, elapsed=corrected)
         for key in self.countdowns:

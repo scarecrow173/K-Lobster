@@ -29,6 +29,24 @@ class JournalTest(unittest.TestCase):
                 self.assertFalse(await cat(view=view))
         asyncio.run(exercise())
 
+    def test_only_running_clock_is_extrapolated(self):
+        async def observe(status):
+            async def execute(client, code):
+                return json.dumps({"states": {"game": dict(status=status, elapsed=30.5,
+                                                          snapshotAge=0.5, remaining=2)}})
+            driver = SimpleNamespace(clients={"Front": "client"}, execute=execute,
+                                     state_key="game", countdowns=("remaining",))
+            return await RoundDriver.observe_one(driver, "Front")
+
+        for status in ("Failed", "Clear", "Choosing", "Running"):
+            state, elapsed, _ = asyncio.run(observe(status))
+            self.assertEqual(state["elapsed"], elapsed)
+            if status == "Running":
+                self.assertGreaterEqual(elapsed, 31)
+                self.assertLessEqual(state["remaining"], 1.5)
+            else:
+                self.assertEqual((30.5, 2), (elapsed, state["remaining"]))
+
     def test_server_order_includes_non_agent_seats(self):
         entries = [{"sequence": 1, "elapsed": 1, "role": "Front", "action": "Jump"},
                    {"sequence": 2, "elapsed": 1, "role": "Rear", "action": "Left"}]
