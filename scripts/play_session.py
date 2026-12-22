@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from play_contract import read
+from play_experience import normalize_mode, uses_memory
 from play_observers import OBSERVER_NAMES, observe, write_json
 
 
@@ -14,6 +15,10 @@ class Seat:
     controller: str
     persona: str | None = None
     host: str | None = None
+    experience: str = "none"
+
+    def __post_init__(self):
+        object.__setattr__(self, "experience", normalize_mode(self.experience))
 
 
 @dataclass(frozen=True)
@@ -25,12 +30,19 @@ class SessionConfig:
     brain: str | None = None
     decision: str | None = None
     observation: str | None = None
-    experience: bool = False
+    experience: str = "none"
     recording: str | None = None
+
+    def __post_init__(self):
+        object.__setattr__(self, "experience", normalize_mode(self.experience))
 
     @property
     def controllers(self):
         return {role: seat.controller for role, seat in self.seats.items()}
+
+    @property
+    def seat_experiences(self):
+        return {role: seat.experience for role, seat in self.seats.items() if seat.controller == "agent"}
 
     @classmethod
     def parse(cls, data):
@@ -43,10 +55,11 @@ class SessionConfig:
         if runtime not in ("studio", "lune"):
             raise ValueError("runtime must be studio or lune")
         seats = {}
+        experience_overrides = {}
         if not isinstance(data.get("seats"), dict) or not data["seats"]:
             raise ValueError("provide a non-empty seats object")
         for role, spec in data["seats"].items():
-            fields(spec, {"controller", "persona", "host"})
+            fields(spec, {"controller", "persona", "host", "experience"})
             controller, persona = spec.get("controller"), spec.get("persona")
             if controller not in ("agent", "human", "cpu", "fixed-policy", "recorded"):
                 raise ValueError(f"{role}: unknown controller")
@@ -65,7 +78,11 @@ class SessionConfig:
             host = spec.get("host", hosts[0])
             if host not in hosts:
                 raise ValueError(f"{role}: {controller} in {runtime} requires host in {hosts}")
-            seats[role] = Seat(controller, persona, host)
+            override = normalize_mode(spec["experience"]) if "experience" in spec else None
+            if override is not None and controller != "agent" and uses_memory(override):
+                raise ValueError(f"{role}: experience requires an agent controller")
+            experience_overrides[role] = override
+            seats[role] = Seat(controller, persona, host, override or "none")
         controllers = [s.controller for s in seats.values()]
         ai = data.get("agent", {})
         fields(ai, {"brain", "decision", "observation", "experience"})
@@ -95,9 +112,13 @@ class SessionConfig:
         recording = data.get("recording")
         if ("recorded" in controllers) != bool(recording) or (recording is not None and not isinstance(recording, str)):
             raise ValueError("supply a recording path only for recorded seats")
-        experience = ai.get("experience", False)
-        if type(experience) is not bool or (experience and brain != "local"):
-            raise ValueError("experience must be boolean and requires local agents")
+        experience = normalize_mode(ai.get("experience", False))
+        seats = {role: Seat(seat.controller, seat.persona, seat.host,
+                            experience_overrides[role] if experience_overrides[role] is not None
+                            else experience if seat.controller == "agent" else "none")
+                 for role, seat in seats.items()}
+        if observation == "visual" and any(uses_memory(seat.experience) for seat in seats.values()):
+            raise ValueError("experience requires data observations")
         return cls(runtime, clock, seats, tuple(observers), brain, decision, observation, experience, recording)
 
     def configure(self, args):
@@ -107,6 +128,7 @@ class SessionConfig:
         args.decision = "choice" if self.decision == "hierarchical" else self.decision
         args.observation = ("image" if self.decision == "direct" else "mixed") if self.observation == "visual" else "data"
         args.experience = self.experience
+        args.seat_experiences = self.seat_experiences
         args.session_config = self
 
 
@@ -141,6 +163,7 @@ class PlaySession:
         with observe(folder.parent.name, root, trial, self.config.observers) as finish:
             result = self.exchange(folder / "agent.luau", trial, act)
             finish(result)
+            result.pop("acceptedInputs", None)
         if "metrics" in self.config.observers:
             write_json(root / "metrics.json", {k: v for k, v in result.items() if type(v) in (bool, int, float)})
         return result

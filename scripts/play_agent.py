@@ -148,7 +148,7 @@ def seat(trial, role):
                 reaction=trial["players"][role]["reaction"] + trial["offset"], mode=trial["variant"])
 
 
-def experience_enabled(args):
+def experience_request(args):
     if getattr(args, 'scenario', None):
         for var in ('KL_EXPERIENCE', 'KL_MANUAL', 'KL_READING', 'KL_ATTENTION_LOSS', 'KL_MOTOR_LOSS', 'KL_LOSS_SEED'):
             if var in os.environ:
@@ -157,20 +157,38 @@ def experience_enabled(args):
             raise ValueError('--scenario requires the local-direct preset')
         if args.baseline or args.resume_from or args.defer_assessment:
             raise ValueError('--scenario does not support baseline, resume or deferred assessment')
-        return True
-    if not getattr(args, "experience", os.environ.get("KL_EXPERIENCE") == "1"):
-        return False
-    if getattr(args, "preset", None) not in (None, "local-direct", "local-hierarchical"):
-        raise ValueError("KL_EXPERIENCE supports only the local direct or hierarchical presets")
-    if args.brain != "local" or args.observation != "data" or args.decision not in ("direct", "choice"):
-        raise ValueError("KL_EXPERIENCE requires local brain, data observations and direct or choice decisions")
+        return "persistent", None
+    configured = getattr(args, "experience", None)
+    if configured is None:
+        configured = os.environ.get("KL_EXPERIENCE") == "1"
+    default = play_experience.normalize_mode(configured)
+    overrides = getattr(args, "seat_experiences", None)
+    if overrides is not None:
+        if not isinstance(overrides, dict) or not all(isinstance(role, str) for role in overrides):
+            raise ValueError("seat experience overrides expect role names")
+        overrides = {role: play_experience.normalize_mode(mode) for role, mode in overrides.items()}
+    enabled = play_experience.uses_memory(default) or any(play_experience.uses_memory(mode) for mode in (overrides or {}).values())
+    if not enabled:
+        return default, overrides
+    if args.brain not in ("local", "worker") or args.observation != "data" or args.decision not in ("direct", "choice"):
+        raise ValueError("experience requires a local or Worker brain, data observations and direct or choice decisions")
     if args.decision == "direct" and args.clock != "paused":
-        raise ValueError("KL_EXPERIENCE requires a paused clock for direct decisions")
+        raise ValueError("experience requires a paused clock for direct decisions")
     if args.decision == "choice" and args.clock not in ("paused", "realtime"):
-        raise ValueError("KL_EXPERIENCE requires a paused or realtime clock for choice decisions")
+        raise ValueError("experience requires a paused or realtime clock for choice decisions")
     if args.baseline or args.resume_from or args.defer_assessment:
-        raise ValueError("KL_EXPERIENCE does not support baseline, resume or deferred assessment")
-    return True
+        raise ValueError("experience does not support baseline, resume or deferred assessment")
+    return default, overrides
+
+
+def experience_modes(args, roles):
+    default, overrides = experience_request(args)
+    return play_experience.parse_modes(default, roles, overrides)
+
+
+def experience_enabled(args):
+    default, overrides = experience_request(args)
+    return play_experience.uses_memory(default) or any(play_experience.uses_memory(mode) for mode in (overrides or {}).values())
 
 
 def copy_seat_experience(memory):
@@ -186,7 +204,9 @@ def copy_seat_experience(memory):
 
 def experience_prepare(experiences, snapshots):
     def prepare(role, perceived):
-        memory = experiences[role]
+        memory = experiences.get(role)
+        if memory is None:
+            return None
         snapshots[role] = memory.snapshot()
         if perceived is None:
             return None
@@ -326,16 +346,18 @@ def run_agent(args, folder, trial, out, exchange):
 
 
 def run_session(args, folder, trial, out, exchange, stack, experience_round=1, experience_seed=None, practice=None):
-    experience = experience_enabled(args)
+    experience_default, _ = experience_request(args)
+    modes = experience_modes(args, trial["team"])
+    experience = any(play_experience.uses_memory(mode) for mode in modes.values())
     config_session = getattr(args, "session_config", None)
     if config_session is None:
         studio = getattr(exchange, "driver", None) in ("agent-studio", "agent-live")
         config_session = SessionConfig(
             "studio" if studio else "lune", args.clock,
-            {role: Seat("agent", persona) for role, persona in trial["team"].items()},
+            {role: Seat("agent", persona, experience=modes[role]) for role, persona in trial["team"].items()},
             ("assessment", "spectator") if studio else ("assessment",), args.brain,
             "hierarchical" if args.decision == "choice" else "direct",
-            "data" if args.observation == "data" else "visual", experience)
+            "data" if args.observation == "data" else "visual", experience_default)
     session = PlaySession(config_session, exchange)
     root = out / "agent" / trial["id"]
     rules = (folder / "agent.txt").read_text(encoding="utf-8")
@@ -488,7 +510,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                                     seats=seats_spec, prior=rules_by_role,
                                     practiceModel='synthetic practice, not measured skill')
     if experience:
-        identity["experience"] = dict(enabled=True, round=experience_round, maxRounds=play_experience.MAX_ROUNDS,
+        identity["experience"] = dict(enabled=True, modes=modes, round=experience_round, maxRounds=play_experience.MAX_ROUNDS,
                                       episodeLimit=play_experience.EPISODE_LIMIT, carried=experience_seed is not None)
     config = play_contract.read(folder / "config.json")
     game = {name: hashlib.sha256((folder / name).read_bytes()).hexdigest()
@@ -540,7 +562,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                   "recent outcomes and partner cues. Two short English noun phrases only. "
                   "Do not give tactical instructions or name any button or action. "
                   "A separate model handles execution. Return JSON objective and priorities.\n" + seat_rules(role))
-        if experiences:
+        if role in experiences:
             data['experience'] = (submitted_snapshots[role] if role in submitted_snapshots
                                   else experiences[role].snapshot())
         result = models[role].ask(prompt, data, obj(objective=TEXT, priorities=TEXT), 256)
@@ -593,7 +615,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
             if any(len(histories[r]) < len(rows) for r, rows in prefix.items()):
                 raise ValueError("cannot restore: seat order changed")
             memory = None
-            if experiences and not choice:
+            if role in experiences and not choice:
                 seat_memory = experiences[role]
                 revision = seat_memory.prepare(request)
                 if revision:
@@ -622,7 +644,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                         simulatedReactionSeconds=request['budget'], infrastructureDeadlineMiss=None,
                         priorExecutions=prior, effectiveMotorLoss=effective)
         history.append(turn)
-        if experiences:
+        if role in experiences:
             experiences[role].record(turn)
         with (root / f"{role}.jsonl").open("a", encoding="utf-8") as stream:
             print(json.dumps(turn, ensure_ascii=False), file=stream)
@@ -660,8 +682,11 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
         seeds = experience_seed or {}
         if set(seeds) - set(histories):
             raise ValueError("carried experience has an unknown seat")
+        memory_roles = {role for role, mode in modes.items() if play_experience.uses_memory(mode)}
+        if set(seeds) - memory_roles:
+            raise ValueError("carried experience requires a memory-enabled seat")
         experiences = {role: play_experience.SeatExperience(models[role], seat_rules(role), seat(trial, role), seeds.get(role))
-                       for role in histories}
+                       for role in memory_roles}
         if experience_seed is not None:
             write(root / "experience.seed.json", seeds)
     if not (root / "result.json").exists():
@@ -727,14 +752,16 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
     outcome["shared"] = [e for e in result["events"] if e["role"] == "team"]
     continuation = None
     if experiences:
-        decisions = {role: experiences[role].finish(outcome) for role in histories}
-        retry = all(item["choice"] == "retry" for item in decisions.values())
+        decisions = {role: memory.finish(outcome) for role, memory in experiences.items()}
+        kind = play_experience.continuation(modes, decisions)
+        retry = kind is not None
         capped = experience_round >= play_experience.MAX_ROUNDS
         experience_record = dict(round=experience_round, outcome=outcome, decisions=decisions,
-                                 retry=retry, capped=capped,
-                                 memories={role: experiences[role].snapshot() for role in histories})
+                                 retry=retry, capped=capped, modes=modes, continuation=kind,
+                                 memories={role: memory.snapshot() for role, memory in experiences.items()})
         if retry and not capped:
-            carried = {role: experiences[role].carried(outcome, decisions[role]) for role in histories}
+            carried = {role: experiences[role].carried(outcome, decisions[role])
+                       for role in play_experience.carried_roles(modes, kind)}
             child_out = out / "experience" / f"round-{experience_round + 1}"
             continuation = (experience_round + 1, child_out, carried)
             experience_record["carried"] = carried

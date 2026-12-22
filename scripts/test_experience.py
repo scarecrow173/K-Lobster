@@ -3,7 +3,7 @@ import json
 import os
 import tempfile
 import unittest
-from contextlib import ExitStack, redirect_stdout
+from contextlib import ExitStack, nullcontext, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -13,6 +13,7 @@ import copy
 import play_agent
 import play_choice
 import play_experience
+from play_session import SessionConfig
 
 
 SCENARIOS = {
@@ -75,20 +76,20 @@ def request(role, event="track", lives=5, ping=None, at=1.0):
 
 
 class ExperienceTest(unittest.TestCase):
-    def test_gate_requires_opt_in_local_direct_paused_and_no_resume_layers(self):
+    def test_gate_requires_opt_in_data_decisions_and_no_resume_layers(self):
         args = self.agent_args()
         with patch.dict(os.environ, {"KL_EXPERIENCE": "0"}):
             self.assertFalse(play_agent.experience_enabled(args))
         with patch.dict(os.environ, {"KL_EXPERIENCE": "1"}):
             self.assertTrue(play_agent.experience_enabled(args))
             for accepted in (dict(preset="local-hierarchical", decision="choice", clock="realtime"),
+                             dict(preset="worker-direct", brain="worker"),
+                             dict(preset="worker-hierarchical", brain="worker", decision="choice", clock="realtime"),
                              dict(preset=None, decision="choice"),
                              dict(preset=None, decision="choice", clock="realtime")):
                 with self.subTest(accepted=accepted):
                     self.assertTrue(play_agent.experience_enabled(self.agent_args(**accepted)))
             rejected = [
-                dict(preset="worker-direct"),
-                dict(preset=None, brain="worker"),
                 dict(preset=None, clock="realtime"),
                 dict(preset=None, decision="choice", clock="fixed"),
                 dict(preset=None, observation="image"),
@@ -101,6 +102,52 @@ class ExperienceTest(unittest.TestCase):
                     bad = self.agent_args(**changes)
                     with self.assertRaises(ValueError):
                         play_agent.experience_enabled(bad)
+
+    def test_session_config_normalizes_experience_modes_for_agent_seats(self):
+        base = {
+            "runtime": "lune", "clock": "paused",
+            "seats": {
+                "Front": {"controller": "agent"},
+                "Rear": {"controller": "agent", "experience": "session"},
+                "Cat": {"controller": "cpu"},
+            },
+            "agent": {"brain": "worker", "decision": "direct", "observation": "data", "experience": "fork"},
+        }
+        config = SessionConfig.parse(base)
+        self.assertEqual("fork", config.experience)
+        self.assertEqual({"Front": "fork", "Rear": "session"}, config.seat_experiences)
+        self.assertEqual("none", config.seats["Cat"].experience)
+        args = SimpleNamespace()
+        config.configure(args)
+        self.assertEqual("fork", args.experience)
+        self.assertEqual({"Front": "fork", "Rear": "session"}, args.seat_experiences)
+
+        for mode in play_experience.EXPERIENCE_MODES:
+            for brain in ("local", "worker"):
+                with self.subTest(mode=mode, brain=brain):
+                    data = copy.deepcopy(base)
+                    data["agent"]["experience"] = mode
+                    data["agent"]["brain"] = brain
+                    self.assertEqual(mode, SessionConfig.parse(data).experience)
+        legacy = copy.deepcopy(base)
+        legacy["agent"]["experience"] = True
+        self.assertEqual("persistent", SessionConfig.parse(legacy).experience)
+
+    def test_session_config_rejects_invalid_experience_scope(self):
+        base = {
+            "runtime": "lune", "clock": "paused",
+            "seats": {"Front": {"controller": "agent"}, "Cat": {"controller": "cpu"}},
+            "agent": {"brain": "local", "decision": "direct", "observation": "data", "experience": "session"},
+        }
+        for change in (
+                lambda data: data["agent"].update(experience="forever"),
+                lambda data: data["seats"]["Cat"].update(experience="session"),
+                lambda data: data["agent"].update(observation="visual")):
+            with self.subTest(change=change):
+                data = copy.deepcopy(base)
+                change(data)
+                with self.assertRaises(ValueError):
+                    SessionConfig.parse(data)
 
     def test_revision_uses_previous_state_and_bounded_own_episodes(self):
         model = FakeModel()
@@ -188,6 +235,74 @@ class ExperienceTest(unittest.TestCase):
             self.assertFalse(record["retry"])
             self.assertFalse((out / "experience" / "round-2").exists())
 
+    def test_session_experience_stays_inside_one_round(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out, model, exchanges = self.run_fake_session(temp, retry="retry", experience_mode="session")
+            self.assertEqual(1, len(exchanges))
+            root = out / "agent" / "trial"
+            record = json.loads((root / "experience.json").read_text(encoding="utf-8"))
+            self.assertFalse(record["retry"])
+            self.assertIsNone(record["continuation"])
+            self.assertEqual({"Front": "session", "Rear": "session"}, record["modes"])
+            self.assertNotIn("carried", record)
+            self.assertFalse((out / "experience" / "round-2").exists())
+            logged_turn = json.loads((root / "Front.jsonl").read_text(encoding="utf-8").splitlines()[0])
+            self.assertIn("belief", logged_turn["experience"])
+            self.assertGreater(model.revisions, 0)
+
+    def test_none_experience_leaves_agent_turns_stateless(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out, model, exchanges = self.run_fake_session(temp, retry="retry", experience_mode="none")
+            self.assertEqual(1, len(exchanges))
+            root = out / "agent" / "trial"
+            self.assertFalse((root / "experience.json").exists())
+            logged_turn = json.loads((root / "Front.jsonl").read_text(encoding="utf-8").splitlines()[0])
+            self.assertNotIn("experience", logged_turn)
+            self.assertEqual(0, model.revisions)
+
+    def test_fork_experience_branches_even_when_seats_leave(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out, _, exchanges = self.run_fake_session(temp, retry="leave", experience_mode="fork")
+            self.assertEqual(2, len(exchanges))
+            first_root = out / "agent" / "trial"
+            second_root = out / "experience" / "round-2" / "agent" / "trial"
+            first = json.loads((first_root / "experience.json").read_text(encoding="utf-8"))
+            self.assertTrue(first["retry"])
+            self.assertEqual("fork", first["continuation"])
+            self.assertEqual({"Front", "Rear"}, set(first["carried"]))
+            self.assertTrue(all(item["choice"] == "leave" for item in first["decisions"].values()))
+            seed = json.loads((second_root / "experience.seed.json").read_text(encoding="utf-8"))
+            self.assertEqual("outcome", seed["Rear"]["episodes"][-1]["event"])
+            self.assertFalse((out / "experience" / "round-3").exists())
+
+    def test_seat_overrides_can_exclude_one_agent(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out, _, _ = self.run_fake_session(
+                temp, retry="retry", experience_mode="none", seat_experiences={"Front": "session"})
+            root = out / "agent" / "trial"
+            record = json.loads((root / "experience.json").read_text(encoding="utf-8"))
+            self.assertEqual({"Front": "session", "Rear": "none"}, record["modes"])
+            self.assertEqual(["Front"], list(record["memories"]))
+            front = json.loads((root / "Front.jsonl").read_text(encoding="utf-8").splitlines()[0])
+            rear = json.loads((root / "Rear.jsonl").read_text(encoding="utf-8").splitlines()[0])
+            self.assertIn("experience", front)
+            self.assertNotIn("experience", rear)
+            self.assertFalse((root / "Rear.experience.jsonl").exists())
+
+    def test_play_session_config_drives_worker_experience(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out, model, exchanges = self.run_fake_session(
+                temp, retry="leave", brain="worker", session_experience="session")
+            self.assertEqual(1, len(exchanges))
+            root = out / "agent" / "trial"
+            session = json.loads((root / "session.json").read_text(encoding="utf-8"))
+            self.assertEqual("session", session["experience"])
+            self.assertEqual({"Front": "session", "Rear": "session"},
+                             {role: seat["experience"] for role, seat in session["seats"].items()})
+            logged_turn = json.loads((root / "Front.jsonl").read_text(encoding="utf-8").splitlines()[0])
+            self.assertIn("belief", logged_turn["experience"])
+            self.assertGreater(model.revisions, 0)
+
     @staticmethod
     def agent_args(**changes):
         values = dict(port=1, model="fake", brain="local", decision="direct", clock="paused",
@@ -199,7 +314,8 @@ class ExperienceTest(unittest.TestCase):
         return SimpleNamespace(**values)
 
     def run_fake_session(self, temp, retry, decision="direct", clock="paused", env=None,
-                         actions=None, scenario=None, experience_env=True, scenarios_doc=None):
+                         actions=None, scenario=None, experience_env=True, scenarios_doc=None,
+                         brain="local", experience_mode=None, seat_experiences=None, session_experience=None):
         root = Path(temp)
         folder = root / "playtest"
         folder.mkdir()
@@ -236,12 +352,50 @@ class ExperienceTest(unittest.TestCase):
         def fake_classify(port, rules, strategy, req):
             return {action: 1.0 / len(req["actions"]) for action in req["actions"]}
 
-        args = self.agent_args(decision=decision, clock=clock, scenario=scenario,
-                               preset="local-direct" if decision == "direct" else None)
+        changes = dict(decision=decision, clock=clock, scenario=scenario, brain=brain,
+                       preset="local-direct" if decision == "direct" else None)
+        if experience_mode is not None:
+            changes["experience"] = experience_mode
+        if seat_experiences is not None:
+            changes["seat_experiences"] = seat_experiences
+        args = self.agent_args(**changes)
+        if session_experience is not None:
+            settings = {
+                "runtime": "lune", "clock": clock,
+                "seats": {"Front": {"controller": "agent"}, "Rear": {"controller": "agent"}},
+                "agent": {
+                    "brain": brain,
+                    "decision": "hierarchical" if decision == "choice" else "direct",
+                    "observation": "data", "experience": session_experience,
+                },
+                "observers": ["assessment"],
+            }
+            SessionConfig.parse(settings).configure(args)
         environment = {"KL_EXPERIENCE": "1"} if experience_env else {}
         environment.update(env or {})
+        mailbox_patch = nullcontext()
+        if brain == "worker":
+            class FakeMailbox:
+                def __init__(self, path):
+                    self.path = path
+                    path.mkdir(parents=True, exist_ok=True)
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, exc_type, exc, tb):
+                    return None
+
+                def ask(self, system, data, schema, limit, temperature=0, *, cancelled=None):
+                    return model.ask(system, data, schema, limit, temperature)
+
+                def close(self, failed=False):
+                    return None
+
+            mailbox_patch = patch.object(play_agent.play_worker, "Mailbox", FakeMailbox)
         with patch.dict(os.environ, environment), \
                 patch.object(play_agent, "LocalModel", lambda port, name: model), \
+                mailbox_patch, \
                 patch.object(play_choice, "classify", fake_classify), \
                 redirect_stdout(io.StringIO()):
             with ExitStack() as stack:
