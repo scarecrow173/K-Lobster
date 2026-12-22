@@ -1,0 +1,10 @@
+{
+  "runtime": "studio",
+  "clock": "realtime",
+  "seats": {
+    "Front": {"controller": "fixed-policy", "host": "lune"},
+    "Rear": {"controller": "cpu"},
+    "Cat": {"controller": "cpu"}
+  },
+  "observers": ["input-recording", "metrics"]
+}
