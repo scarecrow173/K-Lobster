@@ -15,10 +15,15 @@ mise run playtest:studio -- list
 uv run games/tandem-rails/playtest/live_driver.py --studio-id <ID>
 ```
 
+`L` と通常対戦の `studio-agent` は同じ `play_agent.run_session` でペルソナ、戦略、経験、試合後の評価を扱う。
+既定は `--trial 10 --cat-persona cat-regular`。試合のモードと猫の種類は Studio のロビーから取得する。
+`KL_EXPERIENCE=1` を指定した場合、全席が再挑戦を選ぶと次の試合を待つ。ソロ観戦では同じ条件で `L` を押し直す。
+結果は `captures/playtest/tandem-rails/live-<番号>/agent/` に残る。
+
 既定の `local-hierarchical` は3席の初期方針が揃うまで最初の質問で待つ。
 以後は各席の方針を非同期に更新し、`build/deciders/d3-lite` の D3-Lite が操作を選ぶ。
 上位モデルの応答中も試合は進む。期限は前席220ms、後席240ms、猫200ms。
-`expired` はサーバー側の失効で、`decision` と同じ質問IDを二重に数えない。
+`result.json` の `expired` はサーバー側の失効ID。`transportRejected` と重複し得るため足し合わせない。
 `accepted` は入力予約の受付を示し、攻撃の成功や命中を意味しない。
 従来の判断ごとに停止する方式は `--preset local-direct` で選ぶ。
 
@@ -31,7 +36,7 @@ Worker 版は `--preset worker-hierarchical --workers build/live01` を追加す
 
 ## 通常対戦の4クライアント評価
 
-観戦用の LiveMatch とは別に、通常対戦の Front、Rear、Cat を実クライアント経由で3席の AI が操作できる。
+通常対戦では Front、Rear、Cat を実クライアント経由で操作する。[観戦専用対戦との違い](playtest-execution.md)を確認してから比較する。
 Studio で4人のマルチプレイヤーテストを開始し、`mise run playtest:studio -- list` で Server を除く4つの Client ID を確かめ、Front、Rear、Cat、Spectator の順に渡す。
 席への参加、猫の種類の選択、Hybrid の開始、結果画面からロビーへの復帰はドライバが行う。
 
