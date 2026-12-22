@@ -44,14 +44,16 @@ return function(trial)
 	local bothCpu = cpuFront and cpuRear
 	local cpuBot = if cpuFront then "Front" elseif cpuRear then "Rear" else nil
 
+	state.recordInput = function(_, seat, action)
+		record(seat, "input", action)
+	end
+
 	local function input(seat, action)
 		if seat == "Cat" then
 			Round.catInput(state, action)
 		else
 			Round.input(state, seat, action, cpuBot)
 		end
-
-		record(seat, "input", action)
 	end
 
 	local agentRoles = {}

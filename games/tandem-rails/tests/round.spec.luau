@@ -46,7 +46,7 @@ return function(test: Test)
 			Round.input(replay, entry.role :: Round.Role, entry.action, nil)
 		end
 		stepUntil(replay, source.elapsed, nil)
-		assert(replay.status == source.status and replay.score == source.score, "replay outcome changed")
+		assert(replay.status == source.status and Round.score(replay) == Round.score(source), "replay outcome changed")
 		assert(replay.lives == source.lives and replay.coins == source.coins, "replay rewards changed")
 	end)
 
