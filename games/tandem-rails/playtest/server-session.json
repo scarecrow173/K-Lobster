@@ -1,0 +1,27 @@
+{
+  "runtime": "studio",
+  "clock": "realtime",
+  "seats": {
+    "Front": {
+      "persona": "novice-child",
+      "host": "studio-server",
+      "controller": "agent"
+    },
+    "Rear": {
+      "controller": "agent",
+      "host": "studio-server",
+      "persona": "regular-adult"
+    },
+    "Cat": {
+      "controller": "cpu"
+    }
+  },
+  "agent": {
+    "brain": "local",
+    "decision": "hierarchical"
+  },
+  "observers": [
+    "input-recording",
+    "metrics"
+  ]
+}

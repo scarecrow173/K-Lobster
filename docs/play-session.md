@@ -21,7 +21,7 @@ mise run playtest -- session tandem-rails studio-a --variant Hybrid --trial 10 -
 mise run playtest -- session tandem-rails host-a --variant Hybrid --trial 10 --session games/tandem-rails/playtest/studio-host-session.json --clients FRONT --studio-server SERVER
 ```
 
-`fixed-session.json` は推論不要。`mixed-session.json` は前席だけがローカルモデルを使う。`studio-session.json` は通常対戦で3席のAIが経験を引き継ぐ。`--clients` はCPU以外の席を Front、Rear、Cat の順に並べ、観戦する場合だけ最後に観戦用Clientを加える。人間の席は手動で参加し、人間が前席なら手動で開始する。
+`fixed-session.json` は推論不要。`mixed-session.json` は前席だけがローカルモデルを使う。`studio-session.json` は通常対戦で3席のAIが経験を引き継ぐ。`--clients` はCPUとサーバー直結のAIを除いた席を Front、Rear、Cat の順に並べ、観戦する場合だけ最後に観戦用Clientを加える。人間の席は手動で参加し、人間が前席なら手動で開始する。
 
 | 選択項目 | 対応条件 |
 |---|---|
@@ -37,9 +37,20 @@ mise run playtest -- session tandem-rails host-a --variant Hybrid --trial 10 --s
 
 ## 席の実行先
 
-`runtime` は試合全体の時計と状態を持つ。Studio の `seats.<役割>.host` は人間が `studio-client`、CPU が `studio-server`、記録再生が `external`。固定操作は `studio-client` または `lune`、AI は `external` または `lune` を選ぶ。先に書いた値が既定値。
+`runtime` は試合全体の時計と状態を持つ。Studio の `seats.<役割>.host` は人間が `studio-client`、CPU が `studio-server`、記録再生が `external`。固定操作は `studio-client` または `lune`、AI は `external`、`lune`、`studio-server` のいずれか を選ぶ。先に書いた値が既定値。
 
 `studio-host-session.json` では前席の固定操作を Lune で実行し、後席を Studio の CPU が担当する。Lune は別の試合を進めない。AI席の Lune はモデルが選んだ操作を自席の入力列に変換・検査し、推論は外部モデルが行う。どちらも観測と入力には専用の Studio Client が必要。人間と組むときは Front を `{"controller":"human"}`、Rear を `{"controller":"agent","host":"lune"}` にし、前席の人が試合を開始する。
+
+## 人間が参加する場合とAI専用Clientを省く場合
+
+```sh
+mise run playtest -- session tandem-rails human-a --variant Hybrid --trial 10 --session games/tandem-rails/playtest/human-session.json --studio-server SERVER --clients FRONT REAR
+mise run playtest -- session tandem-rails server-a --variant Hybrid --trial 10 --session games/tandem-rails/playtest/server-session.json --studio-server SERVER
+```
+
+前者は前席で J を押し、後席AIの接続後に `Front ready` と表示されたら 5 で開始する。後者は前後席とも `host` が `studio-server` のデータ観測AI。Studio の Play でサーバーを指定し、開いている Client は観戦のままにできる。人間と組むときは前者の後席の `host` を `studio-server` にして `--clients FRONT` だけを渡す。
+
+サーバー直結では外部モデルが判断し、Studio の通常ロビーで確保した席に入力する。自席の情報をサーバーから直接読むため、クライアントへの通信遅延や表示の評価には使えない。実画面の観測には席専用の Client が必要。強制終了で席を解放できなかった場合は Studio のテストを停止して再開する。
 
 ## 実画面と経験の選び方
 
