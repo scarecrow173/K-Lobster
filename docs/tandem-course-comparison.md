@@ -15,9 +15,35 @@ mise run playtest:studio -- list
 uv run games/tandem-rails/playtest/live_driver.py --studio-id <ID>
 ```
 
-ドライバが各席の公開情報を受け取り、モデルの回答をサーバーに返す。回答を待つ間はゲーム時計が止まる。
-ドライバを止めても固定 BOT には切り替わらない。再接続は同じコマンドで行う。試合終了後は次の試合ごとに再起動する。
+既定の `local-hierarchical` は3席の初期方針が揃うまで最初の質問で待つ。
+以後は各席の方針を非同期に更新し、`build/deciders/d3-lite` の D3-Lite が操作を選ぶ。
+上位モデルの応答中も試合は進む。期限は前席220ms、後席240ms、猫200ms。
+`expired` はサーバー側の失効で、`decision` と同じ質問IDを二重に数えない。
+`accepted` は入力予約の受付を示し、攻撃の成功や命中を意味しない。
+従来の判断ごとに停止する方式は `--preset local-direct` で選ぶ。
+
+Worker 版は `--preset worker-hierarchical --workers build/live01` を追加する。
+新規ディレクトリ内の Front、Rear、Cat それぞれの `spec.md` を別々の Orca Worker に渡す。
+上位判断は各席の Worker が担当し、操作には同じローカルの D3-Lite を使う。
+各試合でドライバを起動し直し、Worker 用ディレクトリも新しい名前にする。
+切断しても固定 BOT には切り替わらない。実時間モードでは未回答の入力が失効する。
 プレイヤー同士の試合では、ロビーの `V` で操作席を離れて観戦する。
+
+## 通常対戦の4クライアント評価
+
+観戦用の LiveMatch とは別に、通常対戦の Front、Rear、Cat を実クライアント経由で3席の AI が操作できる。
+Studio で4人のマルチプレイヤーテストを開始し、`mise run playtest:studio -- list` で Server を除く4つの Client ID を確かめ、Front、Rear、Cat、Spectator の順に渡す。
+席への参加、猫の種類の選択、Hybrid の開始、結果画面からロビーへの復帰はドライバが行う。
+
+```sh
+mise run playtest:studio -- start <edit-id> tandem-rails 4
+mise run playtest -- studio-agent tandem-rails <run> --variant Hybrid --trial 10 --preset local-hierarchical --clients <front-id> <rear-id> <cat-id> <spectator-id>
+```
+
+既定の猫は HybridCat で、ペルソナは `cat-regular`。
+`--opponent Attacker|Chaser|Director|HybridCat` と `--cat-persona <id>` で変えられる。
+結果は `captures/playtest/tandem-rails/<run>/agent/<trial-id>/` に通常の agent と同じ形式で保存される。
+この経路は開発用で、実際のネットワーク遅延や人間の画面認識を測るものではない。
 
 ## 猫と交代制
 
