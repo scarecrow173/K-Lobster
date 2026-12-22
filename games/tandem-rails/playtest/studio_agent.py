@@ -4,14 +4,21 @@ import runpy
 import time
 from pathlib import Path
 
-from play_studio_agent import RoundDriver, finite
+from play_studio_agent import INPUT_CONTROLLERS, RoundDriver, finite
 
 _seats = runpy.run_path(str(Path(__file__).with_name('seat_protocol.py')))
 
 
+def validate_controllers(controllers, runtime):
+    if controllers.get("Cat") == "fixed-policy":
+        raise ValueError("Cat uses cpu instead of fixed-policy")
+    if runtime == "studio" and ("Cat" not in controllers or any(controllers[r] == "cpu" for r in ("Front", "Rear"))):
+        raise ValueError("Studio needs two rider clients and an explicit Cat controller")
+
+
 def add_arguments(parser):
     parser.add_argument('--cat-persona', default='cat-regular')
-    parser.add_argument('--opponent', default='HybridCat', choices=('Attacker', 'Chaser', 'Director', 'HybridCat'))
+    parser.add_argument('--opponent', default='HybridCat', choices=('CPU', 'Attacker', 'Chaser', 'Director', 'HybridCat'))
 
 
 def prepare_trial(args, folder, trial, read):
@@ -27,7 +34,10 @@ def prepare_trial(args, folder, trial, read):
     trial["team"]["Cat"] = persona
     trial["players"]["Cat"] = profile
     trial["id"] += f"-cat-{persona}"
-    trial['opponent'] = args.opponent
+    session = getattr(args, "session_config", None)
+    trial['opponent'] = 'CPU' if session and session.controllers.get("Cat") == "cpu" else args.opponent
+    if trial['opponent'] == 'CPU' and not (session and session.controllers.get("Cat") == "cpu"):
+        raise ValueError("CPU opponent requires a CPU seat")
 
 
 SeatTracker = _seats['SeatTracker']
@@ -48,50 +58,131 @@ class Driver(RoundDriver):
         self.last_segment = None
         self.last_preference = ""
 
+    def seat_order(self):
+        outer = getattr(self, 'outer', None)
+        return tuple(getattr(outer, 'participant_roles', ('Front', 'Rear', 'Cat')))
+
+    def logical_roles(self):
+        return list(getattr(self, 'roles', self.roles))
+
+    def client_map(self):
+        return getattr(self, 'clients', {role: role for role in self.logical_roles()})
+
+    def controller(self, role):
+        outer = getattr(self, 'outer', None)
+        if outer is None:
+            return 'agent'
+        return outer.controllers.get(role)
+
+    def has_client(self, role):
+        return role in self.client_map()
+
+    def automated(self, role):
+        return self.has_client(role) and self.controller(role) in INPUT_CONTROLLERS
+
+    def input_operator(self):
+        for controller in ('agent', 'recorded'):
+            for role in self.seat_order():
+                if self.controller(role) == controller and self.has_client(role):
+                    return role
+        return None
+
+    def shared_row(self, observed):
+        for role in (*self.seat_order(), 'Spectator'):
+            if role in observed:
+                return observed[role]
+        for row in observed.values():
+            return row
+        raise RuntimeError('no Studio client observation is available')
+
+    def shared_state(self, observed):
+        return self.shared_row(observed)[0]
+
+    def actual_roles(self, observed):
+        return {role: row[0].get('role') for role, row in observed.items()}
+
+    def expected_roles(self):
+        expected = {}
+        for role in self.logical_roles():
+            expected[role] = 'Spectator' if role == 'Spectator' else role
+        return expected
+
     async def reset_lobby(self, observed):
-        status = observed["Front"][0].get("status")
+        status = self.shared_state(observed).get('status')
         if status == "Choosing":
             return observed
-        await self.dispatch("Front", "JoinRider")
-        await asyncio.sleep(0.15)
+        operator = self.input_operator()
+        if operator is not None:
+            await self.dispatch(operator, "JoinRider")
+            await asyncio.sleep(0.15)
         deadline = time.monotonic() + 8
         while time.monotonic() < deadline:
-            if not await self.dispatch("Front", "ModeMenu"):
-                raise RuntimeError("lobby reset input was not accepted by the Front client bridge")
+            if operator is not None and not await self.dispatch(operator, "ModeMenu"):
+                raise RuntimeError(f"lobby reset input was not accepted by the {operator} client bridge")
             await asyncio.sleep(0.25)
             observed = await self.observe_roles()
-            if observed["Front"][0].get("status") == "Choosing":
+            if self.shared_state(observed).get('status') == "Choosing":
                 return observed
         raise RuntimeError(f"lobby did not return to Choosing before seat arrangement: {status}")
 
+    async def correct_seat_once(self, role, actual, occupants):
+        if role == 'Cat':
+            await self.dispatch(role, 'JoinCat')
+            return True
+        if role == 'Front':
+            if actual == 'Rear':
+                await self.dispatch(role, 'Watch')
+                return True
+            if 'Front' not in occupants:
+                await self.dispatch(role, 'JoinRider')
+                return True
+        elif role == 'Rear':
+            if actual == 'Front':
+                if 'Rear' not in occupants:
+                    await self.dispatch(role, 'Swap')
+                    return True
+            elif 'Rear' not in occupants:
+                await self.dispatch(role, 'JoinRider')
+                if 'Front' not in occupants:
+                    await self.dispatch(role, 'Swap')
+                return True
+        return False
+
     async def arrange_seats(self):
-        for role in ("Front", "Rear", "Cat"):
-            await self.dispatch(role, "Watch")
-        await asyncio.sleep(0.2)
-        await self.dispatch("Front", "JoinRider")
-        await asyncio.sleep(0.15)
-        await self.dispatch("Rear", "JoinRider")
-        await asyncio.sleep(0.15)
-        await self.dispatch("Cat", "JoinCat")
-        roles = {}
+        participants = self.seat_order()
+        expected = self.expected_roles()
+        observed = await self.observe_roles()
+        roles = self.actual_roles(observed)
+        if any(roles.get(role) != wanted for role, wanted in expected.items()):
+            for role in participants:
+                if self.automated(role):
+                    await self.dispatch(role, 'Watch')
+            await asyncio.sleep(0.2)
+
         deadline = time.monotonic() + 8
         while time.monotonic() < deadline:
             observed = await self.observe_roles()
-            roles = {role: row[0].get("role") for role, row in observed.items()}
-            if roles == {"Front": "Front", "Rear": "Rear", "Cat": "Cat", "Spectator": "Spectator"}:
+            roles = self.actual_roles(observed)
+            if all(roles.get(role) == wanted for role, wanted in expected.items()):
                 break
+            occupants = {actual for actual in roles.values() if actual in participants}
+            for role in participants:
+                if self.automated(role) and roles.get(role) != role:
+                    if await self.correct_seat_once(role, roles.get(role), occupants):
+                        break
             await asyncio.sleep(0.2)
         else:
             raise RuntimeError(f"clients did not take the expected seats: {roles}")
 
+        operator = self.input_operator()
         deadline = time.monotonic() + 8
         rotation = None
         while time.monotonic() < deadline:
-            rotation = observed["Front"][0].get("rotation") or 0
+            rotation = self.shared_state(observed).get('rotation') or 0
             if rotation == 0:
                 break
-            if not await self.dispatch("Front", "ToggleRotation"):
-                raise RuntimeError("rotation reset input was not accepted by the Front client bridge")
+            if operator is not None and not await self.dispatch(operator, 'ToggleRotation'):
+                raise RuntimeError(f"rotation reset input was not accepted by the {operator} client bridge")
             await asyncio.sleep(0.2)
             observed = await self.observe_roles()
         else:
@@ -99,42 +190,58 @@ class Driver(RoundDriver):
 
         deadline = time.monotonic() + 8
         opponent = ""
+        target = 'CPU' if self.controller('Cat') == 'cpu' else self.trial['opponent']
         while time.monotonic() < deadline:
-            opponent = observed["Front"][0].get("opponent")
-            if opponent == self.trial["opponent"]:
+            opponent = self.shared_state(observed).get('opponent')
+            if opponent == target:
                 return observed
-            if not await self.dispatch("Front", "NextOpponent"):
-                raise RuntimeError("opponent selection input was not accepted by the Front client bridge")
+            if operator is not None and not await self.dispatch(operator, 'NextOpponent'):
+                raise RuntimeError(f"opponent selection input was not accepted by the {operator} client bridge")
             await asyncio.sleep(0.2)
             observed = await self.observe_roles()
-        raise RuntimeError(f"opponent did not become {self.trial['opponent']}: {opponent}")
+        raise RuntimeError(f"opponent did not become {target}: {opponent}")
 
     input_chain = staticmethod(_seats['input_chain'])
 
+    def participant_client_roles(self):
+        return [role for role in self.logical_roles() if role != 'Spectator']
+
+    def time_source(self, observed):
+        if 'Front' in observed:
+            return observed['Front']
+        for role in self.participant_client_roles():
+            if role in observed:
+                return observed[role]
+        return self.shared_row(observed)
+
     async def start_round(self, observed):
-        status = observed["Front"][0].get("status")
+        status = self.shared_state(observed).get("status")
         if status == "Running":
             raise RuntimeError("studio-agent cannot attach to a round that is already running")
         observed = await self.reset_lobby(observed)
         observed = await self.arrange_seats()
-        front_status = observed["Front"][0].get("status")
-        if front_status != "Choosing":
-            raise RuntimeError(f"cannot start a studio agent round from status {front_status}")
+        lobby_status = self.shared_state(observed).get("status")
+        if lobby_status != "Choosing":
+            raise RuntimeError(f"cannot start a studio agent round from status {lobby_status}")
         action = self.outer.config["variants"][self.trial["variant"]]
-        if not await self.dispatch("Front", action):
-            raise RuntimeError(f"{action} was not accepted by the Front client bridge")
+        starter = None if self.controller('Front') == 'human' else self.input_operator()
+        if starter is not None and not await self.dispatch(starter, action):
+            raise RuntimeError(f"{action} was not accepted by the {starter} client bridge")
         statuses = {}
         deadline = time.monotonic() + 8
+        participants = self.participant_client_roles()
         while time.monotonic() < deadline:
             observed = await self.observe_roles()
             statuses = {role: row[0].get("status") for role, row in observed.items()}
-            if all(statuses[role] == "Running" for role in ("Front", "Rear", "Cat")):
-                state, corrected, received = observed["Front"]
+            if all(statuses.get(role) == "Running" for role in participants):
+                state, corrected, received = self.time_source(observed)
                 self.sync_clock(corrected, received)
                 self.last_lives = state.get("lives")
                 self.last_segment = state.get("segment") or 0
                 return
             await asyncio.sleep(0.1)
+        if starter is None:
+            raise RuntimeError(f"round did not start; a human participant must start it manually: {statuses}")
         raise RuntimeError(f"round did not start on every participant client: {statuses}")
 
     def note_team_changes(self, state, elapsed):
@@ -158,7 +265,7 @@ class Driver(RoundDriver):
         self.last_preference = state.get("preference") or self.last_preference
 
     def step(self, observed):
-        front, elapsed, _ = observed['Front']
+        front, elapsed, _ = self.shared_row(observed)
         self.note_team_changes(front, elapsed)
         if front.get('status') in _seats['TERMINAL']:
             return self.result(front)

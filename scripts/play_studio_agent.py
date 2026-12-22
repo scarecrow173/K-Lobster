@@ -3,6 +3,7 @@ import asyncio
 import importlib.util
 import json
 import math
+import re
 import time
 from pathlib import Path
 
@@ -25,6 +26,9 @@ local b=r:FindFirstChild('__K_LOBSTER_AGENT')
 if not b then return '{}' end
 return b:Invoke('observeJSON')
 """
+
+CONTROLLERS = {"agent", "human", "cpu", "recorded"}
+INPUT_CONTROLLERS = {"agent", "recorded"}
 
 
 def finite(value):
@@ -66,19 +70,30 @@ class RoundDriver:
         self.outer = outer
         self.trial = trial
         self.act = act
+        self.roles = list(outer.client_roles)
         self.clients = dict(zip(self.roles, outer.clients, strict=True))
+        self.rules = dict(outer.seat_rules)
         self.events = []
         self.tasks = set()
         self.locks = {role: asyncio.Lock() for role in self.rules}
         self.errors = []
         self.origin = None
         self.terminal = False
+        self.recording = outer.recording_rows(trial)
+
+    def controller(self, role):
+        return self.outer.controllers.get(role)
 
     async def execute(self, client, code):
         return await self.outer.call("execute_luau", studio_id=client, datamodel_type="Client", code=code)
 
     async def dispatch(self, role, action):
-        result = await self.execute(self.clients[role], dispatch_code(action))
+        if role == "Spectator" or self.controller(role) == "human":
+            raise RuntimeError(f"refusing to inject an input into the {role} client")
+        client = self.clients.get(role)
+        if client is None:
+            raise RuntimeError(f"{role} has no Studio client")
+        result = await self.execute(client, dispatch_code(action))
         return result is True or result == "true"
 
     async def observe_one(self, role):
@@ -134,6 +149,31 @@ class RoundDriver:
             if not accepted:
                 self.record(role, "transportRejected", primitive, at)
 
+    async def replay_recording(self):
+        try:
+            for row in self.recording:
+                role = row["seat"]
+                if self.controller(role) != "recorded":
+                    continue
+                target = self.origin + row["at"]
+                await asyncio.sleep(max(0, target - time.monotonic()))
+                if self.terminal:
+                    return
+                accepted = await self.dispatch(role, row["action"])
+                at = time.monotonic() - self.origin
+                self.record(role, "input", row["action"], at)
+                if not accepted:
+                    self.record(role, "transportRejected", row["action"], at)
+        except Exception as exc:
+            self.errors.append(exc)
+
+    def submit_recording(self):
+        if not any(self.controller(row["seat"]) == "recorded" for row in self.recording):
+            return
+        task = asyncio.create_task(self.replay_recording())
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+
     async def handle_event(self, role, request, context):
         try:
             async with self.locks[role]:
@@ -144,18 +184,24 @@ class RoundDriver:
             self.errors.append(exc)
 
     def submit_event(self, role, request, context):
+        if role not in self.rules:
+            raise RuntimeError(f"{role} is not an agent seat")
         task = asyncio.create_task(self.handle_event(role, request, context))
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
 
     def sync_clock(self, elapsed, received):
         self.origin = received - elapsed
-        self.act({'event': 'clock-sync', 'elapsed': time.monotonic() - self.origin})
+        if self.rules:
+            self.act({'event': 'clock-sync', 'elapsed': time.monotonic() - self.origin})
 
     async def run(self):
         await self.wait_for_bridge()
         observed = await self.observe_roles()
         await self.start_round(observed)
+        if self.origin is None:
+            raise RuntimeError("studio adapter did not synchronize the round clock")
+        self.submit_recording()
         deadline = time.monotonic() + self.timeout
         final = None
         while time.monotonic() < deadline:
@@ -181,24 +227,92 @@ class RoundDriver:
 class StudioExchange:
     driver = 'agent-studio'
 
-    def __init__(self, clients, adapter, config, poll_interval=0.03):
+    def __init__(self, clients, adapter, config, poll_interval=0.03, *, controllers=None, spectator=None):
         self.round_type = adapter.Driver
-        roles = adapter.Driver.roles
-        self.seat_rules = adapter.Driver.rules
-        if not self.seat_rules or not set(self.seat_rules) <= set(roles) or len(set(roles)) != len(roles):
-            raise ValueError('Studio roles must be unique and include every AI seat')
-        if len(clients) != len(roles) or len(set(clients)) != len(roles):
-            raise ValueError(f'studio-agent expects distinct clients in order: {roles}')
-        self.clients = clients
+        declared_roles = list(adapter.Driver.roles)
+        rules = dict(adapter.Driver.rules)
+        if (not declared_roles or len(set(declared_roles)) != len(declared_roles)
+                or declared_roles.count("Spectator") > 1
+                or ("Spectator" in declared_roles and declared_roles[-1] != "Spectator")
+                or not set(rules) <= set(declared_roles) - {"Spectator"}):
+            raise ValueError('Studio roles must be unique, end with an optional Spectator and include every AI seat')
+        participant_roles = tuple(role for role in declared_roles if role != "Spectator")
+        if not participant_roles:
+            raise ValueError('Studio adapter expects at least one participant seat')
+        if controllers is None:
+            controllers = {}
+        if not isinstance(controllers, dict) or any(not isinstance(role, str) for role in controllers):
+            raise ValueError('Studio controllers must be a role-to-controller mapping')
+        unknown = sorted(set(controllers) - set(participant_roles))
+        if unknown:
+            raise ValueError(f'unknown Studio controller seats: {unknown}')
+        invalid = sorted(role for role, controller in controllers.items()
+                         if not isinstance(controller, str) or controller not in CONTROLLERS)
+        if invalid:
+            raise ValueError(f'unsupported Studio controllers for seats: {invalid}')
+        self.controllers = {}
+        for role in participant_roles:
+            controller = controllers.get(role, 'agent' if role in rules else 'human')
+            if controller == 'agent' and role not in rules:
+                raise ValueError(f'{role} cannot be an agent seat without adapter rules')
+            self.controllers[role] = controller
+
+        declared_spectator = "Spectator" in declared_roles
+        if spectator is None:
+            spectator = declared_spectator
+        if type(spectator) is not bool:
+            raise ValueError('Studio spectator must be boolean')
+        noncpu_roles = [role for role in participant_roles if self.controllers[role] != 'cpu']
+        if not noncpu_roles:
+            raise ValueError('at least one Studio participant seat needs a client-capable controller')
+        self.spectator = spectator
+        self.participant_roles = participant_roles
+        self.client_roles = tuple(noncpu_roles + (["Spectator"] if spectator else []))
+        if len(clients) != len(self.client_roles) or len(set(clients)) != len(self.client_roles):
+            raise ValueError(f'studio-agent expects distinct clients in order: {list(self.client_roles)}')
+        if any(not isinstance(client, str) or not client for client in clients):
+            raise ValueError('studio client IDs must be non-empty strings')
+        self.clients = list(clients)
+        self.seat_rules = {role: text for role, text in rules.items() if self.controllers[role] == 'agent'}
         self.config = config
         self.poll_interval = poll_interval
         self.sources = (Path(__file__), Path(adapter.__file__), *adapter.Driver.sources)
+
+    def recording_rows(self, trial):
+        if not isinstance(trial, dict):
+            raise ValueError('Studio trial must be an object')
+        trial_controllers = trial.get('controllers')
+        if trial_controllers is not None and trial_controllers != self.controllers:
+            raise ValueError('trial controllers do not match the Studio exchange')
+        rows = trial.get('recording')
+        recorded = {role for role, controller in self.controllers.items() if controller == 'recorded'}
+        if rows is None:
+            if recorded:
+                raise ValueError('recorded Studio seats require trial recording inputs')
+            return []
+        if not isinstance(rows, list):
+            raise ValueError('trial recording must be a list of input primitives')
+        previous = 0.0
+        for row in rows:
+            if not isinstance(row, dict) or set(row) != {'at', 'seat', 'action'}:
+                raise ValueError('trial recording rows must contain exactly at, seat and action')
+            at = row['at']
+            seat = row['seat']
+            action = row['action']
+            if (not finite(at) or at < 0 or at + 1e-9 < previous
+                    or seat not in self.participant_roles
+                    or self.controllers.get(seat) != 'recorded'
+                    or not isinstance(action, str) or not re.fullmatch('[A-Za-z0-9_-]+', action)):
+                raise ValueError('invalid or out-of-order trial recording input')
+            previous = float(at)
+        return rows
 
     def __call__(self, driver, trial, act):
         del driver
         return asyncio.run(self.run(trial, act))
 
     async def run(self, trial, act):
+        self.recording_rows(trial)
         async with connect() as call:
             self.call = call
             try:

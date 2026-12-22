@@ -1,0 +1,209 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["mcp>=1.12,<2"]
+# ///
+import asyncio
+import json
+import re
+import unittest
+from contextlib import asynccontextmanager
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import play_studio_agent
+from play_studio_agent import RoundDriver, StudioExchange
+
+
+class TwoSeatDriver(RoundDriver):
+    roles = ('Front', 'Rear')
+    rules = {'Front': 'front rules', 'Rear': 'rear rules'}
+    state_key = 'game'
+    timeout = 2
+
+    async def start_round(self, observed):
+        _, elapsed, received = observed['Front']
+        self.sync_clock(elapsed, received)
+
+    def step(self, observed):
+        inputs = [event for event in self.events if event['kind'] == 'input']
+        if len(inputs) >= 2:
+            return {'clear': True}
+
+    def input_chain(self, request, action, context):
+        raise AssertionError('recorded seats must not expand inference actions')
+
+
+def adapter_for(driver):
+    return SimpleNamespace(Driver=driver, __file__=__file__)
+
+
+def dispatch_action(code):
+    match = re.search(r"b:Invoke\('dispatch',(\"(?:\\.|[^\"])*\"),true\)", code)
+    return json.loads(match.group(1)) if match else None
+
+
+class StudioSeatsTest(unittest.TestCase):
+    def test_controllers_compose_clients_and_agent_rules(self):
+        tandem = play_studio_agent.load_adapter(Path('games/tandem-rails/playtest'))
+        config = {'variants': {'Hybrid': 'StartHybrid'}}
+        exchange = StudioExchange(
+            ['front', 'rear', 'watch'], tandem, config,
+            controllers={'Front': 'human', 'Cat': 'cpu'}, spectator=True)
+
+        self.assertEqual(('Front', 'Rear', 'Spectator'), exchange.client_roles)
+        self.assertEqual(['front', 'rear', 'watch'], exchange.clients)
+        self.assertEqual({'Rear': tandem.Driver.rules['Rear']}, exchange.seat_rules)
+        self.assertEqual({'Front': 'human', 'Rear': 'agent', 'Cat': 'cpu'}, exchange.controllers)
+
+        without_spectator = StudioExchange(
+            ['front', 'rear', 'cat'], tandem, config, spectator=False)
+        self.assertEqual(('Front', 'Rear', 'Cat'), without_spectator.client_roles)
+        self.assertEqual(set(tandem.Driver.rules), set(without_spectator.seat_rules))
+
+    def test_explicit_spectator_can_follow_generic_noncpu_roles(self):
+        adapter = adapter_for(TwoSeatDriver)
+        exchange = StudioExchange(['front', 'rear', 'watch'], adapter, {}, spectator=True,
+                                  controllers={'Rear': 'human'})
+        self.assertEqual(('Front', 'Rear', 'Spectator'), exchange.client_roles)
+        self.assertEqual({'Front': 'front rules'}, exchange.seat_rules)
+        with self.assertRaisesRegex(ValueError, 'Front.*Rear'):
+            StudioExchange(['front'], adapter, {}, spectator=False)
+
+    def test_recording_validation_rejects_out_of_order_inputs_before_connecting(self):
+        adapter = adapter_for(TwoSeatDriver)
+        exchange = StudioExchange(['front', 'rear'], adapter, {}, spectator=False,
+                                  controllers={'Front': 'recorded', 'Rear': 'human'})
+        trial = {'recording': [
+            {'at': 0.2, 'seat': 'Front', 'action': 'Right'},
+            {'at': 0.1, 'seat': 'Front', 'action': 'Left'},
+        ]}
+        entered = False
+
+        @asynccontextmanager
+        async def connect():
+            nonlocal entered
+            entered = True
+            yield None
+
+        with patch.object(play_studio_agent, 'connect', connect):
+            with self.assertRaisesRegex(ValueError, 'out-of-order'):
+                exchange(None, trial, lambda request: 'Wait')
+        self.assertFalse(entered)
+
+    def test_recorded_primitives_replay_in_order_without_inference_or_human_input(self):
+        adapter = adapter_for(TwoSeatDriver)
+        exchange = StudioExchange(['front', 'rear'], adapter, {}, spectator=False, poll_interval=0.01,
+                                  controllers={'Front': 'recorded', 'Rear': 'human'})
+        self.assertEqual({}, exchange.seat_rules)
+        dispatched = []
+
+        async def call(tool, *, studio_id, datamodel_type, code):
+            self.assertEqual(('execute_luau', 'Client'), (tool, datamodel_type))
+            if code == play_studio_agent.OBSERVE_CODE:
+                return json.dumps({'states': {'game': {'elapsed': 0, 'status': 'Running'}}})
+            action = dispatch_action(code)
+            self.assertIsNotNone(action)
+            dispatched.append((studio_id, action))
+            return True
+
+        @asynccontextmanager
+        async def connect():
+            yield call
+
+        trial = {'recording': [
+            {'at': 0, 'seat': 'Front', 'action': 'Left'},
+            {'at': 0, 'seat': 'Front', 'action': 'Right'},
+        ]}
+
+        def unexpected_inference(request):
+            raise AssertionError(f'unexpected inference request: {request}')
+
+        with patch.object(play_studio_agent, 'connect', connect):
+            result = exchange(None, trial, unexpected_inference)
+        self.assertTrue(result['clear'])
+        self.assertEqual([('front', 'Left'), ('front', 'Right')], dispatched)
+        inputs = [event['value'] for event in result['events'] if event['kind'] == 'input']
+        self.assertEqual(['Left', 'Right'], inputs)
+        self.assertFalse(any(event['kind'] == 'decisionInput' for event in result['events']))
+
+    def test_cpu_cat_and_human_front_arrangement_use_only_agent_client_inputs(self):
+        tandem = play_studio_agent.load_adapter(Path('games/tandem-rails/playtest'))
+        config = {'variants': {'Hybrid': 'StartHybrid'}}
+        exchange = StudioExchange(
+            ['front', 'rear', 'watch'], tandem, config,
+            controllers={'Front': 'human', 'Cat': 'cpu'}, spectator=True)
+        trial = {'opponent': 'HybridCat', 'players': {}, 'offset': 0, 'variant': 'Hybrid'}
+        driver = tandem.Driver(exchange, trial, lambda request: 'Wait')
+        dispatched = []
+        actual = {'front': 'Front', 'rear': 'Spectator', 'watch': 'Spectator'}
+
+        async def execute(client, code):
+            if code == play_studio_agent.OBSERVE_CODE:
+                state = {
+                    'elapsed': 0,
+                    'status': 'Choosing',
+                    'role': actual[client],
+                    'rotation': 0,
+                    'opponent': 'CPU',
+                }
+                return json.dumps({'states': {'tandem': state}})
+            action = dispatch_action(code)
+            self.assertIsNotNone(action)
+            dispatched.append((client, action))
+            if action == 'Watch':
+                actual[client] = 'Spectator'
+            elif action == 'JoinRider':
+                actual[client] = 'Front' if 'Front' not in actual.values() else 'Rear'
+            return True
+
+        driver.execute = execute
+        asyncio.run(driver.arrange_seats())
+
+        self.assertEqual([('rear', 'Watch'), ('rear', 'JoinRider')], dispatched)
+        self.assertNotIn('JoinCat', [action for _, action in dispatched])
+        self.assertFalse(any(client in ('front', 'watch') for client, _ in dispatched))
+
+    def test_human_front_is_allowed_to_start_without_injected_start_input(self):
+        tandem = play_studio_agent.load_adapter(Path('games/tandem-rails/playtest'))
+        config = {'variants': {'Hybrid': 'StartHybrid'}}
+        exchange = StudioExchange(
+            ['front', 'rear'], tandem, config,
+            controllers={'Front': 'human', 'Cat': 'cpu'}, spectator=False)
+        trial = {'opponent': 'CPU', 'players': {}, 'offset': 0, 'variant': 'Hybrid'}
+        driver = tandem.Driver(exchange, trial, lambda request: None)
+        dispatched = []
+
+        def row(status):
+            return ({'elapsed': 0, 'status': status, 'role': 'Front', 'rotation': 0, 'opponent': 'CPU'}, 0, 0)
+
+        initial = {'Front': row('Choosing'), 'Rear': row('Choosing')}
+
+        async def reset(observed):
+            return observed
+
+        async def arrange():
+            return initial
+
+        async def execute(client, code):
+            if code == play_studio_agent.OBSERVE_CODE:
+                return json.dumps({'states': {'tandem': {
+                    'elapsed': 0,
+                    'status': 'Running',
+                    'role': 'Front' if client == 'front' else 'Rear',
+                    'rotation': 0,
+                    'opponent': 'CPU',
+                }}})
+            dispatched.append((client, dispatch_action(code)))
+            return True
+
+        driver.reset_lobby = reset
+        driver.arrange_seats = arrange
+        driver.execute = execute
+        asyncio.run(driver.start_round(initial))
+
+        self.assertEqual([], dispatched)
+
+
+if __name__ == '__main__':
+    unittest.main()
