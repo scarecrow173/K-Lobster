@@ -20,6 +20,26 @@ local function courseChoice(view, persona, lostLife)
 end
 
 return function(role, persona, offset, log)
+	if role == "Cat" then
+		local nextAt = 0
+		return function(view, send)
+			if view.elapsed < nextAt then
+				return
+			end
+			nextAt = view.elapsed + math.max(0, persona.reaction + offset)
+			local move = if view.lane < view.catLane then "CatLeft" else "CatRight"
+			if view.lane ~= view.catLane and table.find(view.catActions, move) then
+				send(move)
+				return
+			end
+			for _, action in { "CatTackle", "CatPunch", "CatDash", "CatTrap" } do
+				if table.find(view.catActions, action) then
+					send(action)
+					return
+				end
+			end
+		end
+	end
 	local cue, cueAt, previous, response, due
 	local segment, decision, voteAt, lives, lostLife = 0, 0, nil, nil, false
 	return function(view, send)

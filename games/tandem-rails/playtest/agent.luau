@@ -43,7 +43,6 @@ if controllers ~= nil then
 			assert(type(trial.players[role]) == "table", `missing noncpu player profile: {role}`)
 		end
 	end
-	assert(controllers.Cat ~= "fixed-policy", "fixed-policy has no Cat implementation")
 	if controllers.Cat ~= nil and controllers.Cat ~= "cpu" then
 		local controlledOpponent = { Attacker = true, Chaser = true, Director = true, HybridCat = true }
 		assert(

@@ -71,9 +71,10 @@ class StudioSeatsTest(unittest.TestCase):
             ['front', 'rear', 'cat'], tandem, config, spectator=False)
         self.assertEqual(('Front', 'Rear', 'Cat'), without_spectator.client_roles)
         self.assertEqual(set(tandem.Driver.rules), set(without_spectator.seat_rules))
-        with self.assertRaisesRegex(ValueError, 'two rider clients'):
-            StudioExchange(['rear', 'cat'], tandem, config, spectator=False,
-                           controllers={'Front': 'cpu', 'Cat': 'agent'})
+        mixed = StudioExchange(['rear', 'cat'], tandem, config, spectator=False,
+                               controllers={'Front': 'cpu', 'Rear': 'fixed-policy', 'Cat': 'agent'})
+        self.assertEqual(('Rear', 'Cat'), mixed.client_roles)
+        self.assertEqual({'Cat': tandem.Driver.rules['Cat']}, mixed.seat_rules)
 
     def test_explicit_spectator_can_follow_generic_noncpu_roles(self):
         adapter = adapter_for(TwoSeatDriver)

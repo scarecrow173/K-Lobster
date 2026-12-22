@@ -71,6 +71,15 @@ class PlaytestTest(unittest.TestCase):
             actual = playtest.read(replay / "result.json")
             for key in ("elapsed", "score", "clear", "lives", "coins", "hits", "heals"):
                 self.assertEqual(expected[key], actual[key], key)
+            seats = {"Front": {"controller": "cpu"}, "Rear": {"controller": "fixed-policy"},
+                     "Cat": {"controller": "fixed-policy"}}
+            mixed = run("mixed", dict(settings, seats=seats))
+            inputs = playtest.read(mixed / "inputs.json")["inputs"]
+            self.assertEqual(set(seats), {row["seat"] for row in inputs})
+            playback = run("mixed-replay", dict(settings, recording=str(mixed / "inputs.json"),
+                                                 seats={role: {"controller": "recorded"} for role in seats}))
+            self.assertEqual(inputs, playtest.read(playback / "inputs.json")["inputs"])
+            self.assertEqual(playtest.read(mixed / "metrics.json"), playtest.read(playback / "metrics.json"))
             inference.assert_not_called()
 
     def test_defense_and_human_controls(self):

@@ -1,11 +1,11 @@
 --!nonstrict
 
-return function(role, persona, offset, policy, token)
+return function(role, persona, offset, policy, token, allowSolo)
 	local storage = game:GetService("ReplicatedStorage")
 	local bridge = storage.__K_LOBSTER_AGENT
 	local view = storage.TandemView
 	local initial = view:Invoke()
-	assert(initial.role == role and not initial.solo and initial.status ~= "Running", "wait for a finished pair")
+	assert(initial.role == role and (allowSolo or not initial.solo) and initial.status ~= "Running", "wrong seat")
 	local previous = storage:FindFirstChild("PlayLog")
 	if previous then
 		assert(previous.Value ~= "", "already armed")
@@ -40,7 +40,7 @@ return function(role, persona, offset, policy, token)
 			return
 		end
 		local ok, problem = pcall(function()
-			assert(not v.solo and v.role == role, "pair changed")
+			assert((allowSolo or not v.solo) and v.role == role, "seat changed")
 			assert(if last then v.elapsed >= last else v.elapsed < 1, "missed start or restart")
 			if not last then
 				output:SetAttribute("Started", true)

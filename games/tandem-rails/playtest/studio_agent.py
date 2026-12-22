@@ -6,16 +6,14 @@ import subprocess
 import time
 from pathlib import Path
 
-from play_studio_agent import INPUT_CONTROLLERS, RoundDriver, finite
+from play_studio_agent import INPUT_CONTROLLERS, RoundDriver, finite, lua_quote
 
 _seats = runpy.run_path(str(Path(__file__).with_name('seat_protocol.py')))
 
 
 def validate_controllers(controllers, runtime):
-    if controllers.get("Cat") == "fixed-policy":
-        raise ValueError("Cat uses cpu instead of fixed-policy")
-    if runtime == "studio" and ("Cat" not in controllers or any(controllers[r] == "cpu" for r in ("Front", "Rear"))):
-        raise ValueError("Studio needs two rider clients and an explicit Cat controller")
+    if runtime == "studio" and "Cat" not in controllers:
+        raise ValueError("Studio needs an explicit Cat controller")
 
 
 def validate_recording(rows, opponent):
@@ -53,6 +51,7 @@ SeatTracker = _seats['SeatTracker']
 
 
 class Driver(RoundDriver):
+    sources = tuple(Path(__file__).with_name(name) for name in ("policy.luau", "client.luau"))
     read_inputs_code = """
 local folder = game.ServerScriptService.TandemRailsServer
 local reader = assert(folder:FindFirstChild("ReadInputs", true), "missing server journal")
@@ -95,7 +94,7 @@ return game.HttpService:JSONEncode(reader:Invoke())
         return self.has_client(role) and self.controller(role) in INPUT_CONTROLLERS
 
     def input_operator(self):
-        for controller in ('agent', 'recorded'):
+        for controller in ('agent', 'recorded', 'fixed-policy'):
             for role in self.seat_order():
                 if self.controller(role) == controller and self.has_client(role):
                     return role
@@ -228,6 +227,38 @@ return game.HttpService:JSONEncode(reader:Invoke())
                 return observed[role]
         return self.shared_row(observed)
 
+    async def arm_policy(self, role):
+        folder = Path(__file__).parent
+        policy = (folder / "policy.luau").read_text(encoding="utf-8")
+        client = (folder / "client.luau").read_text(encoding="utf-8")
+        profile = lua_quote(json.dumps(self.trial["players"][role], ensure_ascii=False))
+        code = f"""
+local start = (function()
+{client}
+end)()
+local policy = (function()
+{policy}
+end)()
+return start({lua_quote(role)}, game.HttpService:JSONDecode({profile}),
+    {float(self.trial['offset'])}, policy, {lua_quote(self.trial['id'])}, true)
+"""
+        await self.execute(self.clients[role], code)
+
+    async def run(self):
+        result = await super().run()
+        for role, client in self.clients.items():
+            if self.controller(role) != "fixed-policy":
+                continue
+            text = await self.execute(client, """
+local log = game.ReplicatedStorage.PlayLog
+local deadline = os.clock() + 2
+while log.Value == "" and os.clock() < deadline do task.wait() end
+return log.Value
+""")
+            if not text or (problem := json.loads(text).get("error")):
+                raise RuntimeError(f"{role} fixed policy failed: {problem if text else 'no result'}")
+        return result
+
     async def start_round(self, observed):
         status = self.shared_state(observed).get("status")
         if status == "Running":
@@ -238,6 +269,9 @@ return game.HttpService:JSONEncode(reader:Invoke())
         if lobby_status != "Choosing":
             raise RuntimeError(f"cannot start a studio agent round from status {lobby_status}")
         action = self.outer.config["variants"][self.trial["variant"]]
+        for role in self.participant_client_roles():
+            if self.controller(role) == "fixed-policy":
+                await self.arm_policy(role)
         starter = None if self.controller('Front') == 'human' else self.input_operator()
         if starter is not None and not await self.dispatch(starter, action):
             raise RuntimeError(f"{action} was not accepted by the {starter} client bridge")

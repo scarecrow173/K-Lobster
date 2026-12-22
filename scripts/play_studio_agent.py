@@ -27,8 +27,8 @@ if not b then return '{}' end
 return b:Invoke('observeJSON')
 """
 
-CONTROLLERS = {"agent", "human", "cpu", "recorded"}
-INPUT_CONTROLLERS = {"agent", "recorded"}
+INPUT_CONTROLLERS = {"agent", "recorded", "fixed-policy"}
+CONTROLLERS = INPUT_CONTROLLERS | {"human", "cpu"}
 
 
 def finite(value):
@@ -284,6 +284,8 @@ class StudioExchange:
         self.controllers = {}
         for role in participant_roles:
             controller = controllers.get(role, 'agent' if role in rules else 'human')
+            if controller == "fixed-policy" and not hasattr(adapter.Driver, "arm_policy"):
+                raise ValueError(f"{role}: Studio adapter has no fixed policy")
             if controller == 'agent' and role not in rules:
                 raise ValueError(f'{role} cannot be an agent seat without adapter rules')
             self.controllers[role] = controller

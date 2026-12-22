@@ -69,6 +69,9 @@ return function(trial)
 	end
 
 	local function policyView(role)
+		if role == "Cat" then
+			return Round.catView(state)
+		end
 		local view = Round.riderView(state, role)
 		local ping = state.pings[role]
 		local warning = Round.attackName(state) ~= ""
@@ -113,7 +116,7 @@ return function(trial)
 		for role in fixedPlayers do
 			views[role] = policyView(role)
 		end
-		for _, role in { "Front", "Rear" } do
+		for _, role in ROLE_ORDER do
 			local fixed = fixedPlayers[role]
 			if fixed then
 				fixed(views[role], function(action)

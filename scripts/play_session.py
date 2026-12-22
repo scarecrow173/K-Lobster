@@ -49,7 +49,7 @@ class SessionConfig:
             controller, persona = spec.get("controller"), spec.get("persona")
             if controller not in ("agent", "human", "cpu", "fixed-policy", "recorded"):
                 raise ValueError(f"{role}: unknown controller")
-            if (controller == "human" and runtime != "studio") or (controller == "fixed-policy" and runtime != "lune"):
+            if controller == "human" and runtime != "studio":
                 raise ValueError(f"{role}: {controller} unavailable in {runtime}")
             if persona is not None and (controller not in ("agent", "fixed-policy")
                                         or not isinstance(persona, str) or not re.fullmatch("[A-Za-z0-9_-]+", persona)):
