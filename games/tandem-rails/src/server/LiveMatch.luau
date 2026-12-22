@@ -61,11 +61,12 @@ local function applyDue(controller: Controller, state: Round.State)
 	end
 end
 
-local function stepTick(controller: Controller, state: Round.State)
+local function prepareControllerStep(controller: Controller, state: Round.State)
 	applyDue(controller, state)
-	local lives = state.lives
-	Round.step(state, FIXED_DT, nil)
-	local delta = state.lives - lives
+end
+
+local function finishControllerStep(controller: Controller, state: Round.State, livesBefore: number)
+	local delta = state.lives - livesBefore
 	if delta ~= 0 then
 		controller.hits += math.max(0, -delta)
 		controller.heals += math.max(0, delta)
@@ -77,6 +78,13 @@ local function stepTick(controller: Controller, state: Round.State)
 		})
 	end
 	applyDue(controller, state)
+end
+
+local function stepTick(controller: Controller, state: Round.State)
+	prepareControllerStep(controller, state)
+	local livesBefore = state.lives
+	Round.step(state, FIXED_DT, nil)
+	finishControllerStep(controller, state, livesBefore)
 end
 
 local function advance(controller: Controller, state: Round.State, dt: number)
@@ -255,18 +263,36 @@ function LiveMatch.start(mode: Round.Mode, opponent: Round.Opponent): Round.Stat
 	return state
 end
 
-function LiveMatch.step(state: Round.State, dt: number)
+function LiveMatch.prepareStep(state: Round.State)
 	local controller = controllers[state]
-	if controller == nil or state.status ~= "Running" or dt <= 0 then
-		return
+	if controller ~= nil then
+		prepareControllerStep(controller, state)
+	end
+end
+
+function LiveMatch.finishStep(state: Round.State, livesBefore: number)
+	local controller = controllers[state]
+	if controller ~= nil then
+		finishControllerStep(controller, state, livesBefore)
+	end
+end
+
+function LiveMatch.heartbeatEnabled(state: Round.State): boolean
+	local controller = controllers[state]
+	if controller == nil or state.status ~= "Running" then
+		return false
 	end
 	if controller.phase == "failed" then
 		-- A failed match never waits for its driver.
-		advance(controller, state, dt)
-		return
+		return true
 	end
-	if controller.phase == "connecting" or not controller.realtime then
-		-- Paused matches follow driver polls; unarmed matches stay frozen.
+	-- Paused matches follow driver polls; unarmed matches stay frozen.
+	return controller.phase ~= "connecting" and controller.realtime
+end
+
+function LiveMatch.step(state: Round.State, dt: number)
+	local controller = controllers[state]
+	if controller == nil or dt <= 0 or not LiveMatch.heartbeatEnabled(state) then
 		return
 	end
 	advance(controller, state, dt)

@@ -28,8 +28,9 @@ type SpectatorKind = "replay" | "live"
 type SpectatorMatch = {
 	kind: SpectatorKind,
 	owner: Player,
-	state: Round.State,
-	step: (Round.State, number) -> (),
+	prepareStep: (Round.State) -> (),
+	finishStep: (Round.State, number) -> (),
+	heartbeatEnabled: ((Round.State) -> boolean)?,
 	status: ((Round.State) -> string)?,
 	driver: BindableFunction?,
 }
@@ -62,6 +63,13 @@ local function makeLobby(): Round.State
 end
 
 state = makeLobby()
+
+local function attachJournal(targetState: Round.State)
+	if RunService:IsStudio() then
+		journal = InputJournal.new()
+		targetState.recordInput = journal.record
+	end
+end
 
 local function configureInput(player: Player)
 	player.DevTouchMovementMode = Enum.DevTouchMovementMode.Scriptable
@@ -99,10 +107,7 @@ local function startRound(mode: Round.Mode?)
 		selectedMode = mode
 	end
 	state = Round.new(selectedMode, Lobby.roundOpponent(session))
-	if RunService:IsStudio() then
-		journal = InputJournal.new()
-		state.recordInput = journal.record
-	end
+	attachJournal(state)
 	Lobby.beginRound(session)
 end
 
@@ -126,8 +131,10 @@ local function loadSpectatorModule(moduleName: string, needsStatus: boolean): an
 	if
 		type(result) ~= "table"
 		or type(result.start) ~= "function"
-		or type(result.step) ~= "function"
+		or type(result.prepareStep) ~= "function"
+		or type(result.finishStep) ~= "function"
 		or (needsStatus and type(result.status) ~= "function")
+		or (needsStatus and type(result.heartbeatEnabled) ~= "function")
 	then
 		return nil
 	end
@@ -138,7 +145,7 @@ local function spectatorStatus(match: SpectatorMatch): string
 	if match.status == nil then
 		return ""
 	end
-	local ok, status = pcall(match.status, match.state)
+	local ok, status = pcall(match.status, state)
 	if ok and (status == "connecting" or status == "live" or status == "failed") then
 		return status
 	end
@@ -149,7 +156,7 @@ local function canRetrySpectator(match: SpectatorMatch, player: Player, kind: Sp
 	if match.owner ~= player or match.kind ~= kind then
 		return false
 	end
-	if match.state.status ~= "Running" then
+	if state.status ~= "Running" then
 		return true
 	end
 	return kind == "live" and spectatorStatus(match) == "failed"
@@ -157,8 +164,8 @@ end
 
 local function spectatorStartAllowed(player: Player, kind: SpectatorKind): boolean
 	local current = spectatorMatch
-	if current ~= nil and not canRetrySpectator(current, player, kind) then
-		return false
+	if current ~= nil then
+		return canRetrySpectator(current, player, kind)
 	end
 	local participants = Lobby.participantCount(session)
 	if state.status ~= "Choosing" or participants > 1 then
@@ -188,8 +195,9 @@ local function startSpectatorMatch(player: Player, kind: SpectatorKind, module: 
 		return
 	end
 	Lobby.watch(session, player)
-	clearPartnerState()
 	stopSpectatorMatch()
+	state = matchState
+	attachJournal(state)
 	-- Studio's command context has a separate module cache. Keep the queue in the running server.
 	local driver: BindableFunction? = nil
 	if kind == "live" and module.pendingQuestions then
@@ -207,8 +215,9 @@ local function startSpectatorMatch(player: Player, kind: SpectatorKind, module: 
 		driver = driver,
 		kind = kind,
 		owner = player,
-		state = matchState,
-		step = module.step,
+		prepareStep = module.prepareStep,
+		finishStep = module.finishStep,
+		heartbeatEnabled = module.heartbeatEnabled,
 		status = if kind == "live" then module.status else nil,
 	}
 end
@@ -236,6 +245,9 @@ end
 local function exitSpectatorMatch(player: Player)
 	if spectatorMatch ~= nil and spectatorMatch.owner == player then
 		stopSpectatorMatch()
+		if Lobby.participantCount(session) == 0 then
+			state = makeLobby()
+		end
 	end
 end
 
@@ -252,7 +264,6 @@ local function sendSnapshot(player: Player)
 	local streamStatus = ""
 	local currentSpectator = spectatorMatch
 	if currentSpectator ~= nil then
-		source = currentSpectator.state
 		role = "Spectator"
 		botActive = false
 		rotation = 0
@@ -444,6 +455,24 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 end)
 
+local function stepActiveMatch(dt: number, stream: SpectatorMatch?)
+	local stepping = true
+	if stream ~= nil and stream.heartbeatEnabled ~= nil then
+		stepping = stream.heartbeatEnabled(state)
+	end
+	if not stepping then
+		return
+	end
+	if stream ~= nil then
+		stream.prepareStep(state)
+	end
+	local livesBefore = state.lives
+	Round.step(state, dt, Lobby.riderBot(session), Lobby.bothBots(session))
+	if stream ~= nil then
+		stream.finishStep(state, livesBefore)
+	end
+end
+
 RunService.Heartbeat:Connect(function(dt)
 	local active = spectatorMatch ~= nil or Lobby.participantCount(session) > 0
 	if active then
@@ -454,14 +483,17 @@ RunService.Heartbeat:Connect(function(dt)
 			local currentSpectator = spectatorMatch
 			if currentSpectator ~= nil then
 				local ok, reason = pcall(function()
-					currentSpectator.step(currentSpectator.state, fixed)
+					stepActiveMatch(fixed, currentSpectator)
 				end)
 				if not ok then
 					warn(`Tandem Rails {currentSpectator.kind} spectator stopped: {tostring(reason)}`)
 					stopSpectatorMatch()
+					if Lobby.participantCount(session) == 0 then
+						state = makeLobby()
+					end
 				end
 			else
-				Round.step(state, fixed, Lobby.riderBot(session), Lobby.bothBots(session))
+				stepActiveMatch(fixed, nil)
 			end
 		end
 	else

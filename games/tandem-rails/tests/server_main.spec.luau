@@ -34,6 +34,7 @@ local function loadServerMain(studio: boolean)
 
 	local inputHandler: ((any, string) -> ())? = nil
 	local snapshots: { { player: any, values: { any } } } = {}
+	local instances: { any } = {}
 	local network = {
 		Input = {
 			On = function(callback: (any, string) -> ())
@@ -49,31 +50,44 @@ local function loadServerMain(studio: boolean)
 
 	local agent = {
 		starts = {},
+		pendingInput = false,
 	}
 	function agent.start(mode: Round.Mode, opponent: Round.Opponent): Round.State
 		local state = Round.new(mode, opponent)
+		agent.pendingInput = true
 		table.insert(agent.starts, { mode = mode, opponent = opponent, state = state })
 		return state
 	end
-	function agent.step(state: Round.State, dt: number)
-		if state.status == "Running" then
-			state.elapsed += dt
+	function agent.prepareStep(state: Round.State)
+		if agent.pendingInput then
+			agent.pendingInput = false
+			Round.input(state, "Rear", "Right", nil)
 		end
 	end
+	function agent.finishStep(_state: Round.State, _livesBefore: number) end
 
 	local live = {
 		starts = {},
 		phase = "connecting",
+		realtime = false,
 	}
 	function live.start(mode: Round.Mode, opponent: Round.Opponent): Round.State
 		local state = Round.new(mode, opponent)
+		live.phase = "connecting"
+		live.realtime = false
 		table.insert(live.starts, { mode = mode, opponent = opponent, state = state })
 		return state
 	end
-	function live.step(state: Round.State, dt: number)
-		if state.status == "Running" then
-			state.elapsed += dt
+	function live.prepareStep(_state: Round.State) end
+	function live.finishStep(_state: Round.State, _livesBefore: number) end
+	function live.heartbeatEnabled(state: Round.State): boolean
+		if state.status ~= "Running" then
+			return false
 		end
+		if live.phase == "failed" then
+			return true
+		end
+		return live.realtime and live.phase ~= "connecting"
 	end
 	function live.status(_state: Round.State): string
 		return live.phase
@@ -164,8 +178,21 @@ local function loadServerMain(studio: boolean)
 		environment = {
 			game = gameService,
 			Instance = {
-				new = function()
-					return {}
+				new = function(className: string)
+					local instance = {
+						ClassName = className,
+						destroyed = false,
+					}
+					function instance:Invoke(...: any)
+						if self.OnInvoke ~= nil then
+							return self.OnInvoke(...)
+						end
+					end
+					function instance:Destroy()
+						self.destroyed = true
+					end
+					table.insert(instances, instance)
+					return instance
 				end,
 			},
 			require = localRequire,
@@ -210,6 +237,14 @@ local function loadServerMain(studio: boolean)
 		end
 		error("expected a snapshot for the player")
 	end
+	function rig.readInputs(): { any }
+		for _, instance in instances do
+			if instance.Name == "ReadInputs" and not instance.destroyed then
+				return instance:Invoke()
+			end
+		end
+		error("expected the server input journal reader")
+	end
 	return rig
 end
 
@@ -227,6 +262,13 @@ return function(test: Test)
 		assert(snapshot[6] == "Spectator", "the live match is spectator-only")
 		assert(snapshot[31] == "live", "snapshot identifies the live stream")
 		assert(snapshot[32] == "connecting", "snapshot carries the inference connection state")
+		assert(snapshot[1] == 0, "an unarmed live inference clock stays paused")
+
+		rig.live.phase = "live"
+		rig.live.realtime = true
+		rig.pump(0.1)
+		snapshot = rig.latest(owner)
+		assert(snapshot[1] > 0, "an armed realtime live match uses the server heartbeat")
 
 		rig.live.phase = "failed"
 		rig.pump(0.1)
@@ -245,12 +287,21 @@ return function(test: Test)
 		local snapshot = rig.latest(owner)
 		assert(snapshot[31] == "replay", "snapshot identifies the replay stream")
 		assert(snapshot[32] == "", "replay has no live connection state")
+		assert(snapshot[1] > 0, "the replay advances through the server heartbeat")
+		assert(snapshot[2] == 3, "the replay input stream changes the observed match state")
+		local inputs = rig.readInputs()
+		assert(#inputs == 1, "the replay round attaches the server input journal")
+		assert(inputs[1].role == "Rear" and inputs[1].action == "Right", "the journal records the replay input")
 
 		rig.input(owner, "WatchAI")
 		assert(#rig.agent.starts == 1, "a running replay is not restarted accidentally")
 		rig.agent.starts[1].state.status = "Failed"
 		rig.input(owner, "WatchAI")
 		assert(#rig.agent.starts == 2, "the owner can rewatch after the replay ends")
+		rig.pump(0.1)
+		snapshot = rig.latest(owner)
+		assert(snapshot[5] == "Running", "the replacement replay becomes the observed round")
+		assert(#rig.readInputs() == 1, "the replacement replay starts a fresh input journal")
 	end)
 
 	test("live spectator is Studio only while replay remains available", function()
@@ -260,6 +311,29 @@ return function(test: Test)
 		assert(#rig.live.starts == 0, "production servers never start live inference")
 		rig.input(owner, "WatchAI")
 		assert(#rig.agent.starts == 1, "the recorded replay remains separate")
+	end)
+
+	test("spectator stream controls cannot replace an ongoing human match", function()
+		local rig = loadServerMain(true)
+		local front = rig.addPlayer()
+		local watcher = rig.addPlayer()
+		rig.input(front, "JoinRider")
+		rig.input(front, "StartClassic")
+		rig.pump(0.1)
+		local before = rig.latest(front)
+		assert(before[5] == "Running", "the human match is running")
+
+		rig.input(watcher, "WatchAI")
+		rig.input(watcher, "WatchLive")
+		rig.input(watcher, "ExitSpectator")
+		rig.input(watcher, "Right")
+		rig.pump(0.1)
+		local after = rig.latest(front)
+		assert(#rig.agent.starts == 0, "a spectator cannot start replay over a human match")
+		assert(#rig.live.starts == 0, "a spectator cannot start live inference over a human match")
+		assert(after[1] > before[1], "the human match keeps stepping")
+		assert(after[17] == before[17] and after[24] == before[24], "the human mode and opponent are unchanged")
+		assert(after[31] == "", "the human match does not become a spectator stream")
 	end)
 
 	test("live retry and exit belong to the owner and extra ready or spectator input cannot hijack", function()

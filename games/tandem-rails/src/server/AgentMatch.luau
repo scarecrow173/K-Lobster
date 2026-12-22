@@ -34,23 +34,6 @@ local function applyDueInputs(state: Round.State, playback: Playback)
 	end
 end
 
-local function stepOneInterval(state: Round.State, playback: Playback, dt: number)
-	applyDueInputs(state, playback)
-	local stepSize = dt
-	local nextInput = Recording.inputs[playback.nextIndex]
-	if nextInput ~= nil then
-		local untilInput = nextInput.at - state.elapsed
-		if untilInput <= EPSILON then
-			applyDueInputs(state, playback)
-			return 0
-		end
-		stepSize = math.min(stepSize, untilInput)
-	end
-	Round.step(state, stepSize, nil)
-	applyDueInputs(state, playback)
-	return stepSize
-end
-
 function AgentMatch.start(_mode: Round.Mode?, _opponent: Round.Opponent?): Round.State
 	-- The generated WatchAI recording is authoritative. Requested values are accepted
 	-- for caller compatibility but intentionally do not fork the recorded match.
@@ -59,24 +42,26 @@ function AgentMatch.start(_mode: Round.Mode?, _opponent: Round.Opponent?): Round
 	return state
 end
 
-function AgentMatch.step(state: Round.State, dt: number)
+function AgentMatch.prepareStep(state: Round.State)
 	local playback = playbacks[state]
-	assert(playback ~= nil, "AgentMatch.step requires a state returned by AgentMatch.start")
+	if playback ~= nil then
+		applyDueInputs(state, playback)
+	end
+end
+
+function AgentMatch.finishStep(state: Round.State, _livesBefore: number)
+	AgentMatch.prepareStep(state)
+end
+
+function AgentMatch.step(state: Round.State, dt: number)
+	assert(playbacks[state] ~= nil, "AgentMatch.step requires a state returned by AgentMatch.start")
 	if dt <= 0 or state.status ~= "Running" then
 		return
 	end
-	local remaining = dt
-	local guard = 0
-	while remaining > EPSILON and state.status == "Running" do
-		guard += 1
-		assert(guard <= math.max(32, #Recording.inputs * 2 + 8), "AgentMatch replay did not advance")
-		local advanced = stepOneInterval(state, playback, remaining)
-		if advanced <= EPSILON then
-			-- A same-timestamp input batch was consumed; keep the remaining time unchanged.
-			continue
-		end
-		remaining = math.max(0, remaining - advanced)
-	end
+	AgentMatch.prepareStep(state)
+	local livesBefore = state.lives
+	Round.step(state, dt, nil)
+	AgentMatch.finishStep(state, livesBefore)
 end
 
 return table.freeze(AgentMatch)
