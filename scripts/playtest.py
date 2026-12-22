@@ -357,9 +357,7 @@ async def live(args, folder, trial, out):
         print(path, data["result"])
 
 
-def main():
-    if sys.argv[1:2] and sys.argv[1] in play_bench.MODES:
-        return play_bench.main(sys.argv[1:])
+def create_parser():
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=["plan", "replay", "specs", "seat", "collect", "report", "agent", "studio-agent", "init", "doctor", "flow"])
     parser.add_argument("game")
@@ -392,6 +390,13 @@ def main():
     models.add_argument("--decider", type=Path, help="trusted local decision model bundle")
     parser.add_argument("--clock", choices=("paused", "realtime"))
     parser.add_argument("--model", default="local")
+    return parser
+
+
+def main():
+    if sys.argv[1:2] and sys.argv[1] in play_bench.MODES:
+        return play_bench.main(sys.argv[1:])
+    parser = create_parser()
     if sys.argv[1:2] == ['studio-agent']:
         preliminary, _ = parser.parse_known_args()
         if not re.fullmatch('[A-Za-z0-9_-]+', preliminary.game):

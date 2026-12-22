@@ -61,15 +61,24 @@ class LocalModel:
         self.model = model
 
     def describe(self):
+        props = self.properties()
+        return dict(weights=Path(props["model_path"]).name, build=props["build_info"])
+
+    def properties(self):
         conn = HTTPConnection("127.0.0.1", self.port, timeout=10)
         try:
             conn.request("GET", "/props")
-            props = json.loads(conn.getresponse().read())
-            return dict(weights=Path(props["model_path"]).name, build=props["build_info"])
+            response = conn.getresponse()
+            if response.status != 200:
+                raise RuntimeError(f"model properties HTTP {response.status}")
+            return json.loads(response.read())
         finally:
             conn.close()
 
     def ask(self, system, data, schema, limit, temperature=0):
+        return self.complete(system, data, schema, limit, temperature)[0]
+
+    def complete(self, system, data, schema, limit, temperature=0):
         messages = [dict(role="system", content=system),
                     dict(role="user", content=json.dumps(data, ensure_ascii=False, separators=(",", ":")))]
         body = dict(model=self.model, messages=messages, temperature=temperature, max_tokens=limit,
@@ -88,7 +97,7 @@ class LocalModel:
                 raise ValueError("incomplete inference; check model context and token budget")
             value = json.loads(choice["message"]["content"])
             validate(value, schema)
-            return value
+            return value, reply
         finally:
             conn.close()
 
@@ -445,6 +454,9 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
     for source in (Path(__file__), Path(play_choice.__file__), Path(play_worker.__file__),
                    folder / "agent.luau", folder / "agent.txt"):
         protocol.update(source.read_bytes())
+    for name in ("seat_protocol.py", "seat_rules.py"):
+        if (folder / name).is_file():
+            protocol.update((folder / name).read_bytes())
     if rules_by_role and not scenario:
         protocol.update(json.dumps(rules_by_role, sort_keys=True).encode())
         for source in exchange.sources:
@@ -614,7 +626,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
         write(root / "identity.json", manifest)
     for role in histories:
         if args.brain == "worker":
-            box = stack.enter_context(play_worker.Mailbox(root / "workers" / role))
+            box = stack.enter_context(play_worker.Mailbox(getattr(exchange, "worker_root", root / "workers") / role))
             (box.path / "spec.md").write_text(worker_brief(box.path, role, args.observation), encoding="utf-8")
             models[role] = WorkerModel(box)
         else:

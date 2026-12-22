@@ -1286,16 +1286,12 @@ class Driver(RoundDriver):
         self.assertEqual([(1.4, "Jump")], driver.input_chain(defend, "JumpLate", 0))
         self.assertEqual([(0.2, "Guard")], driver.input_chain(defend, "Guard", 0))
 
-    def test_studio_cat_legal_actions_follow_opponent_and_resources(self):
+    def test_studio_cat_uses_client_choices(self):
         tandem = play_studio_agent.load_adapter(Path('games/tandem-rails/playtest'))
-        view = dict(opponent="HybridCat", catLane=0, catCooldown=0, catEnergy=100, trapLane=99, attack="")
-        self.assertEqual(["CatLeft", "CatRight", "CatDash", "CatTackle", "CatPunch", "CatTrap", "Wait"],
-                         tandem.cat_legal_actions(view))
-        attacker = dict(view, opponent="Attacker")
-        self.assertNotIn("CatDash", tandem.cat_legal_actions(attacker))
-        self.assertNotIn("CatTrap", tandem.cat_legal_actions(attacker))
-        busy = dict(view, catEnergy=10)
-        self.assertEqual(["CatLeft", "CatRight", "Wait"], tandem.cat_legal_actions(busy))
+        tracker = tandem.SeatTracker('Cat')
+        state = dict(status='Running', catActions=['CatRight', 'Wait'])
+        events = tracker.poll(state, 1, {'Cat': {'reaction': 0.2}}, 0)
+        self.assertEqual(state['catActions'], events[0][0]['actions'])
 
     def test_realtime_pending_strategy_and_stale_update(self):
         entered, release = Event(), Event()
