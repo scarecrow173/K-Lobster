@@ -247,7 +247,7 @@ return start({lua_quote(role)}, game.HttpService:JSONDecode({profile}),
     async def run(self):
         result = await super().run()
         for role, client in self.clients.items():
-            if self.controller(role) != "fixed-policy":
+            if self.controller(role) != "fixed-policy" or role in self.hosts:
                 continue
             text = await self.execute(client, """
 local log = game.ReplicatedStorage.PlayLog
@@ -270,7 +270,7 @@ return log.Value
             raise RuntimeError(f"cannot start a studio agent round from status {lobby_status}")
         action = self.outer.config["variants"][self.trial["variant"]]
         for role in self.participant_client_roles():
-            if self.controller(role) == "fixed-policy":
+            if self.controller(role) == "fixed-policy" and role not in self.hosts:
                 await self.arm_policy(role)
         starter = None if self.controller('Front') == 'human' else self.input_operator()
         if starter is not None and not await self.dispatch(starter, action):

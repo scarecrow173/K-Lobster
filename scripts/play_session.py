@@ -13,6 +13,7 @@ from play_observers import OBSERVER_NAMES, observe, write_json
 class Seat:
     controller: str
     persona: str | None = None
+    host: str | None = None
 
 
 @dataclass(frozen=True)
@@ -45,7 +46,7 @@ class SessionConfig:
         if not isinstance(data.get("seats"), dict) or not data["seats"]:
             raise ValueError("provide a non-empty seats object")
         for role, spec in data["seats"].items():
-            fields(spec, {"controller", "persona"})
+            fields(spec, {"controller", "persona", "host"})
             controller, persona = spec.get("controller"), spec.get("persona")
             if controller not in ("agent", "human", "cpu", "fixed-policy", "recorded"):
                 raise ValueError(f"{role}: unknown controller")
@@ -54,7 +55,17 @@ class SessionConfig:
             if persona is not None and (controller not in ("agent", "fixed-policy")
                                         or not isinstance(persona, str) or not re.fullmatch("[A-Za-z0-9_-]+", persona)):
                 raise ValueError(f"{role}: invalid persona")
-            seats[role] = Seat(controller, persona)
+            hosts = {
+                "human": ("studio-client",),
+                "cpu": ("studio-server",),
+                "fixed-policy": ("studio-client", "lune"),
+                "agent": ("external", "lune"),
+                "recorded": ("external",),
+            }[controller] if runtime == "studio" else ("lune",)
+            host = spec.get("host", hosts[0])
+            if host not in hosts:
+                raise ValueError(f"{role}: {controller} in {runtime} requires host in {hosts}")
+            seats[role] = Seat(controller, persona, host)
         controllers = [s.controller for s in seats.values()]
         ai = data.get("agent", {})
         fields(ai, {"brain", "decision", "observation", "experience"})

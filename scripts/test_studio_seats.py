@@ -12,10 +12,23 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import play_studio_agent
+from play_seat_host import lune_seat
 from play_studio_agent import RoundDriver, StudioExchange
 
 
 class JournalTest(unittest.TestCase):
+    def test_lune_seats_do_not_start_another_round(self):
+        async def exercise():
+            path = Path("games/tandem-rails/playtest/seatHost.luau")
+            trial = dict(controllers={"Front": "agent", "Cat": "fixed-policy"},
+                         players={"Front": {}, "Cat": {"reaction": 0.3}}, offset=0, opponent="HybridCat")
+            async with lune_seat(path, trial, "Front") as front, lune_seat(path, trial, "Cat") as cat:
+                self.assertEqual([[0.2, "Jump"]], await front(choice="Jump", plans={"Jump": [[0.2, "Jump"]]}))
+                view = dict(elapsed=1, lane=1, catLane=0, catActions=["CatRight"])
+                self.assertEqual([[0, "CatRight"]], await cat(view=view))
+                self.assertFalse(await cat(view=view))
+        asyncio.run(exercise())
+
     def test_server_order_includes_non_agent_seats(self):
         entries = [{"sequence": 1, "elapsed": 1, "role": "Front", "action": "Jump"},
                    {"sequence": 2, "elapsed": 1, "role": "Rear", "action": "Left"}]

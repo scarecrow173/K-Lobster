@@ -423,6 +423,9 @@ def configured_session(args, folder, config, trial, out, adapter):
             adapter.validate_recording(trial["recording"], trial.get("opponent"))
     transport = exchange
     if session.runtime == "studio":
+        trial["luneSeats"] = [role for role, seat in session.seats.items() if seat.host == "lune"]
+        if trial["luneSeats"] and not (folder / "seatHost.luau").is_file():
+            raise ValueError("game adapter lacks a Lune seat host")
         transport = StudioExchange(args.clients, adapter, config, args.poll_interval,
                                    controllers=controllers, spectator="spectator" in session.observers)
         if "input-recording" in session.observers:

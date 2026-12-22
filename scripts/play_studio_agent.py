@@ -4,8 +4,10 @@ import importlib.util
 import json
 import math
 import time
+from contextlib import AsyncExitStack
 from pathlib import Path
 
+from play_seat_host import lune_seat
 from play_session import validate_inputs
 from play_studio import connect
 
@@ -80,6 +82,7 @@ class RoundDriver:
         self.origin = None
         self.terminal = False
         self.recording = outer.recording_rows(trial)
+        self.hosts = {}
 
     def controller(self, role):
         return self.outer.controllers.get(role)
@@ -136,7 +139,11 @@ class RoundDriver:
         self.events.append({"role": role, "at": at, "kind": kind, "value": value})
 
     async def dispatch_chain(self, role, request, action, context):
-        chain = self.input_chain(request, action, context)
+        if role in self.hosts:
+            plans = {option: self.input_chain(request, option, context) for option in request["actions"]}
+            chain = await self.hosts[role](choice=action, plans=plans)
+        else:
+            chain = self.input_chain(request, action, context)
         event_at = request["view"]["elapsed"]
         for delay, primitive in chain:
             target = self.origin + event_at + delay
@@ -224,6 +231,15 @@ return storage:GetAttribute("PlaytestServer")
             if self.errors:
                 raise RuntimeError(f"studio agent worker failed: {self.errors[0]}") from self.errors[0]
             observed = await self.observe_roles()
+            for role, host in self.hosts.items():
+                if self.controller(role) != "fixed-policy":
+                    continue
+                view, elapsed, _ = observed[role]
+                if view["status"] == "Running":
+                    for _, action in await host(view=view):
+                        if not await self.dispatch(role, action):
+                            raise RuntimeError(f"{role} policy input rejected: {action}")
+                        self.record(role, "input", action, elapsed)
             final = self.step(observed)
             if final is not None:
                 self.terminal = True
@@ -260,6 +276,7 @@ class StudioExchange:
 
     def __init__(self, clients, adapter, config, poll_interval=0.03, *, controllers=None, spectator=None):
         self.round_type = adapter.Driver
+        self.host_driver = Path(adapter.__file__).with_name("seatHost.luau")
         declared_roles = list(adapter.Driver.roles)
         rules = dict(adapter.Driver.rules)
         if (not declared_roles or len(set(declared_roles)) != len(declared_roles)
@@ -337,6 +354,10 @@ class StudioExchange:
         async with connect() as call:
             self.call = call
             try:
-                return await self.round_type(self, trial, act).run()
+                async with AsyncExitStack() as stack:
+                    driver = self.round_type(self, trial, act)
+                    for role in trial.get("luneSeats", ()):
+                        driver.hosts[role] = await stack.enter_async_context(lune_seat(self.host_driver, trial, role))
+                    return await driver.run()
             finally:
                 self.call = None
