@@ -172,7 +172,8 @@ return game.HttpService:JSONEncode(reader:Invoke())
                     await self.dispatch(role, 'Watch')
             await asyncio.sleep(0.2)
 
-        deadline = time.monotonic() + 8
+        manual = any(self.controller(role) == "human" for role in participants)
+        deadline = time.monotonic() + (180 if manual else 8)
         while time.monotonic() < deadline:
             observed = await self.observe_roles()
             roles = self.actual_roles(observed)
@@ -276,7 +277,9 @@ return log.Value
         if starter is not None and not await self.dispatch(starter, action):
             raise RuntimeError(f"{action} was not accepted by the {starter} client bridge")
         statuses = {}
-        deadline = time.monotonic() + 8
+        if starter is None:
+            print(f"Front ready: waiting for human {action}", flush=True)
+        deadline = time.monotonic() + (180 if starter is None else 8)
         participants = self.participant_client_roles()
         while time.monotonic() < deadline:
             observed = await self.observe_roles()
