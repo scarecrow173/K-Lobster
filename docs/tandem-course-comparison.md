@@ -22,7 +22,7 @@ uv run games/tandem-rails/playtest/live_driver.py --studio-id <ID>
 
 既定の `local-hierarchical` は3席の初期方針が揃うまで最初の質問で待つ。
 以後は各席の方針を非同期に更新し、`build/deciders/d3-lite` の D3-Lite が操作を選ぶ。
-上位モデルの応答中も試合は進む。期限は前席220ms、後席240ms、猫200ms。
+上位モデルの応答中も試合は進む。操作ごとの期限は席の反応時間と試行の補正値から決まり、サーバーが試合時計で判定する。
 `result.json` の `expired` はサーバー側の失効ID。`transportRejected` と重複し得るため足し合わせない。
 `accepted` は入力予約の受付を示し、攻撃の成功や命中を意味しない。
 従来の判断ごとに停止する方式は `--preset local-direct` で選ぶ。
