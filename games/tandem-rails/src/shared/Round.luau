@@ -1077,8 +1077,32 @@ function Round.riderView(state: State, role: Role): { [string]: any }
 		view.guardDuration = Config.GuardDuration
 	else
 		view.attack = Round.attackName(state)
+		view.catLane = state.cat.lane
+		view.trapLane = state.cat.trapLane
+		view.trapAt = state.cat.trapAt
+		view.timeToImpact = Round.timeToImpact(state)
 	end
 	return view
+end
+
+function Round.catView(state: State): { [string]: any }
+	return {
+		elapsed = state.elapsed,
+		status = state.status,
+		mode = state.mode,
+		opponent = state.opponent,
+		lives = state.lives,
+		lane = state.lane,
+		lanePosition = state.lanePosition,
+		catLane = state.cat.lane,
+		catEnergy = state.cat.energy,
+		catCooldown = state.cat.cooldown,
+		trapLane = state.cat.trapLane,
+		jumping = state.elapsed < state.jumpUntil,
+		guarding = state.elapsed < state.guardUntil,
+		attack = Round.attackName(state),
+		catActions = Round.catActions(state.opponent, state.cat, if state.attackResolved then "" else state.attackKind),
+	}
 end
 
 return table.freeze(Round)

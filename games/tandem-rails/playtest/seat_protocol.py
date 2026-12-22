@@ -266,8 +266,24 @@ def input_chain(request, action, lane_numeric):
     return [(delay, primitive)]
 
 
+def controller_for(trial, role):
+    controllers = trial.get('controllers')
+    if controllers is not None and role in controllers:
+        return controllers[role]
+    if role == 'Cat':
+        return 'cpu'
+    return 'agent' if role in trial['players'] else 'cpu'
+
+
 def bind(trial, act):
-    trackers = {role: SeatTracker(role, check_view) for role in trial['players']}
+    controllers = trial.get('controllers')
+    if controllers is not None:
+        missing = [role for role, controller in controllers.items()
+                   if controller == 'agent' and role not in trial['players']]
+        if missing:
+            raise ValueError(f'agent seats missing player profiles: {missing}')
+    trackers = {role: SeatTracker(role, check_view) for role in trial['players']
+                if controller_for(trial, role) == 'agent'}
 
     def respond(message):
         if 'seats' not in message:
@@ -275,11 +291,14 @@ def bind(trial, act):
         commands = []
         for role, tracker in trackers.items():
             state = message['seats'][role]
+            lane_numeric = state.get('lane')
+            if lane_numeric is None:
+                lane_numeric = 0
             for request, kind, *extra in tracker.poll(state, state['elapsed'], trial['players'], trial['offset']):
                 action = act(request)
                 if action not in request['actions']:
                     raise ValueError(f'invalid {role} action: {action}')
                 commands.append(dict(role=role, action=action, read=extra[0] if kind == 'read' else None,
-                                     inputs=input_chain(request, action, state['lane'])))
+                                     inputs=input_chain(request, action, lane_numeric)))
         return json.dumps(commands, ensure_ascii=False)
     return respond
