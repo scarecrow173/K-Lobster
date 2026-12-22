@@ -22,6 +22,7 @@ from PIL import Image
 
 import play_bench
 import play_contract
+import play_studio_agent
 import playtest
 from play_agent import TEXT, compare, load_visual, obj, validate, visual_input
 from play_choice import ChoiceRuntime, distribution
@@ -1173,6 +1174,69 @@ class PlaytestTest(unittest.TestCase):
                 agent.assert_called_once()
                 args = agent.call_args.args[0]
                 self.assertEqual(args.decider, expected)
+
+    def test_studio_single_player_adapter_drives_bridge(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "studio_agent.py").write_text("""
+from play_studio_agent import RoundDriver
+
+def add_arguments(parser):
+    pass
+
+def prepare_trial(args, folder, trial, read):
+    pass
+
+class Driver(RoundDriver):
+    roles = ('Pilot',)
+    rules = {'Pilot': 'Launch the rocket'}
+    state_key = 'rocket'
+    timeout = 2
+
+    async def start_round(self, observed):
+        _, elapsed, received = observed['Pilot']
+        self.sync_clock(elapsed, received)
+
+    def step(self, observed):
+        state, elapsed, _ = observed['Pilot']
+        if state['airborne']:
+            return {'clear': True}
+        if not self.tasks:
+            self.submit_event('Pilot', {'view': {'elapsed': elapsed}}, 'Ignite')
+
+    def input_chain(self, request, action, context):
+        return [(0, context)] if action == 'Launch' else []
+""", encoding="utf-8")
+            adapter = play_studio_agent.load_adapter(folder)
+            with self.assertRaises(ValueError):
+                play_studio_agent.StudioExchange(["one", "two"], adapter, {})
+            studio = play_studio_agent.StudioExchange(["one"], adapter, {})
+            inputs = []
+
+            async def call(tool, *, studio_id, datamodel_type, code):
+                self.assertEqual(("execute_luau", "one", "Client"), (tool, studio_id, datamodel_type))
+                if code == play_studio_agent.OBSERVE_CODE:
+                    return json.dumps({"states": {"rocket": {"elapsed": 0, "airborne": bool(inputs)}}})
+                inputs.append(code)
+                return True
+
+            @asynccontextmanager
+            async def connect():
+                yield call
+
+            with patch.object(play_studio_agent, "connect", connect):
+                result = studio(None, {}, lambda request: "Launch")
+            self.assertTrue(result["clear"])
+            self.assertEqual([play_studio_agent.dispatch_code("Ignite")], inputs)
+            self.assertEqual(["Launch", "Ignite"], [e["value"] for e in result["events"]])
+
+    def test_studio_dispatch_press_releases_stale_button_hold(self):
+        code = play_studio_agent.dispatch_code("Jump")
+        release_first = code.index("b:Invoke('dispatch',\"Jump\",false)")
+        press = code.index("b:Invoke('dispatch',\"Jump\",true)")
+        release_last = code.rindex("b:Invoke('dispatch',\"Jump\",false)")
+        self.assertLess(release_first, press)
+        self.assertLess(press, release_last)
 
     def test_realtime_pending_strategy_and_stale_update(self):
         entered, release = Event(), Event()

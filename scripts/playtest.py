@@ -5,9 +5,11 @@
 """Plan ordered teams, replay game policies, or attach one policy to a Studio client."""
 import argparse
 import asyncio
+import copy
 import hashlib
 import itertools
 import json
+import math
 import re
 import subprocess
 import sys
@@ -20,6 +22,7 @@ from play_agent import run_agent
 from play_feedback import auto_note, export_notes, replay_notes
 from play_pipe import exchange
 from play_studio import connect
+from play_studio_agent import StudioExchange, load_adapter
 
 
 PRESETS = {
@@ -35,7 +38,7 @@ PRESETS = {
 
 def resolve_preset(args):
     if args.preset:
-        if args.mode != "agent" or any((args.brain, args.decision, args.clock)):
+        if args.mode not in ("agent", "studio-agent") or any((args.brain, args.decision, args.clock)):
             raise ValueError("use --preset with agent instead of explicit brain, decision or clock")
         args.brain, args.decision, args.clock, args.observation = PRESETS[args.preset]
     else:
@@ -358,7 +361,7 @@ def main():
     if sys.argv[1:2] and sys.argv[1] in play_bench.MODES:
         return play_bench.main(sys.argv[1:])
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["plan", "replay", "specs", "seat", "collect", "report", "agent", "init", "doctor", "flow"])
+    parser.add_argument("mode", choices=["plan", "replay", "specs", "seat", "collect", "report", "agent", "studio-agent", "init", "doctor", "flow"])
     parser.add_argument("game")
     parser.add_argument("run", nargs="?")
     parser.add_argument("--baseline")
@@ -372,6 +375,7 @@ def main():
     parser.add_argument("--role")
     parser.add_argument("--client")
     parser.add_argument("--clients", nargs="+", default=[])
+    parser.add_argument("--poll-interval", type=float, default=0.03)
     parser.add_argument("--worker-guide", type=Path)
     parser.add_argument("--port", type=int, default=18087)
     parser.add_argument("--brain", choices=("local", "worker"))
@@ -388,6 +392,15 @@ def main():
     models.add_argument("--decider", type=Path, help="trusted local decision model bundle")
     parser.add_argument("--clock", choices=("paused", "realtime"))
     parser.add_argument("--model", default="local")
+    if sys.argv[1:2] == ['studio-agent']:
+        preliminary, _ = parser.parse_known_args()
+        if not re.fullmatch('[A-Za-z0-9_-]+', preliminary.game):
+            parser.error('use a simple game name')
+        try:
+            adapter = load_adapter(Path('games') / preliminary.game / 'playtest')
+        except ValueError as exc:
+            parser.error(str(exc))
+        adapter.add_arguments(parser)
     args = parser.parse_args()
     if args.run == "":
         parser.error("empty run")
@@ -429,27 +442,27 @@ def main():
         resolve_preset(args)
     except ValueError as exc:
         parser.error(str(exc))
-    if (args.mode == "agent" and args.decision == "choice" and args.choice_port is None
+    if (args.mode in ("agent", "studio-agent") and args.decision == "choice" and args.choice_port is None
             and not (args.nanojev or args.openjev or args.decider or args.prewarm_choice)):
         args.decider = Path("build/deciders/d3-lite")
     if args.scenario is not None and (not args.scenario or args.mode != "agent" or (args.brain, args.decision, args.clock, args.observation) != ("local", "direct", "paused", "data")):
         parser.error("--scenario requires the agent local-direct preset")
-    if args.split_decisions and not (args.mode == "agent" and args.brain == "local" and args.decision == "choice" and args.decider and args.encoding == "raw"):
+    if args.split_decisions and not (args.mode in ("agent", "studio-agent") and args.brain == "local" and args.decision == "choice" and args.decider and args.encoding == "raw"):
         parser.error("--split-decisions requires a local hierarchical raw decider")
-    if (args.intent_memory and (args.split_decisions or not (args.mode == "agent" and args.brain == "local" and args.decision == "choice"
+    if (args.intent_memory and (args.split_decisions or not (args.mode in ("agent", "studio-agent") and args.brain == "local" and args.decision == "choice"
             and args.clock == "realtime" and args.observation == "data" and args.decider and args.encoding == "raw"))):
         parser.error("--intent-memory requires a realtime local hierarchical raw data decider, without --split-decisions")
     if args.prewarm_decider and (not args.decider or not args.decider.name.startswith("d3-") or args.clock != "realtime"):
         parser.error("--prewarm-decider requires a realtime D3 bundle")
-    if args.defer_assessment and (args.mode != "agent" or args.brain != "local" or args.decision != "choice" or args.baseline):
+    if args.defer_assessment and (args.mode not in ("agent", "studio-agent") or args.brain != "local" or args.decision != "choice" or args.baseline):
         parser.error("--defer-assessment requires local hierarchical play without baseline")
-    if args.prewarm_choice and (args.mode != "agent" or args.decision != "choice" or args.clock != "realtime"
+    if args.prewarm_choice and (args.mode not in ("agent", "studio-agent") or args.decision != "choice" or args.clock != "realtime"
                                 or args.nanojev or args.openjev or args.decider
                                 or (args.brain == "local" and args.choice_port in (None, args.port))):
         parser.error("--prewarm-choice requires a separate realtime llama.cpp scorer")
-    if args.encoding == "semantic" and (args.mode != "agent" or args.decision != "choice"):
+    if args.encoding == "semantic" and (args.mode not in ("agent", "studio-agent") or args.decision != "choice"):
         parser.error("semantic encoding requires a hierarchical agent")
-    if (args.nanojev or args.openjev or args.decider) and (args.mode != "agent" or args.decision != "choice" or args.choice_port is not None):
+    if (args.nanojev or args.openjev or args.decider) and (args.mode not in ("agent", "studio-agent") or args.decision != "choice" or args.choice_port is not None):
         parser.error("--nanojev/--openjev/--decider requires a hierarchical agent, without --choice-port")
     config = read(folder / "config.json")
     if args.variant and args.variant not in config.get("variants", {}):
@@ -461,7 +474,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     if (out / "plan.json").exists() and read(out / "plan.json") != trials:
         parser.error("different plan or variant; choose a new run name")
-    if args.mode == "agent":
+    if args.mode in ("agent", "studio-agent"):
         if args.resume_from and (args.brain != "worker" or args.decision != "direct"):
             parser.error("resume-from requires Worker Direct")
         if args.clock == "realtime" and args.decision != "choice":
@@ -469,8 +482,27 @@ def main():
         if not args.variant or not 0 <= args.trial < len(trials) or not (folder / "agent.luau").is_file():
             parser.error("agent requires --variant, a valid --trial and an agent.luau driver")
         if args.preset == "autoplay":
+            if args.mode != "agent":
+                parser.error("studio-agent requires a hierarchical local preset")
             return replay(folder, config, [trials[args.trial]], out, out.parent / args.baseline if args.baseline else None)
-        return run_agent(args, folder, trials[args.trial], out, exchange)
+        if args.mode == "agent":
+            return run_agent(args, folder, trials[args.trial], out, exchange)
+        if ((args.brain, args.decision, args.clock, args.observation) != ("local", "choice", "realtime", "data")
+                or args.encoding != "raw"):
+            parser.error("studio-agent requires the local-hierarchical raw data preset")
+        if args.baseline or args.resume_from:
+            parser.error("studio-agent does not support baseline or resume yet")
+        if not math.isfinite(args.poll_interval) or not 0.01 <= args.poll_interval <= 0.2:
+            parser.error("--poll-interval must be between 0.01 and 0.2 seconds")
+        try:
+            studio_exchange = StudioExchange(args.clients, adapter, config, args.poll_interval)
+            trial = copy.deepcopy(trials[args.trial])
+            adapter.prepare_trial(args, folder, trial, read)
+            if set(trial['team']) != set(studio_exchange.seat_rules) or set(trial['players']) != set(trial['team']):
+                raise ValueError('Studio trial seats must match adapter rules')
+        except ValueError as exc:
+            parser.error(str(exc))
+        return run_agent(args, folder, trial, out, studio_exchange)
     if args.mode == "plan":
         save(out / "plan.json", trials)
         print(out, len(trials))

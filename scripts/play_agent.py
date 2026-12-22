@@ -343,7 +343,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
         raise ValueError('KL_READING requires KL_MANUAL')
     scenario = getattr(args, 'scenario', None)
     seats_spec = None
-    rules_by_role = None
+    rules_by_role = getattr(exchange, "seat_rules", None)
     scenario_seed = None
     if scenario is not None:
         catalog = play_contract.read(folder / 'scenarios.json')
@@ -445,7 +445,11 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
     for source in (Path(__file__), Path(play_choice.__file__), Path(play_worker.__file__),
                    folder / "agent.luau", folder / "agent.txt"):
         protocol.update(source.read_bytes())
-    identity = dict(trial=trial, model=args.model if args.brain == "local" else "worker", runtime=runtime, driver="agent-lune",
+    if rules_by_role and not scenario:
+        protocol.update(json.dumps(rules_by_role, sort_keys=True).encode())
+        for source in exchange.sources:
+            protocol.update(source.read_bytes())
+    identity = dict(trial=trial, model=args.model if args.brain == "local" else "worker", runtime=runtime, driver=getattr(exchange, "driver", "agent-lune"),
                     brain=args.brain, decision=args.decision, clock=args.clock, observation=args.observation,
                     protocol=protocol.hexdigest())
     if manual:
@@ -506,7 +510,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
         prompt = ("Set a high-level objective and tradeoff priorities for your seat based on your persona, "
                   "recent outcomes and partner cues. Two short English noun phrases only. "
                   "Do not give tactical instructions or name any button or action. "
-                  "A separate model handles execution. Return JSON objective and priorities.\n" + rules)
+                  "A separate model handles execution. Return JSON objective and priorities.\n" + seat_rules(role))
         if experiences:
             data['experience'] = (submitted_snapshots[role] if role in submitted_snapshots
                                   else experiences[role].snapshot())
@@ -528,6 +532,9 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
 
     def act(request):
         nonlocal intro
+        if request.get("event") == "clock-sync" and choice and choice.realtime:
+            choice.origin = time.monotonic() - request["elapsed"]
+            return
         if request.get("event") == "start" and "role" not in request:
             intro = request
             choice.start(histories)
@@ -650,10 +657,17 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                 if experiences:
                     prepare = experience_prepare(experiences, submitted_snapshots)
                     accept = apply_experience_revision
-                choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan, scorer, warmup=warmup,
+                base_scorer = scorer or partial(play_choice.classify, choice_port)
+
+                def seat_aware(score):
+                    def wrapped(_rules, strategy, request):
+                        return score(seat_rules(request["role"]), strategy, request)
+                    return wrapped
+
+                choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan, seat_aware(base_scorer), warmup=warmup,
                                                    strategic=() if args.intent_memory else strategic,
                                                    intent_events=strategic if args.intent_memory else (),
-                                                   upper=partial(play_choice.classify, args.port), prepare=prepare, accept=accept, **losses)
+                                                   upper=seat_aware(partial(play_choice.classify, args.port)), prepare=prepare, accept=accept, **losses)
                 if args.prewarm_decider:
                     choice.warmup_lead = 0.25
                 playing.callback(choice.close)
