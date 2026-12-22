@@ -7,6 +7,7 @@ import math
 import os
 import time
 from contextlib import ExitStack
+from dataclasses import asdict
 from functools import partial
 from http.client import HTTPConnection
 from pathlib import Path
@@ -19,6 +20,7 @@ import play_nanojev
 import play_openjev
 import play_worker
 from play_feedback import auto_note, basic_note, replay_notes
+from play_session import PlaySession, Seat, SessionConfig
 
 
 def obj(**fields):
@@ -155,7 +157,7 @@ def experience_enabled(args):
         if args.baseline or args.resume_from or args.defer_assessment:
             raise ValueError('--scenario does not support baseline, resume or deferred assessment')
         return True
-    if os.environ.get("KL_EXPERIENCE") != "1":
+    if not getattr(args, "experience", os.environ.get("KL_EXPERIENCE") == "1"):
         return False
     if getattr(args, "preset", None) not in (None, "local-direct", "local-hierarchical"):
         raise ValueError("KL_EXPERIENCE supports only the local direct or hierarchical presets")
@@ -324,6 +326,16 @@ def run_agent(args, folder, trial, out, exchange):
 
 def run_session(args, folder, trial, out, exchange, stack, experience_round=1, experience_seed=None, practice=None):
     experience = experience_enabled(args)
+    config_session = getattr(args, "session_config", None)
+    if config_session is None:
+        studio = getattr(exchange, "driver", None) in ("agent-studio", "agent-live")
+        config_session = SessionConfig(
+            "studio" if studio else "lune", args.clock,
+            {role: Seat("agent", persona) for role, persona in trial["team"].items()},
+            ("assessment", "spectator") if studio else ("assessment",), args.brain,
+            "hierarchical" if args.decision == "choice" else "direct",
+            "data" if args.observation == "data" else "visual", experience)
+    session = PlaySession(config_session, exchange)
     root = out / "agent" / trial["id"]
     rules = (folder / "agent.txt").read_text(encoding="utf-8")
     manual = os.getenv('KL_MANUAL')
@@ -398,7 +410,8 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
     def seat_rules(role):
         return rules_by_role[role] if rules_by_role is not None else rules
     motives = json.loads((folder / "motives.json").read_text(encoding="utf-8"))
-    trial = dict(trial, players={r: dict(p, motive=motives[trial["team"][r]]) for r, p in trial["players"].items()})
+    trial = dict(trial, players={r: dict(p, motive=motives[trial["team"][r]]) if r in trial["team"] else p
+                                for r, p in trial["players"].items()})
     local = LocalModel(args.port, args.model)
     runtime = local.describe() if args.brain == "local" else {"weights": "Worker"}
     losses = {}
@@ -454,7 +467,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
     for source in (Path(__file__), Path(play_choice.__file__), Path(play_worker.__file__),
                    folder / "agent.luau", folder / "agent.txt"):
         protocol.update(source.read_bytes())
-    for name in ("seat_protocol.py", "seat_rules.py"):
+    for name in ("seat_protocol.py", "seat_rules.py", "playRound.luau", "policy.luau"):
         if (folder / name).is_file():
             protocol.update((folder / name).read_bytes())
     if rules_by_role and not scenario:
@@ -686,7 +699,8 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                 if not visual:
                     choice.start(histories)
             driver_trial = dict(trial, intro="intro") if visual and choice else trial
-            result = exchange(folder / "agent.luau", driver_trial, act)
+            write(root / "session.json", asdict(config_session))
+            result = session.play(folder, root, driver_trial, act)
             if any(len(histories[r]) < len(rows) for r, rows in prefix.items()):
                 raise ValueError("cannot restore: round ended early")
             write(root / "result.json", result)
@@ -702,7 +716,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
         if actual != [(t["role"], t["view"]["elapsed"], t["action"]) for t in turns]:
             raise ValueError("seat choices do not match the driver")
     replay_notes(root, [(trial, result)], auto_note if config.get("notes") == "tandem" else basic_note)
-    if args.defer_assessment:
+    if args.defer_assessment or ("assessment" not in config_session.observers and not experience):
         print(f"{root}: gameplay complete; assessment deferred")
         return
     outcome = {k: v for k, v in result.items() if k != "events"}

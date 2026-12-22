@@ -3,10 +3,10 @@ import asyncio
 import importlib.util
 import json
 import math
-import re
 import time
 from pathlib import Path
 
+from play_session import validate_inputs
 from play_studio import connect
 
 
@@ -256,6 +256,9 @@ class StudioExchange:
             if controller == 'agent' and role not in rules:
                 raise ValueError(f'{role} cannot be an agent seat without adapter rules')
             self.controllers[role] = controller
+        validate_controllers = getattr(adapter, 'validate_controllers', None)
+        if validate_controllers is not None:
+            validate_controllers(self.controllers, 'studio')
 
         declared_spectator = "Spectator" in declared_roles
         if spectator is None:
@@ -290,22 +293,7 @@ class StudioExchange:
             if recorded:
                 raise ValueError('recorded Studio seats require trial recording inputs')
             return []
-        if not isinstance(rows, list):
-            raise ValueError('trial recording must be a list of input primitives')
-        previous = 0.0
-        for row in rows:
-            if not isinstance(row, dict) or set(row) != {'at', 'seat', 'action'}:
-                raise ValueError('trial recording rows must contain exactly at, seat and action')
-            at = row['at']
-            seat = row['seat']
-            action = row['action']
-            if (not finite(at) or at < 0 or at + 1e-9 < previous
-                    or seat not in self.participant_roles
-                    or self.controllers.get(seat) != 'recorded'
-                    or not isinstance(action, str) or not re.fullmatch('[A-Za-z0-9_-]+', action)):
-                raise ValueError('invalid or out-of-order trial recording input')
-            previous = float(at)
-        return rows
+        return validate_inputs(rows, recorded)
 
     def __call__(self, driver, trial, act):
         del driver

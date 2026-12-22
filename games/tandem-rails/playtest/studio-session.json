@@ -1,0 +1,11 @@
+{
+  "runtime": "studio",
+  "clock": "realtime",
+  "seats": {
+    "Front": {"controller": "agent", "persona": "novice-child"},
+    "Rear": {"controller": "agent", "persona": "regular-adult"},
+    "Cat": {"controller": "agent", "persona": "cat-regular"}
+  },
+  "agent": {"brain": "local", "decision": "hierarchical", "observation": "data", "experience": true},
+  "observers": ["spectator", "input-recording", "assessment"]
+}

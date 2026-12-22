@@ -1,0 +1,11 @@
+{
+  "runtime": "lune",
+  "clock": "paused",
+  "seats": {
+    "Front": {"controller": "agent", "persona": "novice-child"},
+    "Rear": {"controller": "fixed-policy", "persona": "regular-adult"},
+    "Cat": {"controller": "cpu"}
+  },
+  "agent": {"brain": "local", "decision": "direct", "observation": "data"},
+  "observers": ["input-recording", "assessment"]
+}

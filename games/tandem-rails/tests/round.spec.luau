@@ -37,6 +37,10 @@ return function(test: Test)
 		state.elapsed = state.rows[1].time - Round.window(state.rows[1])
 		local front = Round.riderView(state, "Front")
 		local rear = Round.riderView(state, "Rear")
+		local cat = Round.catView(state)
+		assert(front.catLane == nil and front.trapLane == nil and front.catEnergy == nil, "Front cannot see Cat")
+		assert(rear.catLane == state.cat.lane and rear.catEnergy == nil, "Rear sees the lane but not energy")
+		assert(cat.score == nil and cat.decision == nil and cat.pingText == nil, "Cat cannot see rider information")
 		assert(front.nextLane == state.rows[1].targetLane and rear.nextLane == nil, "only Front sees the route")
 		assert(
 			front.attack == nil and front.pingText == "defense" and rear.pingText == "lane",

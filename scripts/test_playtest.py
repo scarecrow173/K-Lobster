@@ -28,11 +28,51 @@ from play_agent import TEXT, compare, load_visual, obj, validate, visual_input
 from play_choice import ChoiceRuntime, distribution
 from play_feedback import basic_note
 from play_pipe import exchange
+from play_session import SessionConfig
 from play_worker import Mailbox, next_question, publish
 from playtest import PRESETS, live, live_report, plan, replay, resolve_preset, summary
 
 
 class PlaytestTest(unittest.TestCase):
+    def test_session_rejects_incompatible_axes(self):
+        base = {"runtime": "lune", "clock": "fixed", "seats": {"one": {"controller": "fixed-policy"}}}
+        for override in ({"observers": ["spectator"]}, {"clock": "realtime"}, {"agent": {"brain": "worker"}},
+                         {"seats": {"one": {"controller": "recorded"}}}, {"observers": ["video-capture"]},
+                         {"runtime": "studio"}, {"seats": {"one": {"controller": "human"}}}):
+            with self.subTest(override=override), self.assertRaises(ValueError):
+                SessionConfig.parse(base | override)
+
+    def test_session_replays_actual_inputs_without_inference(self):
+        folder = Path("games/tandem-rails/playtest")
+        settings = playtest.read(folder / "fixed-session.json")
+        with tempfile.TemporaryDirectory() as temp, patch.object(playtest, "run_agent") as inference:
+            def run(name, settings):
+                out = Path(temp) / name
+                args = playtest.create_parser()
+                adapter = play_studio_agent.load_adapter(folder)
+                adapter.add_arguments(args)
+                options = args.parse_args(["session", "tandem-rails", name, "--variant", "Hybrid", "--trial", "10"])
+                SessionConfig.parse(settings).configure(options)
+                config = playtest.read(folder / "config.json")
+                trial = list(playtest.plan(folder, config, "Hybrid"))[10]
+                playtest.configured_session(options, folder, config, trial, out, adapter)
+                return next((out / "session").iterdir())
+
+            original = run("original", settings)
+            plain = run("plain", dict(settings, observers=[]))
+            self.assertFalse((plain / "inputs.json").exists())
+            expected = playtest.read(original / "result.json")
+            self.assertEqual(expected, playtest.read(plain / "result.json"))
+            self.assertTrue(playtest.read(original / "inputs.json")["inputs"])
+            for role in ("Front", "Rear"):
+                settings["seats"][role]["controller"] = "recorded"
+            replay = run("replay", dict(settings, recording=str(original / "inputs.json")))
+            self.assertEqual(playtest.read(original / "inputs.json"), playtest.read(replay / "inputs.json"))
+            actual = playtest.read(replay / "result.json")
+            for key in ("elapsed", "score", "clear", "lives", "coins", "hits", "heals"):
+                self.assertEqual(expected[key], actual[key], key)
+            inference.assert_not_called()
+
     def test_defense_and_human_controls(self):
         audit = runpy.run_path('games/tandem-rails/playtest/audit.py')
         turn = dict(role='Front', event='defend', view={'secondsLeft': 1.0}, budget=0.5,

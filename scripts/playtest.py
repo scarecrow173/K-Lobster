@@ -21,6 +21,7 @@ import play_contract
 from play_agent import run_agent
 from play_feedback import auto_note, export_notes, replay_notes
 from play_pipe import exchange
+from play_session import PlaySession, SessionConfig, read_inputs
 from play_studio import connect
 from play_studio_agent import StudioExchange, load_adapter
 
@@ -359,7 +360,8 @@ async def live(args, folder, trial, out):
 
 def create_parser():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["plan", "replay", "specs", "seat", "collect", "report", "agent", "studio-agent", "init", "doctor", "flow"])
+    parser.add_argument("mode", choices=["plan", "replay", "specs", "seat", "collect", "report", "agent", "studio-agent", "session", "init", "doctor", "flow"])
+    parser.add_argument("--session", type=Path, help="JSON match configuration for session mode")
     parser.add_argument("game")
     parser.add_argument("run", nargs="?")
     parser.add_argument("--baseline")
@@ -393,19 +395,60 @@ def create_parser():
     return parser
 
 
+def configured_session(args, folder, config, trial, out, adapter):
+    session = args.session_config
+    controllers = session.controllers
+    if session.runtime == "studio" or set(controllers) != set(trial["team"]):
+        if not adapter:
+            raise ValueError("this game has no additional seat definitions")
+        adapter.prepare_trial(args, folder, trial, read)
+    if set(controllers) != set(trial["team"]):
+        raise ValueError(f"expected seats {list(trial['team'])}")
+    if session.runtime == "lune" and adapter and hasattr(adapter, "validate_controllers"):
+        adapter.validate_controllers(controllers, session.runtime)
+    elif session.runtime == "lune" and set(controllers.values()) != {"agent"}:
+        raise ValueError("this adapter does not declare mixed seat support")
+    for role, seat in session.seats.items():
+        if seat.persona:
+            if seat.persona not in config["personas"] and seat.persona != trial["team"][role]:
+                raise ValueError(f"{role}: unknown persona {seat.persona}")
+            trial["team"][role] = seat.persona
+            trial["players"][role] = read(folder / f"{seat.persona}.json")
+    trial["controllers"] = controllers
+    if session.recording:
+        rows = read_inputs(session.recording, trial, controllers)
+        trial["recording"] = [row for row in rows if controllers[row["seat"]] == "recorded"]
+    transport = exchange
+    if session.runtime == "studio":
+        transport = StudioExchange(args.clients, adapter, config, args.poll_interval,
+                                   controllers=controllers, spectator="spectator" in session.observers)
+    elif args.clients:
+        raise ValueError("Lune does not use Studio clients")
+    trial["id"] = "-".join(trial["team"].values()) + "-" + str(args.trial)
+    trial["players"] = {r: p for r, p in trial["players"].items() if controllers[r] != "cpu"}
+    trial["team"] = {r: p for r, p in trial["team"].items() if controllers[r] == "agent"}
+    if not trial["team"]:
+        return PlaySession(session, transport).run_fixed(folder, out, trial)
+    return run_agent(args, folder, trial, out, transport)
+
+
 def main():
     if sys.argv[1:2] and sys.argv[1] in play_bench.MODES:
         return play_bench.main(sys.argv[1:])
     parser = create_parser()
-    if sys.argv[1:2] == ['studio-agent']:
+    adapter = None
+    if sys.argv[1:2] in (['studio-agent'], ['session']):
         preliminary, _ = parser.parse_known_args()
         if not re.fullmatch('[A-Za-z0-9_-]+', preliminary.game):
             parser.error('use a simple game name')
         try:
-            adapter = load_adapter(Path('games') / preliminary.game / 'playtest')
+            game_folder = Path('games') / preliminary.game / 'playtest'
+            if preliminary.mode == "studio-agent" or (game_folder / "studio_agent.py").is_file():
+                adapter = load_adapter(game_folder)
         except ValueError as exc:
             parser.error(str(exc))
-        adapter.add_arguments(parser)
+        if adapter:
+            adapter.add_arguments(parser)
     args = parser.parse_args()
     if args.run == "":
         parser.error("empty run")
@@ -444,8 +487,16 @@ def main():
         args.trial = 0
     args.encoding = args.encoding or "raw"
     try:
-        resolve_preset(args)
-    except ValueError as exc:
+        if args.mode == "session":
+            if not args.session or any((args.preset, args.brain, args.clock, args.decision, args.scenario,
+                                        args.baseline, args.resume_from)):
+                parser.error("session requires --session FILE instead of preset, overrides or baseline")
+            SessionConfig.parse(read(args.session)).configure(args)
+        elif args.session:
+            parser.error("--session requires session mode")
+        else:
+            resolve_preset(args)
+    except (ValueError, OSError) as exc:
         parser.error(str(exc))
     if (args.mode in ("agent", "studio-agent") and args.decision == "choice" and args.choice_port is None
             and not (args.nanojev or args.openjev or args.decider or args.prewarm_choice)):
@@ -482,10 +533,17 @@ def main():
     if args.mode in ("agent", "studio-agent"):
         if args.resume_from and (args.brain != "worker" or args.decision != "direct"):
             parser.error("resume-from requires Worker Direct")
-        if args.clock == "realtime" and args.decision != "choice":
+        if args.clock == "realtime" and args.brain and args.decision != "choice":
             parser.error("realtime requires choice")
         if not args.variant or not 0 <= args.trial < len(trials) or not (folder / "agent.luau").is_file():
             parser.error("agent requires --variant, a valid --trial and an agent.luau driver")
+        if args.session:
+            try:
+                if not 0.01 <= args.poll_interval <= 0.2:
+                    raise ValueError("invalid poll interval")
+                return configured_session(args, folder, config, trials[args.trial], out, adapter)
+            except (ValueError, OSError) as exc:
+                parser.error(str(exc))
         if args.preset == "autoplay":
             if args.mode != "agent":
                 parser.error("studio-agent requires a hierarchical local preset")
