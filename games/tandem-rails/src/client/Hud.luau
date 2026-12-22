@@ -317,7 +317,7 @@ local function catActionText(opponent: string): ({ string }, { string }, string)
 	if opponent == "CPU" then
 		return {}, {}, "CPU猫: 手動操作なし / ロビーではNで対手を変更"
 	end
-	local actions = ClientLogic.catActions(opponent)
+	local actions = Round.catControls(opponent)
 	local labelsText: { string } = {}
 	for index, action in actions do
 		labelsText[index] = catLabels[action]
@@ -433,9 +433,9 @@ local function roleDisplayName(role: string): string
 end
 
 local function projectedChoiceText(mode: string, level: number, choice: string, labelText: string): string
-	local difficultyLevel, rewardLevel = Round.projectedLevel(mode :: Round.Mode, level, choice)
-	local reward = Config.SegmentRewards[rewardLevel]
-	local heals = Config.SegmentHealRows[rewardLevel]
+	local offer = Round.courseOffer(mode :: Round.Mode, level, choice)
+	local difficultyLevel, rewardLevel = offer.level, offer.rewardLevel
+	local reward, heals = offer.coinsPerNormalRow, offer.healingRows
 	local benefit = if heals > 0 then `回復{heals}` else `+{reward}コイン`
 	if mode == "Hybrid" then
 		return string.format("%s Lv%d/報酬Lv%d %s", labelText, difficultyLevel, rewardLevel, benefit)

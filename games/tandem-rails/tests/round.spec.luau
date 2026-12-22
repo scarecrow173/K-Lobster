@@ -30,6 +30,37 @@ local function pingForLane(lane: number): string
 end
 
 return function(test: Test)
+	test("seat cues respect visibility and never share the other rider's ping", function()
+		local state = Round.new("Classic")
+		state.pings.Front.text = "defense"
+		state.pings.Rear.text = "lane"
+		state.elapsed = state.rows[1].time - Round.window(state.rows[1])
+		local front = Round.riderView(state, "Front")
+		local rear = Round.riderView(state, "Rear")
+		assert(front.nextLane == state.rows[1].targetLane and rear.nextLane == nil, "only Front sees the route")
+		assert(
+			front.attack == nil and front.pingText == "defense" and rear.pingText == "lane",
+			"each rider gets only the incoming ping"
+		)
+		state.elapsed -= 0.1
+		assert(Round.riderView(state, "Front").nextLane == nil, "route is hidden before the cue window")
+	end)
+
+	test("cat choices and accepted inputs agree at cooldown and energy boundaries", function()
+		for _, energy in { 0, Config.CatAttackCost, Config.CatDashCost, Config.CatTrapCost } do
+			for _, cooldown in { 0, 0.1 } do
+				for _, action in Round.catControls("HybridCat") do
+					local state = Round.new("Classic", "HybridCat")
+					local cat = state.cat
+					cat.energy, cat.cooldown = energy, cooldown
+					local lane = cat.lane
+					local offered = table.find(Round.catActions(state.opponent, cat, ""), action) ~= nil
+					Round.catInput(state, action)
+					assert(offered == (cat.lane ~= lane or cat.energy ~= energy), action)
+				end
+			end
+		end
+	end)
 	local function prepareDecision(mode: Round.Mode): Round.State
 		local state = Round.new(mode)
 		state.elapsed = 10.99

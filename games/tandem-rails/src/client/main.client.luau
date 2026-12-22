@@ -132,22 +132,15 @@ local function updateRouteCue()
 	if snapshot.role ~= "Front" then
 		return
 	end
-	if snapshot.returnAt ~= nil then
-		snapshot.nextLane = 0
-		return
-	end
+	local nextRow = nil
 	for _, row in world.rows do
-		local remaining = row.time - snapshot.elapsed
-		if remaining > 0 then
-			if remaining <= Round.window(row) then
-				snapshot.nextLane = row.targetLane
-				snapshot.bonusLane = row.bonusLane
-				snapshot.recoveryLane = Round.recoveryLane(row, snapshot.lives)
-				snapshot.nextRowAt = row.time
-			end
+		if row.time > snapshot.elapsed then
+			nextRow = row
 			break
 		end
 	end
+	snapshot.nextLane, snapshot.bonusLane, snapshot.recoveryLane, snapshot.nextRowAt =
+		Round.routeCue(nextRow, snapshot.elapsed, snapshot.lives, snapshot.returnAt)
 end
 camera.CameraType = Enum.CameraType.Scriptable
 
@@ -310,7 +303,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		end
 	end
 	if action and snapshot.status == "Running" then
-		if snapshot.role ~= "Cat" or ClientLogic.catActionAllowed(action, snapshot.opponent) then
+		if snapshot.role ~= "Cat" or Round.catActionAllowed(action, snapshot.opponent) then
 			dispatchAction(action)
 		end
 	end
@@ -408,23 +401,6 @@ Network.Snapshot.On(function(...)
 	end
 end)
 
-local function visibleCourseOffers(): { [string]: any }?
-	if snapshot.decision <= 0 or not Round.isCourseMode(snapshot.mode) then
-		return nil
-	end
-	local offers = {}
-	for _, choice in { "Risk", "Steady", "Recover" } do
-		local difficultyLevel, rewardLevel = Round.projectedLevel(snapshot.mode, snapshot.level, choice)
-		offers[choice] = {
-			level = difficultyLevel,
-			rewardLevel = rewardLevel,
-			coinsPerNormalRow = Config.SegmentRewards[rewardLevel],
-			healingRows = Config.SegmentHealRows[rewardLevel],
-		}
-	end
-	return offers
-end
-
 local function clientState()
 	return {
 		role = snapshot.role,
@@ -469,9 +445,22 @@ local function clientState()
 		pingId = snapshot.pingId,
 		pingText = snapshot.pingText,
 		timeToImpact = snapshot.timeToImpact,
+		jumpDuration = Config.JumpDuration,
+		guardDuration = Config.GuardDuration,
 		jumping = snapshot.jumpTimer > 0,
 		guarding = snapshot.guardTimer > 0,
-		offers = visibleCourseOffers(),
+		offers = if snapshot.decision > 0
+			then Round.offerMap(snapshot.mode, snapshot.level, snapshot.decision)
+			else nil,
+		catActions = if snapshot.role == "Cat"
+			then Round.catActions(snapshot.opponent, {
+				lane = snapshot.catLane,
+				energy = snapshot.catEnergy,
+				cooldown = snapshot.catCooldown,
+				trapLane = snapshot.trapLane,
+				trapAt = snapshot.trapAt,
+			}, snapshot.attack)
+			else nil,
 		snapshotAge = math.max(0, os.clock() - snapshot.receivedAt),
 	}
 end

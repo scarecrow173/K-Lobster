@@ -120,35 +120,6 @@ function ClientLogic.catJoinAllowed(status: string, opponent: string): boolean
 	return status ~= "Running" or opponent ~= "CPU"
 end
 
-function ClientLogic.catActionAllowed(action: string, opponent: string): boolean
-	if opponent == "CPU" then
-		return false
-	end
-	if action == "CatLeft" or action == "CatRight" then
-		return true
-	end
-	if action == "CatDash" then
-		return opponent == "Chaser" or opponent == "HybridCat"
-	end
-	if action == "CatTackle" or action == "CatPunch" then
-		return opponent == "Attacker" or opponent == "HybridCat"
-	end
-	if action == "CatTrap" then
-		return opponent == "Director" or opponent == "HybridCat"
-	end
-	return false
-end
-
-function ClientLogic.catActions(opponent: string): { string }
-	local actions: { string } = {}
-	for _, action in { "CatLeft", "CatRight", "CatDash", "CatTackle", "CatPunch", "CatTrap" } do
-		if ClientLogic.catActionAllowed(action, opponent) then
-			table.insert(actions, action)
-		end
-	end
-	return actions
-end
-
 function ClientLogic.trapRemaining(elapsed: number, trapAt: number): number?
 	if trapAt <= 0 then
 		return nil

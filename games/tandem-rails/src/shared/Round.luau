@@ -215,6 +215,36 @@ local function courseStages(mode: Mode, history: string): { CourseStage }
 	return stages
 end
 
+function Round.courseOffer(mode: Mode, level: number, choice: string)
+	local difficulty, reward = Round.projectedLevel(mode, level, choice)
+	return {
+		choice = choice,
+		level = difficulty,
+		rewardLevel = reward,
+		coinsPerNormalRow = Config.SegmentRewards[reward],
+		healingRows = Config.SegmentHealRows[reward],
+	}
+end
+
+function Round.courseOffers(mode: Mode, level: number, decision: number): { any }
+	if decision <= 0 or not Round.isCourseMode(mode) then
+		return {}
+	end
+	local result = {}
+	for _, choice in { "Risk", "Steady", "Recover" } do
+		table.insert(result, Round.courseOffer(mode, level, choice))
+	end
+	return result
+end
+
+function Round.offerMap(mode: Mode, level: number, decision: number): { [string]: any }
+	local result = {}
+	for _, offer in Round.courseOffers(mode, level, decision) do
+		result[offer.choice] = offer
+	end
+	return result
+end
+
 function Round.courseInfo(mode: Mode, history: string): { segment: number, level: number, course: string }
 	local stages = courseStages(mode, history)
 	local last = stages[#stages]
@@ -317,6 +347,36 @@ end
 
 function Round.recoveryLane(row: Row, lives: number): number?
 	return if row.bonusLane ~= nil and lives < Config.Lives then -row.bonusLane else nil
+end
+
+local function telegraphing(source: State): boolean
+	return source.status == "Running" and source.elapsed >= source.attackTelegraphAt and not source.attackResolved
+end
+
+function Round.attackName(source: State): string
+	return if telegraphing(source) then source.attackKind else ""
+end
+
+function Round.timeToImpact(source: State): number
+	if not telegraphing(source) then
+		return 0
+	end
+	return math.max(0, source.attackImpactAt - source.elapsed)
+end
+
+function Round.routeCue(
+	row: Row?,
+	elapsed: number,
+	lives: number,
+	returnAt: number?
+): (number?, number?, number?, number?)
+	if returnAt then
+		return 0, nil, nil, nil
+	end
+	if row and row.time >= elapsed and row.time - elapsed <= Round.window(row) then
+		return row.targetLane, row.bonusLane, Round.recoveryLane(row, lives), row.time
+	end
+	return nil, nil, nil, nil
 end
 
 local function attackAt(mode: Mode, index: number): (string, number, number)
@@ -568,29 +628,59 @@ local function manualCat(state: State): boolean
 	return state.opponent ~= "CPU"
 end
 
-local function catAttackActive(state: State): boolean
-	return not state.attackResolved
-end
+local catAbilities = {
+	CatTackle = { variant = "Attacker", cost = Config.CatAttackCost, cooldown = Config.CatAttackCooldown },
+	CatPunch = { variant = "Attacker", cost = Config.CatAttackCost, cooldown = Config.CatAttackCooldown },
+	CatDash = { variant = "Chaser", cost = Config.CatDashCost, cooldown = Config.CatDashCooldown },
+	CatTrap = { variant = "Director", cost = Config.CatTrapCost, cooldown = Config.CatTrapCooldown },
+}
 
-local function catCanAttack(state: State): boolean
-	return state.opponent == "Attacker" or state.opponent == "HybridCat"
-end
+local catControls = { "CatLeft", "CatRight", "CatDash", "CatTackle", "CatPunch", "CatTrap" }
 
-local function catCanDash(state: State): boolean
-	return state.opponent == "Chaser" or state.opponent == "HybridCat"
-end
-
-local function catCanTrap(state: State): boolean
-	return state.opponent == "Director" or state.opponent == "HybridCat"
-end
-
-local function spendCatEnergy(state: State, cost: number, cooldown: number): boolean
-	if state.cat.cooldown > 0 or state.cat.energy < cost then
+function Round.catActionAllowed(action: string, opponent: string): boolean
+	if opponent == "CPU" then
 		return false
 	end
-	state.cat.energy -= cost
-	state.cat.cooldown = cooldown
-	return true
+	if action == "CatLeft" or action == "CatRight" then
+		return true
+	end
+	local ability = catAbilities[action]
+	return ability ~= nil and (opponent == "HybridCat" or opponent == ability.variant)
+end
+
+function Round.catControls(opponent: string): { string }
+	local actions = {}
+	for _, action in catControls do
+		if Round.catActionAllowed(action, opponent) then
+			table.insert(actions, action)
+		end
+	end
+	return actions
+end
+
+local function canUseCat(opponent: string, cat: Cat, attack: string, action: string): boolean
+	if not Round.catActionAllowed(action, opponent) then
+		return false
+	end
+	if action == "CatLeft" or action == "CatRight" then
+		return attack ~= "Dash" and (if action == "CatLeft" then cat.lane > -1 else cat.lane < 1)
+	end
+	local ability = catAbilities[action]
+	if cat.cooldown > 0 or cat.energy < ability.cost then
+		return false
+	end
+	return if action == "CatTrap" then cat.trapLane == Config.CatNoLane else attack == ""
+end
+
+function Round.catActions(opponent: string, cat: Cat, attack: string): { string }
+	local actions = {}
+	for _, action in catControls do
+		if canUseCat(opponent, cat, attack, action) then
+			table.insert(actions, action)
+		end
+	end
+	table.insert(actions, "Wait")
+	return actions
 end
 
 local function scheduleCatAttack(state: State, kind: string, telegraph: number)
@@ -602,47 +692,25 @@ local function scheduleCatAttack(state: State, kind: string, telegraph: number)
 end
 
 function Round.catInput(state: State, action: string)
-	if state.status ~= "Running" or not manualCat(state) then
+	local attack = if state.attackResolved then "" else state.attackKind
+	local cat = state.cat
+	if state.status ~= "Running" or not canUseCat(state.opponent, cat, attack, action) then
 		return
 	end
-
 	if action == "CatLeft" or action == "CatRight" then
-		if state.attackKind == "Dash" and catAttackActive(state) then
-			return
-		end
-		local direction = if action == "CatLeft" then -1 else 1
-		state.cat.lane = clampLane(state.cat.lane + direction)
+		cat.lane += if action == "CatLeft" then -1 else 1
 		return
 	end
-
-	if action == "CatTackle" or action == "CatPunch" then
-		if not catCanAttack(state) or catAttackActive(state) then
-			return
-		end
-		if spendCatEnergy(state, Config.CatAttackCost, Config.CatAttackCooldown) then
-			scheduleCatAttack(state, if action == "CatTackle" then "Tackle" else "Punch", Config.TelegraphDuration)
-		end
-		return
-	end
-
-	if action == "CatDash" then
-		if not catCanDash(state) or catAttackActive(state) then
-			return
-		end
-		if spendCatEnergy(state, Config.CatDashCost, Config.CatDashCooldown) then
-			scheduleCatAttack(state, "Dash", Config.CatDashTelegraph)
-		end
-		return
-	end
-
+	local ability = catAbilities[action]
+	cat.energy -= ability.cost
+	cat.cooldown = ability.cooldown
 	if action == "CatTrap" then
-		if not catCanTrap(state) or state.cat.trapLane ~= Config.CatNoLane then
-			return
-		end
-		if spendCatEnergy(state, Config.CatTrapCost, Config.CatTrapCooldown) then
-			state.cat.trapLane = state.cat.lane
-			state.cat.trapAt = state.elapsed + Config.CatTrapTelegraph
-		end
+		cat.trapLane = cat.lane
+		cat.trapAt = state.elapsed + Config.CatTrapTelegraph
+	elseif action == "CatDash" then
+		scheduleCatAttack(state, "Dash", Config.CatDashTelegraph)
+	else
+		scheduleCatAttack(state, if action == "CatTackle" then "Tackle" else "Punch", Config.TelegraphDuration)
 	end
 end
 
@@ -974,6 +1042,43 @@ end
 
 function Round.score(state: State): number
 	return state.coins * Config.CoinScore + state.lives * Config.LifeScore + state.bonusScore
+end
+
+function Round.riderView(state: State, role: Role): { [string]: any }
+	local decision = Round.decision(state)
+	local ping = state.pings[role]
+	local view: { [string]: any } = {
+		preference = state.preference,
+		status = state.status,
+		mode = state.mode,
+		opponent = state.opponent,
+		elapsed = state.elapsed,
+		lives = state.lives,
+		score = Round.score(state),
+		combo = state.combo,
+		lane = state.lane,
+		level = state.level,
+		course = state.course,
+		segment = state.segment,
+		decision = decision,
+		pingId = ping.id,
+		pingText = ping.text,
+	}
+	if decision > 0 then
+		view.offers = Round.offerMap(state.mode, state.level, decision)
+		view.decisionEndsIn = Round.decisionEnd(decision) - state.elapsed
+	end
+	if role == "Front" then
+		view.returnAt = state.returnAt
+		view.nextLane, view.bonusLane, view.recoveryLane, view.nextRowAt =
+			Round.routeCue(state.rows[state.nextRow], state.elapsed, state.lives, state.returnAt)
+		view.timeToImpact = Round.timeToImpact(state)
+		view.jumpDuration = Config.JumpDuration
+		view.guardDuration = Config.GuardDuration
+	else
+		view.attack = Round.attackName(state)
+	end
+	return view
 end
 
 return table.freeze(Round)

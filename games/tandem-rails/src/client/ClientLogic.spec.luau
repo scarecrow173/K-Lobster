@@ -1,5 +1,6 @@
 --!strict
 
+local Round = require("../shared/Round")
 local ClientLogic = require("./ClientLogic")
 
 return function(test)
@@ -87,16 +88,16 @@ return function(test)
 	end)
 
 	test("matches the opponent ability matrix shown to cat players", function()
-		assert(#ClientLogic.catActions("CPU") == 0, "CPU cats are not manually controlled")
-		assert(#ClientLogic.catActions("HybridCat") == 6, "hybrid cats expose every cat action")
-		assert(not ClientLogic.catActionAllowed("CatDash", "Attacker"), "attacker cannot dash")
-		assert(ClientLogic.catActionAllowed("CatPunch", "Attacker"), "attacker can punch")
-		assert(ClientLogic.catActionAllowed("CatDash", "Chaser"), "chaser can dash")
-		assert(not ClientLogic.catActionAllowed("CatTrap", "Chaser"), "chaser cannot trap")
-		assert(#ClientLogic.catActions("Chaser") == 3, "chaser exposes movement plus dash only")
-		assert(ClientLogic.catActionAllowed("CatTrap", "Director"), "director can trap")
-		assert(not ClientLogic.catActionAllowed("CatTackle", "Director"), "director cannot tackle")
-		assert(#ClientLogic.catActions("Director") == 3, "director exposes movement plus trap only")
+		assert(#Round.catControls("CPU") == 0, "CPU cats are not manually controlled")
+		assert(#Round.catControls("HybridCat") == 6, "hybrid cats expose every cat action")
+		assert(not Round.catActionAllowed("CatDash", "Attacker"), "attacker cannot dash")
+		assert(Round.catActionAllowed("CatPunch", "Attacker"), "attacker can punch")
+		assert(Round.catActionAllowed("CatDash", "Chaser"), "chaser can dash")
+		assert(not Round.catActionAllowed("CatTrap", "Chaser"), "chaser cannot trap")
+		assert(#Round.catControls("Chaser") == 3, "chaser exposes movement plus dash only")
+		assert(Round.catActionAllowed("CatTrap", "Director"), "director can trap")
+		assert(not Round.catActionAllowed("CatTackle", "Director"), "director cannot tackle")
+		assert(#Round.catControls("Director") == 3, "director exposes movement plus trap only")
 	end)
 
 	test("converts energy against the configured maximum", function()

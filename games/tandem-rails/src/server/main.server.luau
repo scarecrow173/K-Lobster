@@ -225,21 +225,6 @@ local function exitSpectatorMatch(player: Player)
 	end
 end
 
-local function telegraphing(source: Round.State): boolean
-	return source.status == "Running" and source.elapsed >= source.attackTelegraphAt and not source.attackResolved
-end
-
-local function attackName(source: Round.State): string
-	return if telegraphing(source) then source.attackKind else ""
-end
-
-local function timeToImpact(source: Round.State): number
-	if not telegraphing(source) then
-		return 0
-	end
-	return math.max(0, source.attackImpactAt - source.elapsed)
-end
-
 local function emptyPing()
 	return { id = 0, text = "" }
 end
@@ -279,8 +264,8 @@ local function sendSnapshot(player: Player)
 		source.status,
 		role,
 		botActive,
-		if role == "Front" then "" else attackName(source),
-		timeToImpact(source),
+		if role == "Front" then "" else Round.attackName(source),
+		Round.timeToImpact(source),
 		source.lanePosition,
 		math.max(0, source.jumpUntil - source.elapsed),
 		math.max(0, source.guardUntil - source.elapsed),
