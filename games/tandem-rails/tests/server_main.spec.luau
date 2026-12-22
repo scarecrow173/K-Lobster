@@ -237,6 +237,14 @@ local function loadServerMain(studio: boolean)
 		end
 		error("expected a snapshot for the player")
 	end
+	function rig.seat(...: any): any
+		for _, instance in instances do
+			if instance.Name == "TestSeat" then
+				return instance:Invoke(...)
+			end
+		end
+		error("missing test seat")
+	end
 	function rig.readInputs(): { any }
 		for _, instance in instances do
 			if instance.Name == "ReadInputs" and not instance.destroyed then
@@ -249,6 +257,24 @@ local function loadServerMain(studio: boolean)
 end
 
 return function(test: Test)
+	test("Studio server seat shares human inputs, role visibility and lifecycle", function()
+		assert(not pcall(loadServerMain(false).seat, "run", "Rear", "claim"))
+		local rig = loadServerMain(true)
+		local human = rig.addPlayer()
+		rig.input(human, "JoinRider")
+		rig.seat("run", "Rear", "claim")
+		assert(not pcall(rig.seat, "other", "Rear", "input", "JoinRider"))
+		rig.seat("run", "Rear", "input", "JoinRider")
+		rig.input(human, "StartHybrid")
+		rig.pump(0.1)
+		local view = rig.seat("run", "Rear", "observe")
+		assert(view.role == "Rear" and view.elapsed > 0 and view.nextLane == nil)
+		rig.seat("run", "Rear", "input", "Right")
+		local rows = rig.readInputs()
+		assert(rows[#rows].role == "Rear" and rows[#rows].action == "Right")
+		rig.seat("run", "Rear", "release")
+		assert(not pcall(rig.seat, "run", "Rear", "observe"))
+	end)
 	test("live spectator snapshots distinguish inference status from round status", function()
 		local rig = loadServerMain(true)
 		local owner = rig.addPlayer()

@@ -353,7 +353,7 @@ local function watch(player: Player)
 	end
 end
 
-Network.Input.On(function(player, action)
+local function handleInput(player: Player, action: string)
 	if type(action) ~= "string" or #action > 32 then
 		return
 	end
@@ -438,7 +438,58 @@ Network.Input.On(function(player, action)
 	if role == "Front" or role == "Rear" then
 		Round.input(state, role :: Round.Role, action, Lobby.riderBot(session))
 	end
-end)
+end
+
+Network.Input.On(handleInput)
+
+-- Studio test seats have lobby identities but no Player or client replication.
+if RunService:IsStudio() then
+	local bridge = Instance.new("BindableFunction")
+	bridge.Name = "TestSeat"
+	local owners: { [string]: { token: string, key: any } } = {}
+	bridge.OnInvoke = function(token: string, seat: string, command: string, action: string?)
+		assert(seat == "Front" or seat == "Rear" or seat == "Cat", "unknown test seat")
+		local owner = owners[seat]
+		if command == "claim" then
+			assert(owner == nil and spectatorMatch == nil and state.status ~= "Running", "seat unavailable")
+			owners[seat] = { token = token, key = {} }
+			return true
+		end
+		assert(owner and owner.token == token, "inactive seat session")
+		local key = owner.key
+		if command == "release" then
+			watch(key)
+			owners[seat] = nil
+			return true
+		end
+		assert(spectatorMatch == nil, "spectator round active")
+		if command == "input" then
+			assert(action and action ~= "WatchLive" and action ~= "WatchAI" and action ~= "ExitSpectator")
+			handleInput(key, action)
+			return true
+		end
+		assert(command == "observe", "unknown seat operation")
+		local role = Lobby.role(session, key)
+		local view: { [string]: any } = {}
+		if role == "Front" or role == "Rear" then
+			view = Round.riderView(state, role)
+		elseif role == "Cat" then
+			view = Round.catView(state)
+		end
+		view.role = role
+		view.elapsed = state.elapsed
+		view.status = state.status
+		view.mode = state.mode
+		view.rotation = session.rotation
+		view.opponent = state.opponent
+		view.score = Round.score(state)
+		view.lives = state.lives
+		view.coins = state.coins
+		view.bonusScore = state.bonusScore
+		return view
+	end
+	bridge.Parent = script
+end
 
 Players.PlayerAdded:Connect(configureInput)
 for _, player in Players:GetPlayers() do
