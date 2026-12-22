@@ -264,6 +264,27 @@ runLive(course, 15.2, seen, nil)
 assert(LiveMatch.status(course) == "live", "course-mode live play remains healthy")
 assert(#course.history >= 1, "live Front/Rear course inputs lock a course choice")
 
+local realtime = LiveMatch.start("Classic", "Attacker")
+LiveMatch.step(realtime, 1.5)
+local first = LiveMatch.pendingQuestions(realtime, true)
+local late = first.questions[1]
+LiveMatch.step(realtime, 0.5)
+local advanced = LiveMatch.pendingQuestions(realtime)
+assert(advanced.elapsed > first.elapsed + 0.4, "inference cannot pause an armed match")
+assert(advanced.expired[1] == late.id, "unanswered input expires on the game clock")
+assert(not LiveMatch.submitAction(late.id, "CatPunch"), "stale attack cannot reach a later turn")
+local nextTurn = nil
+for _ = 1, 100 do
+	LiveMatch.step(realtime, 1 / 30)
+	nextTurn = LiveMatch.pendingQuestions(realtime).questions[1]
+	if nextTurn then
+		break
+	end
+end
+assert(nextTurn and LiveMatch.submitAction(nextTurn.id, "Wait"), "voluntary wait is a valid choice")
+LiveMatch.step(realtime, 0.3)
+assert(not table.find(advanced.expired, nextTurn.id), "Wait is not a missed deadline")
+
 local invalid = LiveMatch.start("Classic", "CPU")
 assert(LiveMatch.status(invalid) == "failed", "an inert CPU opponent is not a controlled live cat")
 LiveMatch.step(invalid, 0.1)

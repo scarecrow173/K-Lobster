@@ -20,9 +20,11 @@ def publish(path, data):
             time.sleep(0.025 * (attempt + 1))
 
 
-def wait(path, timeout=600):
+def wait(path, timeout=600, *, cancelled=None):
     deadline = time.monotonic() + timeout
     while not path.is_file():
+        if cancelled is not None and cancelled.is_set():
+            return None
         if time.monotonic() >= deadline:
             raise TimeoutError(str(path))
         time.sleep(0.1)
@@ -41,10 +43,10 @@ class Mailbox:
             publish(self.path / (self.previous + ".next"), question)
         self.previous = question.get("id")
 
-    def ask(self, system, data, schema, limit, temperature=0):
+    def ask(self, system, data, schema, limit, temperature=0, *, cancelled=None):
         token = uuid.uuid4().hex
         self.notify(dict(id=token, system=system, data=data, schema=schema))
-        return wait(self.path / (token + ".json"))
+        return wait(self.path / (token + ".json"), cancelled=cancelled)
 
     def close(self, failed=False):
         self.notify(dict(done=not failed, failed=failed))

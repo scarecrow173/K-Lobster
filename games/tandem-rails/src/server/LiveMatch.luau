@@ -24,6 +24,7 @@ type Status = "connecting" | "failed" | "live"
 
 type Question = {
 	id: string,
+	deadline: number,
 	seat: Seat,
 	event: string,
 	actions: { string },
@@ -38,6 +39,8 @@ type PendingInput = {
 }
 
 type Controller = {
+	realtime: boolean,
+	expired: { string },
 	serial: number,
 	phase: Status,
 	accumulator: number,
@@ -327,6 +330,7 @@ local function makeQuestion(
 	questionSerial += 1
 	return {
 		id = `q{questionSerial}`,
+		deadline = state.elapsed + REACTION[seat],
 		seat = seat,
 		event = event,
 		actions = actions,
@@ -534,7 +538,7 @@ local function scheduleInputs(controller: Controller, state: Round.State, questi
 	if action == "Wait" then
 		return
 	end
-	local baseDelay = REACTION[question.seat]
+	local baseDelay = math.max(0, question.deadline - state.elapsed)
 	if question.event == "steer" or question.event == "dash" or question.event == "trap" then
 		local destination = if action == "GoLeft"
 			then -1
@@ -585,6 +589,7 @@ end
 local function publicQuestion(question: Question): Question
 	return {
 		id = question.id,
+		deadline = question.deadline,
 		seat = question.seat,
 		event = question.event,
 		actions = table.clone(question.actions),
@@ -594,7 +599,7 @@ local function publicQuestion(question: Question): Question
 end
 
 local function waitingForDriver(controller: Controller): boolean
-	return controller.phase ~= "failed" and #controller.pendingQuestions > 0
+	return not controller.realtime and controller.phase ~= "failed" and #controller.pendingQuestions > 0
 end
 
 local function latestController(): (Round.State?, Controller?)
@@ -645,7 +650,7 @@ local function removeQuestion(controller: Controller, question: Question)
 	end
 end
 
-function LiveMatch.pendingQuestions(state: Round.State?): { [string]: any }
+function LiveMatch.pendingQuestions(state: Round.State?, realtime: boolean?): { [string]: any }
 	local target, controller = resolveController(state)
 	if target == nil or controller == nil then
 		return {
@@ -656,12 +661,19 @@ function LiveMatch.pendingQuestions(state: Round.State?): { [string]: any }
 			questions = {},
 		}
 	end
+	if realtime and controller.phase == "connecting" then
+		controller.realtime = true
+		controller.phase = "live"
+	end
 	local questions: { Question } = {}
 	for _, question in controller.pendingQuestions do
 		table.insert(questions, publicQuestion(question))
 	end
 	return {
 		active = true,
+		matchId = controller.serial,
+		realtime = controller.realtime,
+		expired = controller.expired,
 		status = controller.phase,
 		roundStatus = target.status,
 		elapsed = round3(target.elapsed),
@@ -708,6 +720,15 @@ end
 
 local function updateLiveSeats(controller: Controller, state: Round.State)
 	applyDueInputs(controller, state)
+	if controller.realtime then
+		for index = #controller.pendingQuestions, 1, -1 do
+			local question = controller.pendingQuestions[index]
+			if state.elapsed + TIME_EPSILON >= question.deadline then
+				table.insert(controller.expired, question.id)
+				removeQuestion(controller, question)
+			end
+		end
+	end
 	if controller.phase == "failed" or waitingForDriver(controller) or state.status ~= "Running" then
 		return
 	end
@@ -737,6 +758,8 @@ function LiveMatch.start(mode: Round.Mode, opponent: Round.Opponent): Round.Stat
 	controllerSerial += 1
 	controllers[state] = {
 		serial = controllerSerial,
+		realtime = false,
+		expired = {},
 		phase = phase,
 		accumulator = 0,
 		nextCatAt = CAT_FIRST_DECISION_AT,

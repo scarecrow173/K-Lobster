@@ -183,7 +183,7 @@ local function startSpectatorMatch(player: Player, kind: SpectatorKind, module: 
 		driver.Name = "LiveDriver"
 		driver.OnInvoke = function(id: string?, action: string?)
 			if id == nil then
-				return module.pendingQuestions(matchState)
+				return module.pendingQuestions(matchState, action == "realtime")
 			end
 			return module.submitAction(id, action)
 		end

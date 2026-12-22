@@ -2,19 +2,15 @@
 # requires-python = ">=3.11"
 # dependencies = ["mcp>=1.12,<2"]
 # ///
-"""Drive a Tandem Rails Studio live spectator through the local model only.
+"""Drive Tandem Rails in Studio. Hierarchical play uses D3-Lite on a running clock.
 
 Start WatchLive in a Studio Server session, then run this from the repository root:
 
-    uv run games/tandem-rails/playtest/live_driver.py --studio-id ID
+    uv run games/tandem-rails/playtest/live_driver.py --studio-id ID --preset local-hierarchical
 
 The driver keeps one persistent local Studio MCP connection. It polls only the
 public pending seat questions exposed by LiveMatch in the Server datamodel,
-asks the loopback llama.cpp/OpenAI-compatible model through
-llm_match.LocalLLM.ask, and submits the validated action id back to the module.
-Questions stay pending while no driver is attached, so a driver started late
-still receives the first question. No remote URLs, cloud service, or gameplay
-network remote is used.
+and submits validated action ids. Use local-direct to pause for each answer.
 """
 import argparse
 import asyncio
@@ -22,22 +18,43 @@ import json
 import math
 import os
 import sys
+import threading
+import time
+from contextlib import ExitStack
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.play_studio import connect
+sys.path.insert(0, str(ROOT / "scripts"))
+import play_agent
+import play_choice
+import play_decider
+import play_nanojev
+import play_worker
+from play_studio import connect
 from llm_match import LocalLLM, RULES, assert_public_view
 
 TERMINAL_ROUND_STATUSES = {"Clear", "Failed"}
 LIVE_STATUSES = {"connecting", "live", "failed"}
-POLL_CODE = (
-    "local driver=game.ServerScriptService.TandemRailsServer:FindFirstChild('LiveDriver'); "
-    "return game.HttpService:JSONEncode(if driver then driver:Invoke() else "
-    "{active=false,status='connecting',roundStatus='',elapsed=0,questions={}})"
-)
+POLL_CODE = """
+local folder=game.ServerScriptService.TandemRailsServer
+local mode='%s'
+local untilTime=os.clock()+0.5
+repeat
+    local driver=folder:FindFirstChild('LiveDriver')
+    if not driver then
+        return game.HttpService:JSONEncode({active=false,status='connecting',roundStatus='',elapsed=0,questions={}})
+    end
+    local packet=driver:Invoke(nil,mode)
+    if mode=='paused' or #packet.questions>0 or packet.roundStatus~='Running'
+        or packet.status=='failed' or os.clock()>=untilTime then
+        return game.HttpService:JSONEncode(packet)
+    end
+    task.wait()
+until false
+"""
 REPLY_CONTRACT = "Choose exactly one available action. Do not use hidden information."
 
 
@@ -101,6 +118,7 @@ def validate_question(item):
         "actions": list(actions),
         "opportunity": opportunity,
         "view": view,
+        "deadline": item.get("deadline"),
     }
 
 
@@ -121,6 +139,9 @@ def validate_poll(payload):
         raise RuntimeError(f"LiveMatch poll payload is invalid: {payload!r}")
     return {
         "active": active,
+        "matchId": payload.get("matchId"),
+        "realtime": payload.get("realtime", False),
+        "expired": list(payload.get("expired", [])),
         "status": status,
         "roundStatus": round_status,
         "elapsed": float(elapsed),
@@ -141,8 +162,9 @@ async def execute_server(call, studio_id, code):
     return await call("execute_luau", studio_id=studio_id, datamodel_type="Server", code=code)
 
 
-async def poll_pending(call, studio_id):
-    return validate_poll(decode_json(await execute_server(call, studio_id, POLL_CODE), "LiveMatch poll result"))
+async def poll_pending(call, studio_id, realtime=False):
+    code = POLL_CODE % ("realtime" if realtime else "paused")
+    return validate_poll(decode_json(await execute_server(call, studio_id, code), "LiveMatch poll result"))
 
 
 async def submit_action(call, studio_id, question, action):
@@ -183,13 +205,15 @@ async def ask_all(model, questions):
     return await asyncio.gather(*(ask_one(model, question) for question in questions))
 
 
-async def drive(args):
+async def drive_direct(args):
     model = LocalLLM(args.port, args.model)
     async with connect() as call:
         print(f"[live-driver] connected to Studio {args.studio_id}; waiting for public seat questions", flush=True)
         waiting_logged = False
         while True:
             payload = await poll_pending(call, args.studio_id)
+            if payload["realtime"]:
+                raise RuntimeError("start a fresh match for local-direct")
             if not payload["active"]:
                 if not waiting_logged:
                     print("[live-driver] no LiveMatch instance yet; start WatchLive in Studio", flush=True)
@@ -229,6 +253,108 @@ async def drive(args):
                 }, ensure_ascii=False), flush=True)
 
 
+def log(event, **fields):
+    print(json.dumps(dict(event=event, **fields), ensure_ascii=False), flush=True)
+
+
+def setup_choice(args, stack):
+    folder = ROOT / "build" / "deciders"
+    lower = play_nanojev.ChoiceProcess(folder / "d3", play_decider.__file__, folder / "d3-lite" / "model")
+    stack.callback(lower.close)
+    upper = {}
+    cancelled = threading.Event()
+    for seat in RULES:
+        if args.preset == "worker-hierarchical":
+            path = args.workers / seat
+            box = stack.enter_context(play_worker.Mailbox(path))
+            (path / "spec.md").write_text(play_agent.worker_brief(path, seat), encoding="utf-8")
+            upper[seat] = box
+        else:
+            upper[seat] = play_agent.LocalModel(args.port, args.model)
+
+    def plan(seat, request, recent):
+        prompt = RULES[seat].partition(" Choose one available")[0] + (
+            "\nReturn JSON objective and priorities in two brief phrases. No button names.")
+        data = dict(seat=seat, current=request, recent=recent)
+        schema = play_agent.obj(objective=play_agent.TEXT, priorities=play_agent.TEXT)
+        start = time.monotonic()
+        options = {"cancelled": cancelled} if args.workers else {}
+        strategy = upper[seat].ask(prompt, data, schema, 192, **options)
+        if cancelled.is_set():
+            return None
+        play_agent.validate(strategy, schema)
+        log("plan", seat=seat, seconds=time.monotonic() - start, strategy=strategy)
+        return strategy
+
+    runtime = play_choice.ChoiceRuntime(None, "", True, plan, lower.score)
+    stack.callback(runtime.close)
+    stack.callback(cancelled.set)
+    runtime.start(RULES)
+    return runtime
+
+
+async def drive_realtime(args):
+    histories = {seat: [] for seat in RULES}
+    next_update = {seat: 6 for seat in RULES}
+    match = None
+    expired = set()
+    with ExitStack() as stack:
+        runtime = setup_choice(args, stack)
+        async with connect() as call:
+            while True:
+                before = time.monotonic()
+                packet = await poll_pending(call, args.studio_id, True)
+                received = time.monotonic()
+                if not packet["active"]:
+                    if match is not None:
+                        raise RuntimeError("spectator exited")
+                    await asyncio.sleep(0.25)
+                    continue
+                if not packet["realtime"] or packet["matchId"] is None:
+                    raise RuntimeError("expected a new realtime-enabled Studio match")
+                if match is None:
+                    match = packet["matchId"]
+                    started = received
+                    initial = packet["elapsed"]
+                    log("armed", preset=args.preset, elapsed=initial)
+                if packet["matchId"] != match or packet["status"] == "failed":
+                    raise RuntimeError("live match failed or changed")
+                for token in packet["expired"]:
+                    if token not in expired:
+                        log("expired", questionId=token)
+                        expired.add(token)
+                if packet["roundStatus"] in TERMINAL_ROUND_STATUSES:
+                    log("finished", status=packet["roundStatus"], elapsed=packet["elapsed"],
+                        gameSeconds=packet["elapsed"] - initial, wallSeconds=received - started,
+                        expired=len(expired))
+                    return 0
+                # Studio owns the simulation clock. Anchor each batch to its server sample.
+                runtime.origin = received - packet["elapsed"]
+                for q in sorted(packet["questions"], key=lambda item: item["deadline"]):
+                    seat = q["seat"]
+                    view = dict(q["view"])
+                    view.pop("role")
+                    at = view["elapsed"]
+                    refresh = at >= next_update[seat]
+                    if refresh:
+                        next_update[seat] = at + 6
+                    request = dict(role=seat, event=q["event"], actions=q["actions"], view=view,
+                                   question=q["opportunity"]["prompt"], replan=refresh,
+                                   epoch=view.get("segment"), budget=q["deadline"] - at)
+                    turn = runtime.act(request, histories[seat])
+                    sending = time.monotonic()
+                    accepted, reason = await submit_action(call, args.studio_id, q, turn["action"])
+                    if not accepted and reason not in {"unknown pending question", "the round is not running"}:
+                        raise RuntimeError(reason)
+                    actual = turn["action"] if accepted else "Wait"
+                    histories[seat] = (histories[seat] + [dict(view=view, action=actual)])[-4:]
+                    log("decision", questionId=q["id"], seat=seat, intended=turn["action"], action=actual,
+                        elapsed=at, accepted=accepted, missedDeadline=turn["missedDeadline"] or not accepted,
+                        cause=turn["deadlineCause"] or (None if accepted else "transport"),
+                        strategy=turn["strategy"], inferenceSeconds=turn["inferenceSeconds"],
+                        pollSeconds=received-before, submitSeconds=time.monotonic()-sending)
+
+
 def port_number(value):
     try:
         port = int(value)
@@ -257,16 +383,24 @@ def parse_args(argv=None):
     parser.add_argument("--studio-id", required=True, metavar="ID", help="Studio instance id from play_studio.py list")
     parser.add_argument("--port", type=port_number, default=port_number(os.environ.get("KL_LLM_PORT", "18087")))
     parser.add_argument("--model", default="local", help="model name expected by the loopback server")
-    parser.add_argument("--poll-interval", type=positive_seconds, default=0.2, help="seconds between Server polls")
+    parser.add_argument("--preset", choices=["local-direct", "local-hierarchical", "worker-hierarchical"],
+                        default="local-hierarchical")
+    parser.add_argument("--workers", type=Path, help="new directory for three Worker mailboxes")
+    parser.add_argument("--poll-interval", type=positive_seconds, default=0.01, help="seconds between Server polls")
     args = parser.parse_args(argv)
     if not args.studio_id.strip():
         parser.error("--studio-id must not be empty")
+    if (args.preset == "worker-hierarchical") != bool(args.workers):
+        parser.error("--workers is required exclusively for worker-hierarchical")
+    if args.workers:
+        args.workers.mkdir(parents=True, exist_ok=False)
     return args
 
 
 def main(argv=None):
     try:
-        return asyncio.run(drive(parse_args(argv)))
+        args = parse_args(argv)
+        return asyncio.run(drive_direct(args) if args.preset == "local-direct" else drive_realtime(args))
     except KeyboardInterrupt:
         return 130
     except Exception as exc:
