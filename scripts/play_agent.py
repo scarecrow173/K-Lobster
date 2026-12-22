@@ -7,6 +7,8 @@ import math
 import os
 import runpy
 import time
+from threading import Lock
+from play_perception import StudioScreenCapture, model_input, visual_input
 from contextlib import ExitStack
 from dataclasses import asdict
 from functools import partial
@@ -108,9 +110,11 @@ class LocalModel:
 class WorkerModel:
     def __init__(self, box):
         self.box = box
+        self.lock = Lock()
 
     def ask(self, system, data, schema, limit, temperature=0):
-        answer = self.box.ask(system, data, schema, limit, temperature)
+        with self.lock:
+            answer = self.box.ask(system, data, schema, limit, temperature)
         validate(answer, schema)
         return answer
 
@@ -119,9 +123,9 @@ def worker_brief(path, role, observation="data"):
     command = f'python scripts/play_worker.py "{path.as_posix()}"'
     visual = "" if observation == "data" else """
 For every gameplay or strategy request with an image, OPEN that exact PNG using view_image
-before replying. It shows your own Lune simulator view, not Roblox Studio. You may inspect
+before replying. It shows your seat in the configured runtime. You may inspect
 only those provided images, including your own referenced images during assessment.
-The program executes a separate local classifier in hierarchical mode; do not run it yourself.
+Answer only the supplied questions. The harness runs any local classifiers.
 """
     return f"""Play as the {role} seat in this ongoing local game until done, then report via worker_done.
 You are a player, not a developer. Read only your own questions using this command from the repository root:
@@ -223,10 +227,12 @@ def experience_prepare(experiences, snapshots):
     return prepare
 
 
-def visual_input(request, image, mixed):
-    if mixed:
-        return dict(request, image=str(image.resolve()))
-    return dict(role=request["role"], actions=request["actions"], image=str(image.resolve()))
+def screen_scores(model, rules, strategy, request):
+    options = request["actions"]
+    answer = model.ask("Open the supplied frame with view_image and choose one legal action.\n" + rules,
+                       dict(strategy=strategy, current=model_input(request)),
+                       obj(action=dict(type="string", enum=options), intent=TEXT), 128)
+    return {option: float(option == answer["action"]) for option in options}
 
 
 def load_visual(folder):
@@ -282,6 +288,9 @@ def assess(model, rules, player, turns, outcome):
                 for i, t in enumerate(turns, 1)]
     data = dict(player=player, trajectory=evidence, outcome=outcome)
     for item, turn in zip(evidence, turns):
+        if turn.get("perception") == "screen":
+            for key in ("view", "event", "nextLives"):
+                item.pop(key)
         if "frame" in turn:
             item["frame"] = turn["frame"]
     prompt = ("この席のペルソナとして、自席の記録だけを根拠に日本語で評価。実際の画面や人の感情は推測しない。"
@@ -359,6 +368,10 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
             ("assessment", "spectator") if studio else ("assessment",), args.brain,
             "hierarchical" if args.decision == "choice" else "direct",
             "data" if args.observation == "data" else "visual", experience_default)
+    screens = {role for role, spec in config_session.seats.items() if spec.perception.visual}
+    if screens:
+        exchange.perception = StudioScreenCapture(out / "agent" / trial["id"])
+    only_screens = bool(screens) and screens == set(trial["team"])
     profile_root = profile_root or out.parent / "profiles"
     profile_paths = {}
     for role, spec in config_session.seats.items():
@@ -467,7 +480,11 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
         runtime['losses'] = losses
     choice_port = args.choice_port or args.port
     scorer = None
-    if args.decider:
+    if only_screens and (args.prewarm_decider or args.prewarm_choice):
+        raise ValueError("screen-only Workers do not use a local classifier to prewarm")
+    if only_screens:
+        runtime["classifier"] = dict(weights="Worker", observation="screen")
+    elif args.decider:
         meta = play_contract.read(args.decider / "model.verify.json")
         if not meta.get("verified"):
             raise ValueError("expected verified local bundle")
@@ -520,6 +537,8 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
     identity = dict(trial=trial, model=args.model if args.brain == "local" else "worker", runtime=runtime, driver=getattr(exchange, "driver", "agent-lune"),
                     brain=args.brain, decision=args.decision, clock=args.clock, observation=args.observation,
                     protocol=protocol.hexdigest())
+    if screens:
+        identity["perceptions"] = {role: config_session.seats[role].perception.mode for role in trial["team"]}
     if manual:
         identity['exposure'] = dict(available=manual, reading=reading, source='manual', presented=rules)
     if seats_spec is not None:
@@ -566,6 +585,8 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
     submitted_snapshots = {}
 
     def plan(role, request, recent):
+        if role in screens and request is not None:
+            request = model_input(request)
         if visual:
             if request is None:
                 request = dict(intro, role=role)
@@ -574,7 +595,8 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                 image = root / request["frame"]
             request = visual_input(request, image, True)
         data = dict(player=seat(trial, role), current=request,
-                    recent=[dict(view=t["view"], action=t["action"]) for t in recent])
+                    recent=[dict(action=t["action"]) if config_session.seats[role].perception.mode == "screen"
+                            else dict(view=t["view"], action=t["action"]) for t in recent])
         prompt = ("Set a high-level objective and tradeoff priorities for your seat based on your persona, "
                   "recent outcomes and partner cues. Two short English noun phrases only. "
                   "Do not give tactical instructions or name any button or action. "
@@ -609,6 +631,8 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
             return "Ready"
         role = request["role"]
         history = histories[role]
+        if role in screens and request.get("perception") != config_session.seats[role].perception.mode:
+            raise ValueError(f"{role}: missing or mismatched Studio perception")
         if manual or seats_spec is not None:
             request = {k: v for k, v in request.items() if k not in ('question', 'criteria')}
         attention_miss = None
@@ -683,7 +707,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
     for role in histories:
         if args.brain == "worker":
             box = stack.enter_context(play_worker.Mailbox(getattr(exchange, "worker_root", root / "workers") / role))
-            (box.path / "spec.md").write_text(worker_brief(box.path, role, args.observation), encoding="utf-8")
+            (box.path / "spec.md").write_text(worker_brief(box.path, role, "screen" if role in screens else args.observation), encoding="utf-8")
             models[role] = WorkerModel(box)
         else:
             models[role] = local
@@ -709,7 +733,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
     if not (root / "result.json").exists():
         with ExitStack() as playing:
             if args.decision == "choice":
-                if args.openjev or args.nanojev or args.decider:
+                if not only_screens and (args.openjev or args.nanojev or args.decider):
                     started = time.monotonic()
                     if args.decider:
                         env = args.decider.parent / "d3" if args.decider.name.startswith("d3-") else args.decider
@@ -732,7 +756,10 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
 
                 def seat_aware(score):
                     def wrapped(_rules, strategy, request):
-                        return score(seat_rules(request["role"]), strategy, request)
+                        role = request["role"]
+                        if role in screens:
+                            return screen_scores(models[role], seat_rules(role), strategy, request)
+                        return score(seat_rules(role), strategy, request)
                     return wrapped
 
                 choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan, seat_aware(base_scorer), warmup=warmup,

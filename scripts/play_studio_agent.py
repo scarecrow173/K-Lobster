@@ -7,6 +7,8 @@ import time
 from contextlib import AsyncExitStack
 from pathlib import Path
 
+import play_perception
+from play_perception import StudioScreenCapture, annotate_request, parse_perceptions
 from play_seat_host import lune_seat
 from play_session import validate_inputs
 from play_studio import connect
@@ -83,6 +85,7 @@ class RoundDriver:
         self.terminal = False
         self.recording = outer.recording_rows(trial)
         self.hosts = {}
+        self.perception = outer.perception
 
     def controller(self, role):
         return self.outer.controllers.get(role)
@@ -181,9 +184,19 @@ class RoundDriver:
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
 
+    async def perceive(self, role, request):
+        spec = self.outer.perceptions[role]
+        if not spec.visual:
+            return request
+        captured = await self.perception.capture(self.outer.call, self.clients[role], role)
+        at = time.monotonic() - self.origin if self.origin is not None else request["view"]["elapsed"]
+        self.record(role, "perception", {"mode": spec.mode, "frame": captured.frame}, at)
+        return annotate_request(request, captured, spec.mode)
+
     async def handle_event(self, role, request, context):
         try:
             async with self.locks[role]:
+                request = await self.perceive(role, request)
                 action = await asyncio.to_thread(self.act, request)
                 self.record(role, "decisionInput", action, request["view"]["elapsed"])
                 await self.dispatch_chain(role, request, action, context)
@@ -274,7 +287,8 @@ def journal_rows(entries, roles):
 class StudioExchange:
     driver = 'agent-studio'
 
-    def __init__(self, clients, adapter, config, poll_interval=0.03, *, controllers=None, spectator=None):
+    def __init__(self, clients, adapter, config, poll_interval=0.03, *, controllers=None, spectator=None,
+                 perceptions=None, multimodal=False, capture_root=None):
         self.round_type = adapter.Driver
         self.host_driver = Path(adapter.__file__).with_name("seatHost.luau")
         declared_roles = list(adapter.Driver.roles)
@@ -327,9 +341,21 @@ class StudioExchange:
             raise ValueError('studio client IDs must be non-empty strings')
         self.clients = list(clients)
         self.seat_rules = {role: text for role, text in rules.items() if self.controllers[role] == 'agent'}
+        self.perceptions = parse_perceptions(perceptions, self.seat_rules, multimodal)
+        if isinstance(capture_root, str) and not capture_root.strip():
+            raise ValueError('Studio capture root must be a non-empty path')
+        try:
+            self.capture_root = Path(capture_root) if capture_root is not None else None
+        except TypeError as exc:
+            raise ValueError('Studio capture root must be a path') from exc
+        if any(spec.visual for spec in self.perceptions.values()) and self.capture_root is None:
+            raise ValueError('visual Studio perception requires a capture root')
+        self.perception = (StudioScreenCapture(self.capture_root)
+                           if any(spec.visual for spec in self.perceptions.values()) else None)
         self.config = config
         self.poll_interval = poll_interval
-        self.sources = (Path(__file__), Path(adapter.__file__), *adapter.Driver.sources)
+        self.sources = (Path(__file__), Path(play_perception.__file__), Path(adapter.__file__),
+                        *adapter.Driver.sources)
 
     def recording_rows(self, trial):
         if not isinstance(trial, dict):

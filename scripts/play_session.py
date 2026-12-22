@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from play_contract import read
+from play_perception import SeatPerception
 from play_experience import normalize_mode, uses_memory
 from play_observers import OBSERVER_NAMES, observe, write_json
 
@@ -17,6 +18,7 @@ class Seat:
     host: str | None = None
     experience: str = "none"
     profile: str | None = None
+    perception: SeatPerception = SeatPerception()
 
     def __post_init__(self):
         object.__setattr__(self, "experience", normalize_mode(self.experience))
@@ -60,7 +62,7 @@ class SessionConfig:
         if not isinstance(data.get("seats"), dict) or not data["seats"]:
             raise ValueError("provide a non-empty seats object")
         for role, spec in data["seats"].items():
-            fields(spec, {"controller", "persona", "host", "experience", "profile"})
+            fields(spec, {"controller", "persona", "host", "experience", "profile", "perception", "multimodal"})
             controller, persona = spec.get("controller"), spec.get("persona")
             if controller not in ("agent", "human", "cpu", "fixed-policy", "recorded"):
                 raise ValueError(f"{role}: unknown controller")
@@ -86,7 +88,10 @@ class SessionConfig:
             profile = spec.get("profile")
             if profile is not None and (not isinstance(profile, str) or not re.fullmatch("[A-Za-z0-9_-]+", profile)):
                 raise ValueError(f"{role}: invalid experience profile")
-            seats[role] = Seat(controller, persona, host, override or "none", profile)
+            perception = SeatPerception(spec.get("perception", "data"), spec.get("multimodal", False))
+            if ("perception" in spec or "multimodal" in spec) and (runtime != "studio" or controller != "agent"):
+                raise ValueError(f"{role}: perception requires a Studio agent")
+            seats[role] = Seat(controller, persona, host, override or "none", profile, perception)
         controllers = [s.controller for s in seats.values()]
         ai = data.get("agent", {})
         fields(ai, {"brain", "decision", "observation", "experience"})
@@ -119,9 +124,13 @@ class SessionConfig:
         experience = normalize_mode(ai.get("experience", False))
         seats = {role: Seat(seat.controller, seat.persona, seat.host,
                             experience_overrides[role] if experience_overrides[role] is not None
-                            else experience if seat.controller == "agent" else "none", seat.profile)
+                            else experience if seat.controller == "agent" else "none", seat.profile, seat.perception)
                  for role, seat in seats.items()}
         for role, seat in seats.items():
+            if seat.perception.visual and brain != "worker":
+                raise ValueError(f"{role}: Studio screens require a multimodal Worker")
+            if seat.perception.mode == "screen" and uses_memory(seat.experience):
+                raise ValueError(f"{role}: structured experience requires data or screen-data")
             if seat.profile and seat.experience not in ("persistent", "fork"):
                 raise ValueError(f"{role}: profiles require persistent or fork experience")
         if observation == "visual" and any(uses_memory(seat.experience) for seat in seats.values()):

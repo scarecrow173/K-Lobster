@@ -241,7 +241,11 @@ class ChoiceRuntime:
                     return None
                 scorer = self.upper if strategic else self.scorer
                 return scorer(self.rules, strategy, perceived)
-            job = (self.deliberation if strategic else self.scoring).submit(score)
+            executor = self.deliberation if strategic else self.scoring
+            # A slow image Worker must not occupy the shared local classifier.
+            if perceived.get("image"):
+                executor = self.pool
+            job = executor.submit(score)
             try:
                 probs = job.result(timeout=max(0, deadline - time.monotonic()) if self.realtime else None)
             except TimeoutError:

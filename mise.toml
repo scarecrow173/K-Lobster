@@ -67,7 +67,7 @@ run = "selene games packages scripts"
 run = ["lune run scripts/test.luau", "node --test scripts/validate.test.mjs", "uv run scripts/test_playtest.py",
      "uv run scripts/test_play_observers.py", "uv run scripts/test_studio_seats.py",
      "lune run games/tandem-rails/playtest/livemock.luau",
-     "uv run scripts/test_motor.py", "uv run scripts/test_experience.py", "uv run scripts/test_screen.py"]
+     "uv run scripts/test_motor.py", "uv run scripts/test_experience.py", "uv run scripts/test_play_perception.py", "uv run scripts/test_screen.py"]
 
 [tasks.phase]
 description = "Audit a game or advance an approved gate: mise run phase -- sandbox [--advance]"
