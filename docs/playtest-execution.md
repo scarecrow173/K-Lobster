@@ -1,6 +1,6 @@
 # Tandem Rails の実行経路
 
-通常対戦を評価するときは [session](play-session.md) で Studio を指定し、観戦者のクライアントを撮影する。ソロの `L` は同じ判断処理を使うが、通常対戦のクライアント通信は通らない。
+通常対戦を評価するときは [session](play-session.md) で Studio を指定し、観戦者のクライアントを撮影する。ソロの `L` と `P` も通常対戦の状態、入力記録、Heartbeat の `stepActiveMatch` を使う。`L` は LiveDriver 経由で入力を受け、接続待ちでは時計を止める。停止時計の試験ではドライバーのポーリングで進める。通常対戦のクライアント通信を調べる場合は複数 Client を使う。
 
 ```text
 session / agent / studio-agent / L
