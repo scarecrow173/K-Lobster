@@ -36,6 +36,7 @@ class JournalTest(unittest.TestCase):
                                                           snapshotAge=0.5, remaining=2)}})
             driver = SimpleNamespace(clients={"Front": "client"}, execute=execute,
                                      state_key="game", countdowns=("remaining",))
+            driver.read_observation = lambda role: RoundDriver.read_observation(driver, role)
             return await RoundDriver.observe_one(driver, "Front")
 
         for status in ("Failed", "Clear", "Choosing", "Running"):
@@ -86,6 +87,20 @@ def dispatch_action(code):
 
 
 class StudioSeatsTest(unittest.TestCase):
+    def test_server_agent_requires_no_client_and_cannot_capture(self):
+        tandem = play_studio_agent.load_adapter(Path('games/tandem-rails/playtest'))
+        kwargs = dict(controllers={"Front": "human", "Cat": "cpu"}, spectator=False,
+                      server_roles=["Rear"], server="server")
+        exchange = StudioExchange(["human"], tandem, {}, **kwargs)
+        self.assertEqual(("Front",), exchange.client_roles)
+        self.assertEqual({"Rear"}, set(exchange.seat_rules))
+        with self.assertRaises(ValueError):
+            StudioExchange(["human"], tandem, {}, **kwargs, perceptions={"Rear": "screen"}, multimodal=True)
+        with self.assertRaises(ValueError):
+            StudioExchange(["server"], tandem, {}, **kwargs)
+        with self.assertRaises(ValueError):
+            StudioExchange(["human"], tandem, {}, **dict(kwargs, server_roles=["Front"]))
+
     def test_controllers_compose_clients_and_agent_rules(self):
         tandem = play_studio_agent.load_adapter(Path('games/tandem-rails/playtest'))
         config = {'variants': {'Hybrid': 'StartHybrid'}}

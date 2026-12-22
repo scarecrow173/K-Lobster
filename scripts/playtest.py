@@ -430,7 +430,9 @@ def configured_session(args, folder, config, trial, out, adapter):
                                    controllers=controllers, spectator="spectator" in session.observers,
                                    perceptions={r: s.perception.mode for r, s in session.seats.items() if s.controller == "agent"},
                                    multimodal={r for r, s in session.seats.items() if s.perception.multimodal},
-                                   capture_root=out)
+                                   server_roles=[r for r, s in session.seats.items()
+                                                 if s.controller == "agent" and s.host == "studio-server"],
+                                   server=args.studio_server, capture_root=out)
         if "input-recording" in session.observers:
             if not args.studio_server or args.studio_server in args.clients:
                 raise ValueError("Studio input recording requires a distinct --studio-server ID")

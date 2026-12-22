@@ -102,9 +102,12 @@ class RoundDriver:
         result = await self.execute(client, dispatch_code(action))
         return result is True or result == "true"
 
+    async def read_observation(self, role):
+        return await self.execute(self.clients[role], OBSERVE_CODE)
+
     async def observe_one(self, role):
         started = time.monotonic()
-        text = await self.execute(self.clients[role], OBSERVE_CODE)
+        text = await self.read_observation(role)
         received = time.monotonic()
         payload = json_object(text, f"{role} observation")
         states = payload.get("states")
@@ -217,7 +220,7 @@ class RoundDriver:
 
     async def run(self):
         await self.wait_for_bridge()
-        server = getattr(self.outer, "recording_server", None)
+        server = getattr(self.outer, "recording_server", None) or self.outer.server
         if server:
             job = await self.outer.call("execute_luau", studio_id=server, datamodel_type="Server", code="""
 local storage = game.ReplicatedStorage
@@ -266,7 +269,7 @@ return storage:GetAttribute("PlaytestServer")
         if self.errors:
             raise RuntimeError(f"studio agent worker failed: {self.errors[0]}") from self.errors[0]
         self.events.sort(key=lambda item: item["at"])
-        if server:
+        if getattr(self.outer, "recording_server", None):
             text = await self.outer.call("execute_luau", studio_id=server, datamodel_type="Server",
                                          code=self.read_inputs_code)
             final["acceptedInputs"] = journal_rows(json.loads(text), self.outer.participant_roles)
@@ -288,7 +291,7 @@ class StudioExchange:
     driver = 'agent-studio'
 
     def __init__(self, clients, adapter, config, poll_interval=0.03, *, controllers=None, spectator=None,
-                 perceptions=None, multimodal=False, capture_root=None):
+                 perceptions=None, multimodal=False, capture_root=None, server_roles=(), server=None):
         self.round_type = adapter.Driver
         self.host_driver = Path(adapter.__file__).with_name("seatHost.luau")
         declared_roles = list(adapter.Driver.roles)
@@ -332,6 +335,15 @@ class StudioExchange:
         noncpu_roles = [role for role in participant_roles if self.controllers[role] != 'cpu']
         if not noncpu_roles:
             raise ValueError('at least one Studio participant seat needs a client-capable controller')
+        self.server_roles = tuple(server_roles)
+        self.server = server if server_roles else None
+        if server_roles:
+            if not server or server in clients or not hasattr(self.round_type, "server_seat"):
+                raise ValueError("server seats require a supporting adapter and a distinct --studio-server")
+            if any(self.controllers.get(r) != "agent" or (perceptions or {}).get(r, "data") != "data"
+                   for r in server_roles):
+                raise ValueError("server seats require data agents")
+            noncpu_roles = [r for r in noncpu_roles if r not in server_roles]
         self.spectator = spectator
         self.participant_roles = participant_roles
         self.client_roles = tuple(noncpu_roles + (["Spectator"] if spectator else []))
@@ -382,6 +394,9 @@ class StudioExchange:
             try:
                 async with AsyncExitStack() as stack:
                     driver = self.round_type(self, trial, act)
+                    for role in self.server_roles:
+                        await driver.server_seat(role, "claim")
+                        stack.push_async_callback(driver.server_seat, role, "release")
                     for role in trial.get("luneSeats", ()):
                         driver.hosts[role] = await stack.enter_async_context(lune_seat(self.host_driver, trial, role))
                     return await driver.run()

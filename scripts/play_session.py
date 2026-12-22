@@ -75,7 +75,7 @@ class SessionConfig:
                 "human": ("studio-client",),
                 "cpu": ("studio-server",),
                 "fixed-policy": ("studio-client", "lune"),
-                "agent": ("external", "lune"),
+                "agent": ("external", "lune", "studio-server"),
                 "recorded": ("external",),
             }[controller] if runtime == "studio" else ("lune",)
             host = spec.get("host", hosts[0])
@@ -127,6 +127,8 @@ class SessionConfig:
                             else experience if seat.controller == "agent" else "none", seat.profile, seat.perception)
                  for role, seat in seats.items()}
         for role, seat in seats.items():
+            if seat.perception.visual and seat.host == "studio-server":
+                raise ValueError(f"{role}: screen perception requires a Studio client")
             if seat.perception.visual and brain != "worker":
                 raise ValueError(f"{role}: Studio screens require a multimodal Worker")
             if seat.perception.mode == "screen" and uses_memory(seat.experience):

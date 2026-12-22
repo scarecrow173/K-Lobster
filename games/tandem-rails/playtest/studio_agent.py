@@ -4,6 +4,7 @@ import re
 import runpy
 import subprocess
 import time
+import uuid
 from pathlib import Path
 
 from play_studio_agent import INPUT_CONTROLLERS, RoundDriver, finite, lua_quote
@@ -64,12 +65,41 @@ return game.HttpService:JSONEncode(reader:Invoke())
 
     def __init__(self, outer, trial, act):
         super().__init__(outer, trial, act)
+        self.roles.extend(outer.server_roles)
+        self.token = uuid.uuid4().hex
         self.trackers = {role: SeatTracker(role, _seats['check_view']) for role in self.rules}
         self.hits = 0
         self.heals = 0
         self.last_lives = None
         self.last_segment = None
         self.last_preference = ""
+
+    async def server_seat(self, role, command, action=None):
+        args = ", ".join(lua_quote(x) for x in (self.token, role, command, action or ""))
+        code = f"""
+local bridge = game.ServerScriptService.TandemRailsServer:FindFirstChild("TestSeat", true)
+local value = assert(bridge, "missing Studio seat bridge"):Invoke({args})
+if type(value) == "table" then
+    return game.HttpService:JSONEncode({{states={{tandem=value}}}})
+end
+return value
+"""
+        result = await self.outer.call("execute_luau", studio_id=self.outer.server, datamodel_type="Server", code=code)
+        if command == "observe":
+            return result
+        if result not in (True, "true"):
+            raise RuntimeError(f"{role}: server seat {command} failed: {result}")
+        return True
+
+    async def read_observation(self, role):
+        if role in self.outer.server_roles:
+            return await self.server_seat(role, "observe")
+        return await super().read_observation(role)
+
+    async def dispatch(self, role, action):
+        if role in self.outer.server_roles:
+            return await self.server_seat(role, "input", action)
+        return await super().dispatch(role, action)
 
     def seat_order(self):
         outer = getattr(self, 'outer', None)
@@ -87,16 +117,16 @@ return game.HttpService:JSONEncode(reader:Invoke())
             return 'agent'
         return outer.controllers.get(role)
 
-    def has_client(self, role):
-        return role in self.client_map()
+    def has_transport(self, role):
+        return role in self.client_map() or role in self.outer.server_roles
 
     def automated(self, role):
-        return self.has_client(role) and self.controller(role) in INPUT_CONTROLLERS
+        return self.has_transport(role) and self.controller(role) in INPUT_CONTROLLERS
 
     def input_operator(self):
         for controller in ('agent', 'recorded', 'fixed-policy'):
             for role in self.seat_order():
-                if self.controller(role) == controller and self.has_client(role):
+                if self.controller(role) == controller and self.has_transport(role):
                     return role
         return None
 
