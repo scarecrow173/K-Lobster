@@ -418,6 +418,8 @@ def configured_session(args, folder, config, trial, out, adapter):
     if session.recording:
         rows = read_inputs(session.recording, trial, controllers)
         trial["recording"] = [row for row in rows if controllers[row["seat"]] == "recorded"]
+        if hasattr(adapter, "validate_recording"):
+            adapter.validate_recording(trial["recording"], trial.get("opponent"))
     transport = exchange
     if session.runtime == "studio":
         transport = StudioExchange(args.clients, adapter, config, args.poll_interval,

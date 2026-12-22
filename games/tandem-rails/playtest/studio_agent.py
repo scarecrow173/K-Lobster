@@ -1,6 +1,8 @@
 import asyncio
+import json
 import re
 import runpy
+import subprocess
 import time
 from pathlib import Path
 
@@ -14,6 +16,13 @@ def validate_controllers(controllers, runtime):
         raise ValueError("Cat uses cpu instead of fixed-policy")
     if runtime == "studio" and ("Cat" not in controllers or any(controllers[r] == "cpu" for r in ("Front", "Rear"))):
         raise ValueError("Studio needs two rider clients and an explicit Cat controller")
+
+
+def validate_recording(rows, opponent):
+    checked = subprocess.run(["lune", "run", str(Path(__file__).with_name("validateInputs.luau")), opponent or "CPU"],
+                             input=json.dumps(rows), text=True, capture_output=True)
+    if checked.returncode:
+        raise ValueError(checked.stderr.strip() or "invalid gameplay inputs")
 
 
 def add_arguments(parser):

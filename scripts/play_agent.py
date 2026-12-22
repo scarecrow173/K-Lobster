@@ -5,6 +5,7 @@ import importlib.util
 import json
 import math
 import os
+import runpy
 import time
 from contextlib import ExitStack
 from dataclasses import asdict
@@ -365,6 +366,9 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
     scenario = getattr(args, 'scenario', None)
     seats_spec = None
     rules_by_role = getattr(exchange, "seat_rules", None)
+    seat_source = folder / "seat_rules.py"
+    if rules_by_role is None and not manual and not scenario and seat_source.is_file():
+        rules_by_role = runpy.run_path(str(seat_source))["RULES"]
     scenario_seed = None
     if scenario is not None:
         catalog = play_contract.read(folder / 'scenarios.json')
@@ -472,7 +476,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
             protocol.update((folder / name).read_bytes())
     if rules_by_role and not scenario:
         protocol.update(json.dumps(rules_by_role, sort_keys=True).encode())
-        for source in exchange.sources:
+        for source in getattr(exchange, "sources", ()):
             protocol.update(source.read_bytes())
     identity = dict(trial=trial, model=args.model if args.brain == "local" else "worker", runtime=runtime, driver=getattr(exchange, "driver", "agent-lune"),
                     brain=args.brain, decision=args.decision, clock=args.clock, observation=args.observation,
