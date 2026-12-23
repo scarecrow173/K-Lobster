@@ -1,6 +1,10 @@
 # Tandem Rails｜何をもう一度やりたくなるゲームか
 
-2026-12-23　[三ジャンルの分析](../research/genre-interactions.md)を踏まえ、**コンセプト8案（現行・A〜G）、具体的なゲームデザイン9案**を比較する。Greyboxで試作中の[現行案](../../../../../games/tandem-rails/VISION.md)を基準に、Gは二つの方式（G-1・G-2）に分けて試す。A〜Gは未採用・未試遊。
+2026-12-23　[三ジャンルの分析](../research/genre-interactions.md)を踏まえて検討した **8コンセプト・9具体案** を収録する。「現行」は[試作中のゲーム](../../../../../games/tandem-rails/VISION.md)を指す。A〜Gは未採用・未試遊。
+
+**検討を続ける案**　[A](a-rescue.md)・[C](c-construction.md)・[D](d-fish.md)・[G-1](g-rhythm-action/g1-independent.md)・[G-2](g-rhythm-action/g2-shared.md)（4コンセプト・5具体案）
+
+**今回見送った案**　[現行](current.md)・[B](b-rhythm.md)・[E](e-ambush.md)・[F](f-ghost.md)。それぞれが狙った面白さに照らした判断を、各企画書の冒頭に記した。見送り理由をほかの案の共通要件にはしない。
 
 ## 比較の前提
 
@@ -306,7 +310,9 @@
 
 [G-2の詳細企画書へ](g-rhythm-action/g2-shared.md)
 
-## 何を比較すれば中核が決まるか
+## 当初の比較計画（選考前の記録）
+
+以下は見送りを決める前の試遊案。現在の検討対象は冒頭に示した。
 
 現行・A〜Gの比較では、どんな体験をもう一度求めるかを見る。G-1・G-2の比較では、[共通の試験条件](g-rhythm-action/README.md)でどちらの操作方式が二人の打撃感を引き出すかを見る。
 
