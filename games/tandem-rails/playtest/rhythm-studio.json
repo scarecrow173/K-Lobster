@@ -1,0 +1,10 @@
+{
+  "runtime": "studio",
+  "clock": "realtime",
+  "seats": {
+    "Front": {"controller": "human"},
+    "Rear": {"controller": "agent", "persona": "regular-adult"}
+  },
+  "agent": {"brain": "local", "decision": "hierarchical", "observation": "data", "experience": "none"},
+  "observers": ["input-recording", "metrics", "assessment"]
+}

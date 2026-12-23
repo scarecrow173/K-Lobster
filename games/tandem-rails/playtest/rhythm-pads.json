@@ -1,0 +1,9 @@
+{
+  "runtime": "studio",
+  "clock": "realtime",
+  "seats": {
+    "Front": {"controller": "human"},
+    "Rear": {"controller": "human"}
+  },
+  "observers": ["input-recording", "metrics"]
+}

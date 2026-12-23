@@ -72,6 +72,18 @@ class RhythmTest(unittest.TestCase):
                 c = self.run_fixed(mode, mode + "-mixed", mixed)
                 self.assertEqual(metrics, playtest.read(c / "metrics.json"))
 
+    def test_shared_screen_samples_use_only_the_declared_roles(self):
+        for name, expected in [("rhythm-pads", {"Front": "human", "Rear": "human"}),
+                               ("rhythm-studio", {"Front": "human", "Rear": "agent"})]:
+            args, _, trial, adapter = setup("G-1", playtest.read(FOLDER / f"{name}.json"), ["one"])
+            trial["controllers"] = args.session_config.controllers
+            self.assertEqual(trial["controllers"], expected)
+            self.assertEqual(args.clock, "realtime")
+            self.assertIn("input-recording", args.session_config.observers)
+            driver = adapter.session_transport(args, trial)
+            driver.validate(trial)
+            self.assertEqual(set(driver.payload(trial)["players"]), {r for r, c in expected.items() if c == "agent"})
+
     def test_bad_recordings_rejected_before_play(self):
         path = self.root / "invalid.json"
         spec = dict(FIXED, recording=str(path), seats={"Front": {"controller": "recorded"}, "Rear": {"controller": "cpu"}})
