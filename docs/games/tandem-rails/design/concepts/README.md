@@ -4,6 +4,8 @@
 
 **検討を続ける案**　[A](a-rescue.md)・[C](c-construction.md)・[D](d-fish.md)・[G-1](g-rhythm-action/g1-independent.md)・[G-2](g-rhythm-action/g2-shared.md)（4コンセプト・5具体案）
 
+[5案の中核体験に関する設計評価](../comparisons/core-experience.md) · 試遊前の仮説と、各案の判断を分ける場面
+
 **今回見送った案**　[現行](current.md)・[B](b-rhythm.md)・[E](e-ambush.md)・[F](f-ghost.md)。それぞれが狙った面白さに照らした判断を、各企画書の冒頭に記した。見送り理由をほかの案の共通要件にはしない。
 
 ## 比較の前提
