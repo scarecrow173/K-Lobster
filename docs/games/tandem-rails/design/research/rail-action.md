@@ -1,6 +1,6 @@
 # レールアクション調査 | 走り続ける理由をどこに置くか
 
-2026-12-23　[企画意図](../games/tandem-rails/VISION.md) · [協力](tandem-rails-coop.md) · [非対称対戦](tandem-rails-asymmetric.md)
+2026-12-23　[企画意図](../../../../../games/tandem-rails/VISION.md) · [協力](coop.md) · [非対称対戦](asymmetric.md)
 
 **同じレールでも、最長記録を伸ばす遊び、決まった難所を攻略する遊び、次の景色を見に行く遊びがある。** Tandem Railsでまず決めたいのは、失敗した二人が「今の場所をもう一度やろう」と言うのか、「次は何が来るかな」と言うのかだ。
 

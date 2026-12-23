@@ -1,6 +1,6 @@
 # 非対称対戦調査 | 猫を人が操作すると何が増えるか
 
-2026-12-23　[企画意図](../games/tandem-rails/VISION.md) · [レール](tandem-rails-rail-action.md) · [協力](tandem-rails-coop.md)
+2026-12-23　[企画意図](../../../../../games/tandem-rails/VISION.md) · [レール](rail-action.md) · [協力](coop.md)
 
 **人間の猫を置く価値は、二人の癖を読んで仕掛け、次には二人がその読みを逆手に取れることにある。** これは比較から導いた仮説。猫がCPUのときは二人で攻略する環境の一部として扱い、ここでは猫にも独立した勝利目標がある場合を考える。
 

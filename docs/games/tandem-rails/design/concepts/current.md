@@ -1,8 +1,8 @@
 # 現行　Tandem Rails｜背中を預けて走る
 
-[全案の比較](../tandem-rails-design-options.md)
+[全案の比較](README.md)
 
-Greyboxで試作中。[企画意図](../../games/tandem-rails/VISION.md)と[試合処理](../../games/tandem-rails/src/shared/Round.luau)を参照。会話や試遊の結果例は想定で、対策と拡張は提案段階。
+Greyboxで試作中。[企画意図](../../../../../games/tandem-rails/VISION.md)と[試合処理](../../../../../games/tandem-rails/src/shared/Round.luau)を参照。会話や試遊の結果例は想定で、対策と拡張は提案段階。
 
 ## 1. コンセプト
 
@@ -10,7 +10,7 @@ Greyboxで試作中。[企画意図](../../games/tandem-rails/VISION.md)と[試�
 
 **二人、一台、背中合わせ。** 巨大な猫に追われながら、ライフを二人で分け合って75秒のコースを逃げ切る。前席には線路の先が見えるが、レーンを変えられるのは後席だけ。後席には猫の構えが見えるが、ジャンプやガードを決めるのは前席だ。
 
-![前席が「右！」と伝え、後席がレーンを変える。次は猫の構えを見た後席が「跳んで！」と伝え、前席がジャンプする。](tandem.svg)
+![前席が「右！」と伝え、後席がレーンを変える。次は猫の構えを見た後席が「跳んで！」と伝え、前席がジャンプする。](figures/tandem.svg)
 
 ### ゲームの特徴
 
@@ -66,7 +66,7 @@ Greyboxで試作中。[企画意図](../../games/tandem-rails/VISION.md)と[試�
 
 ### 予告と防御
 
-[設定](../../games/tandem-rails/src/shared/GameConfig.luau)では通常攻撃の予告は1.8秒、防御は0.85秒。予告を見て早く伝えるほど、受け手が待つ余裕が増す。
+[設定](../../../../../games/tandem-rails/src/shared/GameConfig.luau)では通常攻撃の予告は1.8秒、防御は0.85秒。予告を見て早く伝えるほど、受け手が待つ余裕が増す。
 
 ### 進路と連携
 
@@ -116,4 +116,4 @@ Greyboxで試作中。[企画意図](../../games/tandem-rails/VISION.md)と[試�
 
 - **拡張候補**　同じコースで前後席を交換して再挑戦する
 - **猫との対戦**　人間の猫では通常攻撃と進路を塞ぐ攻撃を別々に試す
-- **未確定**　罠と正解レーンが重なるときに先行判断で回避できるか。詳しくは[相互作用分析](../tandem-rails-genre-interactions.md)を参照。
+- **未確定**　罠と正解レーンが重なるときに先行判断で回避できるか。詳しくは[相互作用分析](../research/genre-interactions.md)を参照。

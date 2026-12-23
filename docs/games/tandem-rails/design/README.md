@@ -1,0 +1,14 @@
+# Tandem Rails のゲームデザイン
+
+[コンセプト比較](concepts/README.md)には、現行の試作と候補案の図、プレイシーン、個別企画書へのリンクがある。[協力リズムアクション](concepts/g-rhythm-action/README.md)では二つの操作方式を同じ曲で比較する。
+
+## 判断の背景を調べる
+
+| 問い | 調査 |
+|---|---|
+| 同じコースを繰り返す動機は何か | [レールアクション](research/rail-action.md) |
+| 相棒の情報と能力をどう分けるか | [協力前提のゲーム](research/coop.md) |
+| 猫を人が動かすと何が変わるか | [非対称対戦](research/asymmetric.md) |
+| 三つの遊びがどこで助け合い、衝突するか | [ジャンル間の相互作用](research/genre-interactions.md) |
+
+企画書には試作で確かめたい仮説を残す。現在の狙いは [VISION](../../../../games/tandem-rails/VISION.md)、すでに行った測定は[プレイテスト記録](../playtest/README.md)を参照。

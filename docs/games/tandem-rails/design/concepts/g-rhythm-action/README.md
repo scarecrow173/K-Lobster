@@ -1,6 +1,6 @@
 # G　協力リズムアクション｜二人の音が一つの打撃になる
 
-[全案の比較](../tandem-rails-design-options.md) · [G-1 独立機体型](g1-independent.md) · [G-2 入力分担型](g2-shared.md)
+[全案の比較](../README.md) · [G-1 独立機体型](g1-independent.md) · [G-2 入力分担型](g2-shared.md)
 
 ## 共通コンセプト
 
@@ -21,9 +21,9 @@
 
 以下の譜面図は左から右に時間が進む。G-1は受け渡しの先にある同期を示すため、次の小節の頭まで描いた。
 
-![G-1の補完、受け渡し、同期](independent.svg)
+![G-1の補完、受け渡し、同期](../figures/independent.svg)
 
-![G-2の方向維持、タップ、同期](shared.svg)
+![G-2の方向維持、タップ、同期](../figures/shared.svg)
 
 ## 共通プロトタイプ仕様（比較用の仮設定）
 

@@ -2,7 +2,7 @@
 
 2026-12-23　Greyboxの設計分析
 
-[企画意図](../games/tandem-rails/VISION.md)／先行調査 [レール](tandem-rails-rail-action.md)・[協力](tandem-rails-coop.md)・[非対称対戦](tandem-rails-asymmetric.md)
+[企画意図](../../../../../games/tandem-rails/VISION.md)／先行調査 [レール](rail-action.md)・[協力](coop.md)・[非対称対戦](asymmetric.md)
 
 ## 1　同じ一秒を三人がどう楽しむか
 
@@ -30,13 +30,13 @@
 
 自由移動なら、怖いときに止まり、相棒を待てる。レールでは迷っていても次の場面が来る。この制約が、単純な左右移動にも決断の重みを与える。同時に、失敗しても景色が先へ流れるので、反省する間もなく次の失敗に入りやすい。
 
-[Subway SurfersとTemple Run 2](tandem-rails-rail-action.md)には、危険を避けながら報酬に手を伸ばす欲がある。[Thumper](tandem-rails-rail-action.md)には、覚えた動作が連続して決まる快感がある。Tandem Railsで前者を選ぶと「二人分の危険を冒すのは誰か」、後者を選ぶと「二人のうち片方だけが覚えたらどうなるか」が問題になる。
+[Subway SurfersとTemple Run 2](rail-action.md)には、危険を避けながら報酬に手を伸ばす欲がある。[Thumper](rail-action.md)には、覚えた動作が連続して決まる快感がある。Tandem Railsで前者を選ぶと「二人分の危険を冒すのは誰か」、後者を選ぶと「二人のうち片方だけが覚えたらどうなるか」が問題になる。
 
 速く感じることと、判断に使える時間が短いことも区別したい。遠くから迫る危険を早く見つけ、ぎりぎりまで待ってかわす体験には、十分な予告と強い緊張を両立できる余地がある。
 
 ### 協力には、頼る喜びと頼られる喜びがある
 
-[It Takes Two、Keep Talking、We Were Here Together](tandem-rails-coop.md)の比較から、能力を分ける、情報を分ける、作業を分けることには異なる効果があると考えられる。Tandem Railsは危険の種類によって情報と操作の持ち主が逆転する。そこに独自性がある。
+[It Takes Two、Keep Talking、We Were Here Together](coop.md)の比較から、能力を分ける、情報を分ける、作業を分けることには異なる効果があると考えられる。Tandem Railsは危険の種類によって情報と操作の持ち主が逆転する。そこに独自性がある。
 
 | | 前席 | 後席 |
 |---|---|---|
@@ -50,7 +50,7 @@
 
 ### 非対称対戦では、強さの差を読み合いに変えられるかが問われる
 
-[Dead by Daylight](tandem-rails-asymmetric.md)では、逃げ道の選択や追う相手の変更が駆け引きを作る。一台のトロッコには標的が一つしかなく、進行方向も決まっている。代わりに、猫が選べるのは仕掛ける時機、攻撃の種類、狙うレーン、エネルギーを温存するかどうかだ。
+[Dead by Daylight](asymmetric.md)では、逃げ道の選択や追う相手の変更が駆け引きを作る。一台のトロッコには標的が一つしかなく、進行方向も決まっている。代わりに、猫が選べるのは仕掛ける時機、攻撃の種類、狙うレーン、エネルギーを温存するかどうかだ。
 
 猫の満足には少なくとも二通りある。「相手が慌ててくれた」という演出の喜びと、「対策されたので次の手で勝った」という競技の喜びだ。前者は友人の声や反応が報酬になりうる。通話のない初対面では、その反応を猫がどこまで見られるかが問題になる。後者には、相手の行動を観察して方針を変える価値が必要になる。
 
@@ -82,7 +82,7 @@
 
 ## 4　三つが重なるとき、猫の技ごとに遊びが変わる
 
-以下は[現行の試合処理](../games/tandem-rails/src/shared/Round.luau)の catAbilities、riderView、catView、resolveRow、resolveAttack、resolveCatTrap、step と[設定値](../games/tandem-rails/src/shared/GameConfig.luau)に基づく。公開状態から読み取れる情報と、人が実画面で気づく情報は一致するとは限らない。
+以下は[現行の試合処理](../../../../../games/tandem-rails/src/shared/Round.luau)の catAbilities、riderView、catView、resolveRow、resolveAttack、resolveCatTrap、step と[設定値](../../../../../games/tandem-rails/src/shared/GameConfig.luau)に基づく。公開状態から読み取れる情報と、人が実画面で気づく情報は一致するとは限らない。
 
 | 猫の行動 | 二人に増える仕事 | どの面白さを強めるか | 崩れ方 |
 |---|---|---|---|
@@ -132,7 +132,7 @@ catViewにはトロッコの位置、ジャンプ中・ガード中か、残り�
 
 ## 6　次の判断に必要な比較
 
-いずれも未実施の試遊案。[既存のAI評価](games/tandem-rails/playtest/reports/evaluation.md)は挙動の確認に使えるが、人間の楽しさや信頼の根拠には使わない。機能を追加する前に、既存の配役と記録で比較できるものから始める。
+いずれも未実施の試遊案。[既存のAI評価](../../playtest/reports/evaluation.md)は挙動の確認に使えるが、人間の楽しさや信頼の根拠には使わない。機能を追加する前に、既存の配役と記録で比較できるものから始める。
 
 | 順 | 比較 | 仮説を支持する観察 | 別の解釈が必要になる観察 |
 |---|---|---|---|
