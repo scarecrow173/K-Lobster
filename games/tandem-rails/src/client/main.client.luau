@@ -311,7 +311,16 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 			[Enum.KeyCode.N] = "NextOpponent",
 		}
 		local menuAction = menuBinds[input.KeyCode]
-		if menuAction and (snapshot.role ~= "Spectator" or menuAction == "JoinRider" or menuAction == "JoinCat") then
+		if
+			menuAction
+			and (
+				snapshot.role ~= "Spectator"
+				or menuAction == "JoinRider"
+				or menuAction == "JoinCat"
+				or menuAction == "StartG1"
+				or menuAction == "StartG2"
+			)
+		then
 			dispatchAction(menuAction)
 		end
 		return

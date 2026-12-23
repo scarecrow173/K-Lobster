@@ -53,8 +53,22 @@ return function(mode: string, trial: any, port: any)
 	for i = 1, 2 do
 		feedback[i] = label(0.5, 0.16 + i * 0.29, 0.6, 0.044, "P" .. i, colors[i])
 	end
-	label(0.5, 0.88, 0.9, 0.045, "Gamepad 1 / 2    A: HIT    D-pad: L/R    +: HOLD    < >: SWITCH    ^: RELEASE", white)
-	label(0.5, 0.94, 0.9, 0.04, "Gold = LINK    |    Follow the line    |    150 BPM", white)
+	local controls = if mode == "G-2"
+		then "A = HIT    L/R = A + D-pad    + HOLD    < > SWITCH    ^ RELEASE"
+		else "A = HIT     |     Play your lane and answer your partner"
+	label(0.5, 0.88, 0.9, 0.045, controls, white)
+	label(
+		0.5,
+		0.94,
+		0.9,
+		0.034,
+		string.format(
+			"P1 %s   /   P2 %s      GOLD = LINK      150 BPM      Backspace = EXIT",
+			trial.controllers.Front,
+			trial.controllers.Rear
+		),
+		white
+	)
 	local icons = { x = "A", L = "L", R = "R", l = "L+", r = "R+", d = "A+", u = "^" }
 	local views = {}
 	local tails = {}
@@ -216,8 +230,26 @@ return function(mode: string, trial: any, port: any)
 	else
 		port.error = "cancelled"
 	end
-	status.Text = "END   " .. status.Text
-	if not cancelled and not port.cancel then
+	if port.result then
+		local result = port.result
+		status.Text = string.format(
+			"%s   %d / %d pts   LINK %d   BURST %d   DROP %d",
+			mode,
+			result.score,
+			result.maxScore,
+			result.links,
+			result.burst,
+			result.dropped
+		)
+		for i, role in roles do
+			feedback[i].Text = string.format(
+				"P%d   PERFECT %d   MISS %d   HIT %.1f%%",
+				i,
+				result[role .. "Perfect"],
+				result[role .. "Miss"],
+				result[role .. "Accuracy"] * 100
+			)
+		end
 		task.wait(3)
 	end
 end

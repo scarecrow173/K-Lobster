@@ -95,7 +95,7 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 		if port.active and port.view then
 			return port.view()
 		end
-		return { status = if port.active then "Loading" else "Idle" }
+		return { status = if port.active then (if port.result then "Finishing" else "Loading") else "Idle" }
 	end
 	return {
 		active = function(): boolean
