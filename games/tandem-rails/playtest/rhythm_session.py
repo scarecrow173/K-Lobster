@@ -69,6 +69,9 @@ class Exchange:
     def __init__(self, args):
         self.session = args.session_config
         self.studio = self.session.runtime == "studio"
+        self.wait_for_pad = getattr(args, "wait_for_pad", False)
+        if self.wait_for_pad and (not self.studio or "human" not in self.session.controllers.values()):
+            raise ValueError("--wait-for-pad requires a human seat in Studio")
         self.driver = "rhythm-" + self.session.runtime
         self.seat_rules = {role: f"{RULES} You play {role}." for role in ROLES}
         self.clients = args.clients
@@ -167,7 +170,7 @@ class Exchange:
                              f'return h:JSONEncode(port:Invoke("{op}","{token}",data))')
                 return await execute(code)
 
-            if not await invoke("start", trial):
+            if not await invoke("arm" if self.wait_for_pad else "start", trial):
                 raise RuntimeError("return to the mode menu on the shared Studio client")
             try:
                 deadline = time.monotonic() + 140
@@ -176,6 +179,10 @@ class Exchange:
                     state = await invoke("result")
                     if not isinstance(state, dict) or state.get("error"):
                         raise RuntimeError(f"rhythm interrupted: {state}")
+                    if state.get("status") == "WaitingForPad":
+                        deadline = time.monotonic() + 140
+                        await asyncio.sleep(0.5)
+                        continue
                     if state.get("result"):
                         if agents and section != 7:
                             raise RuntimeError(f"received {section} of 7 rhythm decisions per agent")

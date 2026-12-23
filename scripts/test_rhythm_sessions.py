@@ -272,6 +272,38 @@ class RhythmTest(unittest.TestCase):
         self.assertEqual(roles, ["Front"]*7)
         self.assertEqual(result["acceptedInputs"], journal)
 
+    def test_pad_wait_precedes_the_song_and_does_not_poll_for_decisions(self):
+        args, _, trial, adapter = setup("G-2", playtest.read(FOLDER / "rhythm-studio.json"), ["one"])
+        args.wait_for_pad = True
+        driver = adapter.session_transport(args, trial)
+        states = iter(["WaitingForPad", "WaitingForPad", "Stopped"])
+        commands = []
+
+        @asynccontextmanager
+        async def connect():
+            async def call(tool, studio_id, datamodel_type, code):
+                for command in ("arm", "result", "cancel"):
+                    if f'Invoke("{command}"' in code:
+                        commands.append(command)
+                        if command == "result":
+                            status = next(states)
+                            return json.dumps(dict(status=status, error="cancelled" if status == "Stopped" else None))
+                        return "true"
+                self.fail("unexpected observation or decision while waiting")
+            yield call
+
+        with patch.dict(driver.play_studio.__globals__, {"connect":connect}), patch("asyncio.sleep", new=AsyncMock()):
+            with self.assertRaisesRegex(RuntimeError, "cancelled"):
+                trial["controllers"] = args.session_config.controllers
+                driver(None, trial, self.fail)
+        self.assertEqual(commands, ["arm", "result", "result", "result", "cancel"])
+
+        for spec, clients in [(FIXED, []), (dict(FIXED, runtime="studio", clock="realtime"), ["shared"])]:
+            args, _, trial, adapter = setup("G-1", spec, clients)
+            args.wait_for_pad = True
+            with self.assertRaisesRegex(ValueError, "human seat"):
+                adapter.session_transport(args, trial)
+
     def test_shared_studio_rejects_wrong_window_count_or_controller_hosts(self):
         settings = dict(FIXED, runtime="studio", clock="realtime",
                         seats={"Front":{"controller":"fixed-policy"}, "Rear":{"controller":"cpu","host":"studio-client"}})

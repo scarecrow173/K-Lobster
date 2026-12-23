@@ -49,11 +49,15 @@ uv run games/tandem-rails/playtest/compare_rhythm.py reverse-g1 reverse-g2
 
 ```sh
 mise run playtest -- session tandem-rails pads-g2 --variant G-2 --trial 10 --session games/tandem-rails/playtest/rhythm-pads.json --clients STUDIO_ID
-mise run playtest -- session tandem-rails partner-g2 --variant G-2 --trial 10 --session games/tandem-rails/playtest/rhythm-studio.json --clients STUDIO_ID
+mise run playtest -- session tandem-rails partner-g2 --variant G-2 --trial 10 --session games/tandem-rails/playtest/rhythm-studio.json --clients STUDIO_ID --wait-for-pad
 mise run playtest -- studio-agent tandem-rails studio-g2 --variant G-2 --trial 10 --preset local-hierarchical --clients STUDIO_ID
 ```
 
-G-1 では `--variant G-1` と新しい試行名を使う。曲の終了後、結果を3秒間表示してから記録が書き出される。途中で Backspace を押すと中断になり、完走結果は保存されない。パッドを2台接続した場合、担当を交換するときは持ち替える。各パッドの補正は機器に合わせておく。
+人間と AI の例では、画面に「準備できたらスタート」と出たら、上段の人がパッドの **A を押して離す**。8拍の予備拍が始まる。最初の L は十字キーの左を構えてから、白線に合わせて A を押す。R は右を構える。
+
+`--wait-for-pad` は人間席を含む Studio のリズム試行で使える。両席が人間なら上段、下段だけが人間なら下段のパッドで開始する。音を事前ロードして待ち、開始操作は演奏記録に含めない。この指定を省くと準備が済み次第、予備拍が始まる。
+
+G-1 では `--variant G-1` と新しい試行名を使う。曲の終了後、結果を3秒間表示してから記録が書き出される。待機中や演奏中に Backspace を押すと中断になり、完走結果は保存されない。パッドを2台接続した場合、担当を交換するときは持ち替える。各パッドの補正は機器に合わせておく。
 
 ## AI が決めること
 

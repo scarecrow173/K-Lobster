@@ -25,11 +25,15 @@ def validate_recording(rows, opponent):
 
 
 def add_arguments(parser):
+    parser.add_argument("--wait-for-pad", action="store_true",
+                        help="wait for the first human pad to press and release A before the rhythm count-in")
     parser.add_argument('--cat-persona', default='cat-regular')
     parser.add_argument('--opponent', default='HybridCat', choices=('CPU', 'Attacker', 'Chaser', 'Director', 'HybridCat'))
 
 
 def prepare_trial(args, folder, trial, read):
+    if getattr(args, "wait_for_pad", False):
+        raise ValueError("--wait-for-pad is for G-1 and G-2 Studio sessions")
     if not re.fullmatch('[A-Za-z0-9_-]+', args.cat_persona):
         raise ValueError('use a simple cat persona id')
     persona = args.cat_persona
