@@ -1,25 +1,70 @@
-"""Compare matched G-1/G-2 agent trials. Run names select the first round only."""
+"""Compare G-1/G-2 agents or verify a same-chart replay. Run names select the first round only."""
 import argparse
 import json
 import math
 from pathlib import Path
 
 ROOT = Path("captures/playtest/tandem-rails")
+AUDIO = {"audioScheduled", "audioDeferred", "audioMaxDeferralMs", "dropped"}
 
 
 def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def trial_path(path):
+def trial_path(path, kinds=("agent",)):
     if not path.exists() and path.name == str(path):
         path = ROOT / path
-    if (path / "identity.json").is_file():
+    if (path / "result.json").is_file():
         return path
-    trials = list((path / "agent").glob("*/identity.json"))
+    trials = [f for kind in kinds for f in (path / kind).glob("*/result.json")]
     if len(trials) != 1:
-        raise ValueError(f"{path}: specify a single rhythm agent trial directory")
+        raise ValueError(f"{path}: specify a single rhythm trial directory")
     return trials[0].parent
+
+
+def replay_data(folder, *, replay):
+    session = read(folder / "session.json")
+    result = read(folder / "result.json")
+    journal = read(folder / "inputs.json")
+    mode = result["mode"]
+    if mode not in ("G-1", "G-2") or journal["variant"] != mode or result["clear"] is not True:
+        raise ValueError(f"{folder}: expected a complete rhythm session and its input record")
+    controllers = {k: v["controller"] for k, v in session["seats"].items()}
+    if replay and (controllers != {"Front": "recorded", "Rear": "recorded"} or not session.get("recording")):
+        raise ValueError(f"{folder}: both replay seats must be recorded")
+    rows = journal["inputs"]
+    if not isinstance(rows, list) or any(not isinstance(r, dict) or set(r) != {"at", "seat", "action"} for r in rows):
+        raise ValueError(f"{folder}: expected a list of timed seat actions")
+    counts = {e["role"]: e["value"] for e in result["events"] if e["kind"] == "inputCount"}
+    if (counts != {r: sum(row["seat"] == r for row in rows) for r in ("Front", "Rear")}
+            or sum(counts.values()) != len(rows)):
+        raise ValueError(f"{folder}: input counts disagree with the result")
+    metrics = {k: v for k, v in result.items() if type(v) in (int, float, bool)}
+    if not {"score", "maxScore", "scoreRate", "elapsed", "FrontNotes", "RearNotes"} <= metrics.keys():
+        raise ValueError(f"{folder}: incomplete game metrics")
+    if "metrics" in session["observers"] and read(folder / "metrics.json") != metrics:
+        raise ValueError(f"{folder}: metrics.json disagrees with result.json")
+    return mode, rows, {k: v for k, v in metrics.items() if k not in AUDIO}
+
+
+def verify_replay(first, second):
+    original, replay = [trial_path(p, ("agent", "session")) for p in (first, second)]
+    if original.samefile(replay):
+        raise ValueError("supply two distinct runs")
+    mode, inputs, metrics = replay_data(original, replay=False)
+    other, rows, actual = replay_data(replay, replay=True)
+    if mode != other:
+        raise ValueError(f"chart mismatch: {mode} vs {other}")
+    if len(inputs) != len(rows):
+        raise ValueError(f"input count: {len(inputs)} vs {len(rows)}")
+    for index, (a, b) in enumerate(zip(inputs, rows), 1):
+        if a != b:
+            raise ValueError(f"input {index}: {a} vs {b}")
+    for key in sorted(metrics.keys() | actual.keys()):
+        if metrics.get(key) != actual.get(key):
+            raise ValueError(f"metric {key}: {metrics.get(key)} vs {actual.get(key)}")
+    return f"{mode}  入力 {len(rows)} 件・ゲーム指標 {len(metrics)} 項目が一致。音声予約は照合対象外。"
 
 
 def load(path):
@@ -108,10 +153,14 @@ def render(pair):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--replay", action="store_true", help="check a recording against a full two-seat replay")
     parser.add_argument("first", type=Path)
     parser.add_argument("second", type=Path)
     args = parser.parse_args()
     try:
-        print(render(comparison(args.first, args.second)))
+        if args.replay:
+            print(verify_replay(args.first, args.second))
+        else:
+            print(render(comparison(args.first, args.second)))
     except (ValueError, KeyError, OSError, ZeroDivisionError) as exc:
         parser.error(str(exc))

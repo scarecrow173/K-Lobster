@@ -50,6 +50,7 @@ class RhythmTest(unittest.TestCase):
         return out / "session" / trial["id"]
 
     def test_round_trip_and_optional_observers(self):
+        verify = runpy.run_path(str(FOLDER / "compare_rhythm.py"))["verify_replay"]
         for mode in ("G-1", "G-2"):
             with self.subTest(mode=mode):
                 a = self.run_fixed(mode, mode, FIXED)
@@ -68,9 +69,46 @@ class RhythmTest(unittest.TestCase):
                 b = self.run_fixed(mode, mode + "-replay", replay)
                 self.assertEqual(inputs, playtest.read(b / "inputs.json")["inputs"])
                 self.assertEqual(metrics, playtest.read(b / "metrics.json"))
+                self.assertIn(mode, verify(a.parents[1], b.parents[1]))
                 mixed = dict(replay, seats={"Front": {"controller": "recorded"}, "Rear": {"controller": "cpu"}})
                 c = self.run_fixed(mode, mode + "-mixed", mixed)
                 self.assertEqual(metrics, playtest.read(c / "metrics.json"))
+                with self.assertRaisesRegex(ValueError, "both replay seats"):
+                    verify(a, c)
+
+    def test_replay_verification_compares_every_edge_and_game_metric(self):
+        verify = runpy.run_path(str(FOLDER / "compare_rhythm.py"))["verify_replay"]
+        a = self.run_fixed("G-2", "original", FIXED)
+        spec = dict(FIXED, seats={r: {"controller": "recorded"} for r in FIXED["seats"]},
+                    recording=str(a / "inputs.json"), observers=["input-recording"])
+        b = self.run_fixed("G-2", "replay", spec)
+        with self.assertRaisesRegex(ValueError, "distinct"):
+            verify(b, b)
+        path = b / "inputs.json"
+        journal = playtest.read(path)
+        original = journal["inputs"][0]
+        for change in ({"at": original["at"] + .000001}, {"action": "RUp"}):
+            journal["inputs"][0] = dict(original, **change)
+            playtest.save(path, journal)
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "input 1:"):
+                verify(a, b)
+        journal["inputs"][0] = original
+        journal["inputs"][0:2] = reversed(journal["inputs"][0:2])
+        playtest.save(path, journal)
+        with self.assertRaisesRegex(ValueError, "input 1:"):
+            verify(a, b)
+        playtest.save(path, playtest.read(a / "inputs.json"))
+        result = playtest.read(b / "result.json")
+        playtest.save(b / "result.json", dict(result, audioDeferred=3, audioScheduled=101,
+                                              audioMaxDeferralMs=200, dropped=0))
+        self.assertIn("G-2", verify(a, b))
+        playtest.save(b / "result.json", dict(result, RearBiasMs=result["RearBiasMs"] + .01))
+        with self.assertRaisesRegex(ValueError, "metric RearBiasMs"):
+            verify(a, b)
+        playtest.save(b / "result.json", result)
+        playtest.save(a / "metrics.json", dict(playtest.read(a / "metrics.json"), score=1))
+        with self.assertRaisesRegex(ValueError, "metrics.json"):
+            verify(a, b)
 
     def test_shared_screen_samples_use_only_the_declared_roles(self):
         for name, expected in [("rhythm-pads", {"Front": "human", "Rear": "human"}),

@@ -86,9 +86,12 @@ AI 席があるときは `agent/<試行ID>/`、それ以外では `session/<試�
 
 ```sh
 mise run playtest -- session tandem-rails review-g2 --variant G-2 --trial 10 --session build/rhythm-replay.json
+uv run games/tandem-rails/playtest/compare_rhythm.py --replay agents-g2 review-g2
 ```
 
-どちらかを別の操作者に替えれば残りの席だけ再生できる。Studio で再生する場合は `runtime` を `studio`、`clock` を `realtime` に変更して `--clients STUDIO_ID` を追加する。判定や時刻を検査するときは、両方の `inputs.json` と `metrics.json` を照合する。音の予約に関する項目は Studio のみ。
+`--replay` には元の試行、両席を再生した試行の順で名前を渡す。入力数、席・時刻・操作・順序、全ゲーム指標を照合する。食い違いがあれば最初に違った入力番号や指標名を表示して失敗する。両試行で `input-recording` が必要。音声予約は Studio 固有なので、別途 `audioDeferred` と `dropped` を確認する。
+
+どちらかを別の操作者に替えれば残りの席だけ再生できる。このときは結果が変わるため、全席の一致を調べる `--replay` は使わない。Studio で再生する場合は `runtime` を `studio`、`clock` を `realtime` に変更して `--clients STUDIO_ID` を追加する。
 
 ## 結果の読み方
 
