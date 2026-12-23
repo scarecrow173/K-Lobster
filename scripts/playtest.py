@@ -448,6 +448,8 @@ def configured_session(args, folder, config, trial, out, adapter):
     if transport is not None:
         transport.validate(trial)
     elif session.runtime == "studio":
+        if any(s.controller == "cpu" and s.host != "studio-server" for s in session.seats.values()):
+            raise ValueError("the multiplayer Studio driver runs CPU seats on the server")
         trial["luneSeats"] = [role for role, seat in session.seats.items() if seat.host == "lune"]
         if trial["luneSeats"] and not (folder / "seatHost.luau").is_file():
             raise ValueError("game adapter lacks a Lune seat host")

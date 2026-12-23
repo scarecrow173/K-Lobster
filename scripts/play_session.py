@@ -73,7 +73,7 @@ class SessionConfig:
                 raise ValueError(f"{role}: invalid persona")
             hosts = {
                 "human": ("studio-client",),
-                "cpu": ("studio-server",),
+                "cpu": ("studio-server", "studio-client"),
                 "fixed-policy": ("studio-client", "lune"),
                 "agent": ("external", "lune", "studio-server"),
                 "recorded": ("external",),

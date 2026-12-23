@@ -6,8 +6,9 @@
 import json
 import tempfile
 import unittest
+from contextlib import asynccontextmanager
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import playtest
 from play_session import SessionConfig
@@ -108,6 +109,64 @@ class RhythmTest(unittest.TestCase):
         for role in ("Front", "Rear"):
             self.assertEqual(counts[role], sum(row["seat"] == role for row in result["acceptedInputs"]))
         self.assertNotIn("cue", trial["players"]["Front"])
+
+    def test_studio_uses_one_client_and_routes_only_agent_focus_over_the_bridge(self):
+        spec = dict(runtime="studio", clock="realtime", seats={"Front": {"controller": "agent"},
+                    "Rear": {"controller": "human"}}, agent={"brain": "local", "decision": "hierarchical"})
+        args, _, trial, adapter = setup("G-2", spec, ["shared"])
+        trial["controllers"] = args.session_config.controllers
+        transport = adapter.session_transport(args, trial)
+        transport.validate(trial)
+        roles, sections, received = [], [], []
+        journal = [dict(action="ADown" if i % 2 == 0 else "AUp", at=i, seat="Rear") for i in range(70)]
+
+        @asynccontextmanager
+        async def connect():
+            async def call(tool, studio_id, datamodel_type, code):
+                self.assertEqual((tool, studio_id, datamodel_type), ("execute_luau", "shared", "Client"))
+                if "observeJSON" in code:
+                    frame = dict(mode="G-2", score=0, energy=0, elapsed=len(sections) * 12.8,
+                                 links=0, lanes={"Front": {}, "Rear": []})
+                    return json.dumps({"states": {"rhythm": frame}})
+                if 'Invoke("dispatch","RhythmFocus"' in code:
+                    self.assertIn("Front", code)
+                    self.assertIn("Link", code)
+                    sections.append(code)
+                    return "true"
+                if 'Invoke("start"' in code:
+                    return "true"
+                if 'Invoke("result"' in code:
+                    if len(sections) < 7:
+                        return '{"status":"Running"}'
+                    return json.dumps({"count":len(journal), "result":{"mode":"G-2","elapsed":89.6}})
+                if 'Invoke("inputs"' in code:
+                    page = journal[len(received):len(received)+64]
+                    received.extend(page)
+                    return json.dumps(page)
+                self.fail("unexpected Studio operation")
+            yield call
+
+        def act(msg):
+            if msg["event"] == "rhythmFocus":
+                roles.append(msg["role"])
+                return "Link"
+            self.assertEqual(msg["event"], "clock-sync")
+        with patch.dict(transport.play_studio.__globals__, {"connect":connect}), patch("asyncio.sleep", new=AsyncMock()):
+            result = transport(None, trial, act)
+        self.assertEqual(roles, ["Front"]*7)
+        self.assertEqual(result["acceptedInputs"], journal)
+
+    def test_shared_studio_rejects_wrong_window_count_or_controller_hosts(self):
+        settings = dict(FIXED, runtime="studio", clock="realtime",
+                        seats={"Front":{"controller":"fixed-policy"}, "Rear":{"controller":"cpu","host":"studio-client"}})
+        for clients in ([], ["one", "two"]):
+            args, _, trial, adapter = setup("G-1", settings, clients)
+            with self.assertRaisesRegex(ValueError, "one shared"):
+                adapter.session_transport(args, trial)
+        wrong = dict(settings, seats={"Front":{"controller":"cpu"}, "Rear":{"controller":"human"}})
+        args, _, trial, adapter = setup("G-1", wrong, ["one"])
+        with self.assertRaisesRegex(ValueError, "studio-client"):
+            adapter.session_transport(args, trial)
 
     def test_reject_extra_seats_and_unsupported_observations(self):
         extra = dict(FIXED, seats=dict(FIXED["seats"], Cat={"controller": "cpu"}))

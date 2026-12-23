@@ -1,11 +1,19 @@
 """One shared music clock, two public lanes and one policy choice per eight bars."""
+import asyncio
+import json
 import os
+import time
+import uuid
 from pathlib import Path
 
 from play_pipe import run_driver
+from play_session import validate_inputs
+from play_studio import connect
+from play_studio_agent import OBSERVE_CODE
 
 ROOT = Path(__file__).parent
 ROLES = ("Front", "Rear")
+SECTION = 12.8
 DRIVER = ["lune", "run", str(ROOT / "rhythmDriver.luau")]
 STYLES = {
     "novice-child": "初見。カウントを見直し、金色の記号にも挑戦したい。",
@@ -39,7 +47,7 @@ def request(role, frame):
     return dict(role=role, event="rhythmFocus", view=view, actions=list(FOCUS), criteria=FOCUS,
                 question="Which focus fits your goal for the next eight bars? " +
                          " ".join(f"{k}: {v}" for k, v in FOCUS.items()),
-                budget=2.4, replan=frame["elapsed"] >= 12.8)
+                budget=2.4, replan=frame["elapsed"] >= SECTION)
 
 
 def note(trial, role, events, clear, score):
@@ -72,7 +80,13 @@ class Exchange:
         if self.session.observation == "visual" or any(s.perception.mode != "data" for s in self.session.seats.values()):
             raise ValueError("rhythm requires data observation")
         if self.studio:
-            raise ValueError("rhythm driver requires Lune")
+            if len(self.clients) != 1:
+                raise ValueError("rhythm uses one shared Studio client, pass --clients STUDIO_ID")
+            if any(s.host not in ("studio-client", "external") for s in self.session.seats.values()):
+                raise ValueError("use the shared Studio client for controls (CPU requires host studio-client)")
+            self.game_sources = self.game_sources + [
+                f"../src/client/{file.name}" for file in sorted((ROOT.parent / "src/client").glob("Rhythm*.luau"))
+            ]
         if not self.studio and self.clients:
             raise ValueError("Lune does not use Studio clients")
 
@@ -112,14 +126,79 @@ class Exchange:
             return action
 
         payload = self.payload(trial)
-        result = run_driver(DRIVER, decide, initial=payload)
+        if self.studio:
+            agents = [r for r in ROLES if trial["controllers"][r] == "agent"]
+            result = asyncio.run(self.play_studio(payload, agents, decide))
+        else:
+            result = run_driver(DRIVER, decide, initial=payload)
         if result.get("mode") != trial["variant"]:
             raise ValueError("rhythm session returned the wrong chart")
-        inputs = result["acceptedInputs"] or []
-        result["acceptedInputs"] = inputs
+        inputs = validate_inputs(result["acceptedInputs"], ROLES)
         for role in ROLES:
             count = sum(row["seat"] == role for row in inputs)
             events.append(dict(kind="inputCount", role=role, at=result["elapsed"], value=count))
         result["events"] = events
         result["id"] = trial["id"]
         return result
+
+    async def play_studio(self, trial, agents, decide):
+        token = uuid.uuid4().hex
+        async with connect() as call:
+            async def execute(code):
+                raw = await call("execute_luau", studio_id=self.clients[0], datamodel_type="Client", code=code)
+                try:
+                    return json.loads(raw)
+                except json.JSONDecodeError as exc:
+                    raise RuntimeError(f"rhythm Studio reply was not JSON: {raw[:200]}") from exc
+
+            async def invoke(op, data=None):
+                text = json.dumps(data, separators=(",", ":"), allow_nan=False)
+                code = ('local h=game:GetService("HttpService") local r=game.ReplicatedStorage '
+                        f'local data=h:JSONDecode({json.dumps(text)}) ')
+                if op == "focus":
+                    code += (f'data.id="{token}" '
+                             'return h:JSONEncode(r.__K_LOBSTER_AGENT:Invoke("dispatch","RhythmFocus",data))')
+                else:
+                    code += ('local port=r:FindFirstChild("RhythmSession") '
+                             'assert(port,"Open a current Tandem Rails build and enter Play") '
+                             f'return h:JSONEncode(port:Invoke("{op}","{token}",data))')
+                return await execute(code)
+
+            if not await invoke("start", trial):
+                raise RuntimeError("return to the mode menu on the shared Studio client")
+            try:
+                deadline = time.monotonic() + 140
+                section = 0
+                while time.monotonic() < deadline:
+                    state = await invoke("result")
+                    if not isinstance(state, dict) or state.get("error"):
+                        raise RuntimeError(f"rhythm interrupted: {state}")
+                    if state.get("result"):
+                        if agents and section != 7:
+                            raise RuntimeError(f"received {section} of 7 rhythm decisions per agent")
+                        result, count = state["result"], state["count"]
+                        rows = []
+                        while len(rows) < count:
+                            page = await invoke("inputs", len(rows) + 1)
+                            if not isinstance(page, list) or not page or len(rows) + len(page) > count:
+                                raise RuntimeError("incomplete or invalid rhythm journal")
+                            rows.extend(page)
+                        result["acceptedInputs"] = rows
+                        return result
+                    delay = 1.0
+                    if agents and section < 7:
+                        frame = (await execute(OBSERVE_CODE)).get("states", {}).get("rhythm", {})
+                        delay = self.poll
+                        if frame.get("mode") == trial["variant"]:
+                            if frame["elapsed"] >= section * SECTION:
+                                for role in agents:
+                                    action = await asyncio.to_thread(decide, dict(role=role, view=frame))
+                                    if not await invoke("focus", dict(role=role, action=action)):
+                                        raise RuntimeError("rhythm focus was not accepted")
+                                section += 1
+                            delay = max(self.poll, min(1., section * SECTION - frame["elapsed"] - .12))
+                    await asyncio.sleep(delay)
+                raise TimeoutError("rhythm session did not finish")
+            except BaseException:
+                await invoke("cancel")
+                raise
