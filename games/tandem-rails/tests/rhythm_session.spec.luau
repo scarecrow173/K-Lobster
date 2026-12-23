@@ -20,10 +20,7 @@ local function identical(a: any, b: any)
 	assert(#a.acceptedInputs == #b.acceptedInputs, "replay length changed")
 	for i, row in a.acceptedInputs do
 		local replay = b.acceptedInputs[i]
-		assert(
-			row.action == replay.action and row.seat == replay.seat and math.abs(row.at - replay.at) < 1e-8,
-			"changed edge " .. i
-		)
+		assert(row.action == replay.action and row.seat == replay.seat and row.at == replay.at, "changed edge " .. i)
 	end
 end
 
@@ -33,7 +30,11 @@ return function(test: (string, () -> ()) -> ())
 			local a = play({ variant = mode, controllers = { Front = "fixed-policy", Rear = "cpu" } }, 120)
 			assert(a.scoreRate == 1 and a.FrontMiss == 0 and a.RearMiss == 0, "visible-lane reference should complete")
 			local b = play(
-				{ variant = mode, controllers = { Front = "recorded", Rear = "recorded" }, recording = a.acceptedInputs },
+				{
+					variant = mode,
+					controllers = { Front = "recorded", Rear = "recorded" },
+					recording = a.acceptedInputs,
+				},
 				7
 			)
 			identical(a, b)
@@ -55,7 +56,11 @@ return function(test: (string, () -> ()) -> ())
 		identical(
 			a,
 			play(
-				{ variant = "G-2", controllers = { Front = "recorded", Rear = "recorded" }, recording = a.acceptedInputs },
+				{
+					variant = "G-2",
+					controllers = { Front = "recorded", Rear = "recorded" },
+					recording = a.acceptedInputs,
+				},
 				5
 			)
 		)

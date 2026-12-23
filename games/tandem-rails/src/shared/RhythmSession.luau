@@ -42,6 +42,12 @@ local function validateRecording(trial: Trial)
 	end
 end
 
+-- Use the same microsecond grid when judging and journaling. A JSON round trip
+-- must not drift by a floating-point unit, even at a judgment boundary.
+local function timestamp(now: number): number
+	return math.round((now + R.countIn) * 1000000) / 1000000
+end
+
 local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?)
 	validateRecording(trial)
 	local round = Chart.run(trial.variant, R)
@@ -72,7 +78,7 @@ local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?)
 		assert(sources[trial.controllers[role]], "missing or invalid rhythm controller for " .. role)
 		for _, control in { "A", "L", "R" } do
 			bus.subscribe(control .. side, function(value: boolean)
-				journal.record(at + R.countIn, role, control .. (if value then "Down" else "Up"))
+				journal.record(timestamp(at), role, control .. (if value then "Down" else "Up"))
 				local action = "turn"
 				if control == "A" then
 					held[side] = value
@@ -100,7 +106,8 @@ local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?)
 		end
 	end
 	local function send(side: number, control: string, value: boolean, now: number)
-		if not roles[side] or not (now >= -R.countIn and now <= R.duration + 0.5) or now < checked[side] - 1e-8 then
+		now = timestamp(now) - R.countIn
+		if not roles[side] or not (now >= -R.countIn and now <= R.duration + 0.5) or now < checked[side] then
 			return false
 		end
 		at = now
@@ -156,7 +163,6 @@ local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?)
 	local function step(now: number, offsets: { number }?)
 		while recording[cursor] and recording[cursor].at <= now + R.countIn + 1e-9 do
 			local row = recording[cursor]
-
 			edge(if row.seat == "Front" then 1 else 2, row.action, row.at - R.countIn)
 			cursor += 1
 		end
@@ -170,7 +176,7 @@ local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?)
 				end
 			end
 			local localTime = now - (if offsets and trial.controllers[role] == "human" then offsets[side] / 1000 else 0)
-			advance(side, localTime)
+			advance(side, timestamp(localTime) - R.countIn)
 		end
 	end
 	local function result()
