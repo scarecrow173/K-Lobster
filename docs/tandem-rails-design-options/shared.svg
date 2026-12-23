@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="360" viewBox="0 0 900 360" role="img" aria-labelledby="title desc" font-family="Yu Gothic, Meiryo, Noto Sans CJK JP, sans-serif" font-weight="bold" text-anchor="middle">
+  <title id="title">入力分担型　｜　長押しに打撃を重ねる</title>
+  <desc id="desc">左とボタンを2拍、右とボタンを1拍維持し、4拍目の裏で上とボタンを相棒のタップに合わせる。</desc>
+  <rect x="0" y="0" width="900" height="360" rx="18" fill="#f6f8fa"/>
+  <rect x="0" y="0" width="900" height="56" rx="0" fill="#163048"/>
+  <text x="40" y="37" font-size="26" fill="#ffcb58">H</text>
+  <text x="80" y="37" text-anchor="start" font-size="23" fill="#fff">入力分担型　｜　長押しに打撃を重ねる</text>
+  <text x="87" y="93" font-size="18" fill="#163048">拍 →</text>
+  <rect x="162" y="107" width="700" height="160" rx="10" fill="#fff"/>
+  <rect x="710" y="106" width="72" height="162" rx="10" fill="#fff0bd"/>
+  <text x="200" y="93" font-size="19" fill="#163048">1</text>
+  <path d="M200 111V262" fill="none" stroke="#ccd7e0" stroke-width="2"/>
+  <text x="278" y="93" font-size="19" fill="#163048">&amp;</text>
+  <path d="M278 111V262" fill="none" stroke="#ebeff4" stroke-width="2"/>
+  <text x="356" y="93" font-size="19" fill="#163048">2</text>
+  <path d="M356 111V262" fill="none" stroke="#ccd7e0" stroke-width="2"/>
+  <text x="434" y="93" font-size="19" fill="#163048">&amp;</text>
+  <path d="M434 111V262" fill="none" stroke="#ebeff4" stroke-width="2"/>
+  <text x="512" y="93" font-size="19" fill="#163048">3</text>
+  <path d="M512 111V262" fill="none" stroke="#ccd7e0" stroke-width="2"/>
+  <text x="590" y="93" font-size="19" fill="#163048">&amp;</text>
+  <path d="M590 111V262" fill="none" stroke="#ebeff4" stroke-width="2"/>
+  <text x="668" y="93" font-size="19" fill="#163048">4</text>
+  <path d="M668 111V262" fill="none" stroke="#ccd7e0" stroke-width="2"/>
+  <text x="746" y="93" font-size="19" fill="#163048">&amp;</text>
+  <path d="M746 111V262" fill="none" stroke="#ebeff4" stroke-width="2"/>
+  <text x="824" y="93" font-size="16" fill="#163048">小節末</text>
+  <path d="M824 111V262" fill="none" stroke="#ccd7e0" stroke-width="2"/>
+  <rect x="16" y="123" width="132" height="40" rx="20" fill="#00796f"/>
+  <text x="82" y="149" font-size="18" fill="#fff">方向担当</text>
+  <path d="M166 143H857" fill="none" stroke="#a3b3bf" stroke-width="2"/>
+  <rect x="16" y="208" width="132" height="40" rx="20" fill="#185ca4"/>
+  <text x="82" y="234" font-size="18" fill="#fff">打撃担当</text>
+  <path d="M166 228H857" fill="none" stroke="#a3b3bf" stroke-width="2"/>
+  <rect x="200" y="122" width="309" height="42" rx="5" fill="#00796f"/>
+  <text x="356" y="150" font-size="18" fill="#fff">左 ＋ ボタンを維持</text>
+  <rect x="512" y="122" width="153" height="42" rx="5" fill="#00796f"/>
+  <text x="590" y="150" font-size="18" fill="#fff">右 ＋ ボタン</text>
+  <rect x="709" y="122" width="74" height="42" rx="10" fill="#00796f"/>
+  <text x="746" y="150" font-size="13" fill="#fff">上＋ボタン</text>
+  <path d="M746 164V207" fill="none" stroke="#163048" stroke-width="4"/>
+  <path d="M200 208l20 20 -20 20 -20 -20Z" fill="#185ca4"/>
+  <path d="M278 208l20 20 -20 20 -20 -20Z" fill="#185ca4"/>
+  <path d="M434 208l20 20 -20 20 -20 -20Z" fill="#185ca4"/>
+  <path d="M512 208l20 20 -20 20 -20 -20Z" fill="#185ca4"/>
+  <path d="M668 208l20 20 -20 20 -20 -20Z" fill="#185ca4"/>
+  <path d="M746 208l20 20 -20 20 -20 -20Z" fill="#185ca4"/>
+  <text x="238" y="299" font-size="17" fill="#163048">長押し中も ◆ を打つ</text>
+  <text x="520" y="299" font-size="17" fill="#163048">方向を切り替える</text>
+  <text x="746" y="299" font-size="18" fill="#163048">同期</text>
+  <text x="450" y="338" font-size="16" fill="#475b70">横棒は維持区間　／　◆ はタップ　／　最後の裏拍で二人が同時に入力</text>
+</svg>
