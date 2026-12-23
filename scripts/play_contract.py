@@ -83,6 +83,11 @@ def doctor(folder, config, presets, plan):
             or not isinstance(config.get("flows"), dict) or not names(config["flows"])
             or not isinstance(config.get("variants"), dict) or not names(config["variants"])):
         raise ValueError("expected named roles, personas and flows")
+    variants = config.get("sessionVariants", [])
+    if (not isinstance(variants, list)
+            or any(not isinstance(v, str) or v not in config["variants"] for v in variants)
+            or len(set(variants)) != len(variants)):
+        raise ValueError("sessionVariants must name known variants")
     offsets = config["offsets"]
     if not isinstance(offsets, list) or not offsets or not all(type(v) in (int, float) and math.isfinite(v) for v in offsets):
         raise ValueError("expected finite timing offsets")

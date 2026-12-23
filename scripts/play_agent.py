@@ -403,7 +403,8 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
     if screens:
         exchange.perception = StudioScreenCapture(out / "agent" / trial["id"])
     only_screens = bool(screens) and screens == set(trial["team"])
-    profile_root = profile_root or out.parent / "profiles"
+    if profile_root is None:
+        profile_root = out.parent / "profiles" / getattr(exchange, "profile_group", "")
     profile_paths = {}
     for role, spec in config_session.seats.items():
         if spec.experience not in ("persistent", "fork"):
@@ -421,7 +422,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                 raise ValueError(f"{role}: missing fork source {path}")
     session = PlaySession(config_session, exchange)
     root = out / "agent" / trial["id"]
-    rules = (folder / "agent.txt").read_text(encoding="utf-8")
+    rules = getattr(exchange, "rules", None) or (folder / "agent.txt").read_text(encoding="utf-8")
     manual = os.getenv('KL_MANUAL')
     reading = os.getenv('KL_READING', 'read')
     if manual is not None:
@@ -586,7 +587,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
         identity["experience"] = dict(enabled=True, modes=modes, round=experience_round, maxRounds=play_experience.MAX_ROUNDS,
                                       episodeLimit=play_experience.EPISODE_LIMIT, carried=experience_seed is not None)
     game = {name: hashlib.sha256((folder / name).read_bytes()).hexdigest()
-            for name in config["sources"] if name.startswith("../")}
+            for name in getattr(exchange, "game_sources", config["sources"]) if name.startswith("../")}
     before = None
     if args.baseline:
         path = out.parent / args.baseline / "agent" / trial["id"] / "assessment.json"
@@ -834,7 +835,8 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                   if e["role"] == role and e["kind"] == "decisionInput"]
         if actual != [(t["role"], t["view"]["elapsed"], t["action"]) for t in turns]:
             raise ValueError("seat choices do not match the driver")
-    replay_notes(root, [(trial, result)], auto_note if config.get("notes") == "tandem" else basic_note)
+    note = getattr(exchange, "note", auto_note if config.get("notes") == "tandem" else basic_note)
+    replay_notes(root, [(trial, result)], note)
     if args.defer_assessment or ("assessment" not in config_session.observers and not experience):
         print(f"{root}: gameplay complete; assessment deferred")
         return

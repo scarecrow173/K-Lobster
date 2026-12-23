@@ -15,12 +15,20 @@ def exchange(driver, trial, on_request):
             json.dumps(trial.get("recording", []), ensure_ascii=True, separators=(",", ":")),
             trial.get("opponent") or "",
         ])
+    return run_driver(args, on_request)
+
+
+def run_driver(args, on_request, *, initial=None):
+    """Large trials, including full recordings, can travel on stdin instead of argv."""
     with subprocess.Popen(
         args,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
     ) as child:
         try:
+            if initial is not None:
+                child.stdin.write((json.dumps(initial, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8"))
+                child.stdin.flush()
             for line in child.stdout:
                 message = json.loads(line.decode("utf-8"))
                 if "result" in message:

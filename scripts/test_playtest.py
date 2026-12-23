@@ -34,6 +34,45 @@ from playtest import PRESETS, live, live_report, plan, replay, resolve_preset, s
 
 
 class PlaytestTest(unittest.TestCase):
+    def test_session_presets_keep_controller_clock_and_observer_semantics(self):
+        for preset, (brain, decision, clock, observation) in PRESETS.items():
+            with self.subTest(preset=preset):
+                args = playtest.create_parser().parse_args(["agent", "example", "run", "--preset", preset])
+                resolve_preset(args)
+                if observation != "data":
+                    with self.assertRaisesRegex(ValueError, "data"):
+                        playtest.preset_session(args, ["one", "two"])
+                    continue
+                session = playtest.preset_session(args, ["one", "two"])
+                self.assertEqual(session.clock, clock)
+                self.assertEqual(session.runtime, "lune")
+                self.assertIn("metrics", session.observers)
+                self.assertIn("input-recording", session.observers)
+                self.assertEqual(set(session.seats), {"one", "two"})
+                if brain == "fixed":
+                    self.assertEqual(set(session.controllers.values()), {"fixed-policy"})
+                    self.assertNotIn("assessment", session.observers)
+                else:
+                    self.assertEqual(set(session.controllers.values()), {"agent"})
+                    self.assertEqual(session.brain, brain)
+                    self.assertIn("assessment", session.observers)
+                    self.assertEqual(session.decision, "hierarchical" if decision == "choice" else decision)
+
+    def test_session_variant_requires_an_explicit_driver(self):
+        session = SessionConfig.parse({"runtime": "lune", "clock": "fixed", "seats": {"one": {"controller": "cpu"}}})
+        for adapter in (None, SimpleNamespace(session_transport=lambda *_: None)):
+            with self.subTest(adapter=adapter), self.assertRaisesRegex(ValueError, "session_transport"):
+                playtest.configured_session(SimpleNamespace(session_config=session), None, {"sessionVariants": ["custom"]},
+                                            {"variant": "custom"}, None, adapter)
+
+    def test_transport_large_recording_round_trip_on_stdin(self):
+        from play_pipe import run_driver
+        initial = {"recording": [{"seat": "Front", "at": i / 1000, "action": "ADown"} for i in range(1800)]}
+        child = ("import json; trial = json.loads(input()); print(json.dumps({'role':'Front'}), flush=True); "
+                 "print(json.dumps({'result': [len(trial['recording']),input()]}))")
+        result = run_driver([sys.executable, "-c", child], lambda r: r["role"], initial=initial)
+        self.assertEqual(result, [1800, "Front"])
+
     def test_session_rejects_incompatible_axes(self):
         base = {"runtime": "lune", "clock": "fixed", "seats": {"one": {"controller": "fixed-policy"}}}
         for override in ({"observers": ["spectator"]}, {"clock": "realtime"}, {"agent": {"brain": "worker"}},

@@ -18,7 +18,7 @@ from pathlib import Path
 
 import play_bench
 import play_contract
-from play_agent import run_agent
+from play_agent import experience_request, run_agent
 from play_feedback import auto_note, export_notes, replay_notes
 from play_pipe import exchange
 from play_session import PlaySession, SessionConfig, read_inputs
@@ -397,18 +397,41 @@ def create_parser():
     return parser
 
 
+def preset_session(args, roles):
+    """Apply the existing brain/clock preset to a mode using a session driver."""
+    studio = args.mode == "studio-agent"
+    fixed = args.brain == "fixed"
+    if args.observation != "data":
+        raise ValueError("this session driver accepts data observations only")
+    seats = {role: {"controller": "fixed-policy" if fixed else "agent"} for role in roles}
+    spec = dict(runtime="studio" if studio else "lune", clock=args.clock, seats=seats,
+                observers=["input-recording", "metrics"])
+    if not fixed:
+        spec["agent"] = dict(brain=args.brain, decision="hierarchical" if args.decision == "choice" else "direct",
+                             experience=experience_request(args)[0])
+        spec["observers"].append("assessment")
+    return SessionConfig.parse(spec)
+
+
 def configured_session(args, folder, config, trial, out, adapter):
     session = args.session_config
     controllers = session.controllers
-    if session.runtime == "studio" or set(controllers) != set(trial["team"]):
+    transport = None
+    if trial["variant"] in config.get("sessionVariants", ()):
+        if not hasattr(adapter, "session_transport"):
+            raise ValueError("sessionVariants requires session_transport in the game adapter")
+        transport = adapter.session_transport(args, trial)
+        if not callable(transport) or not hasattr(transport, "validate"):
+            raise ValueError("session_transport must return a callable driver with validate(trial)")
+    if transport is None and (session.runtime == "studio" or set(controllers) != set(trial["team"])):
         if not adapter:
             raise ValueError("this game has no additional seat definitions")
         adapter.prepare_trial(args, folder, trial, read)
     if set(controllers) != set(trial["team"]):
         raise ValueError(f"expected seats {list(trial['team'])}")
-    if session.runtime == "lune" and adapter and hasattr(adapter, "validate_controllers"):
+    if transport is None and session.runtime == "lune" and adapter and hasattr(adapter, "validate_controllers"):
         adapter.validate_controllers(controllers, session.runtime)
-    elif session.runtime == "lune" and set(controllers.values()) != {"agent"}:
+    elif transport is None and session.runtime == "lune" and set(controllers.values()) != {"agent"}:
         raise ValueError("this adapter does not declare mixed seat support")
     for role, seat in session.seats.items():
         if seat.persona:
@@ -420,10 +443,11 @@ def configured_session(args, folder, config, trial, out, adapter):
     if session.recording:
         rows = read_inputs(session.recording, trial, controllers)
         trial["recording"] = [row for row in rows if controllers[row["seat"]] == "recorded"]
-        if hasattr(adapter, "validate_recording"):
+        if transport is None and hasattr(adapter, "validate_recording"):
             adapter.validate_recording(trial["recording"], trial.get("opponent"))
-    transport = exchange
-    if session.runtime == "studio":
+    if transport is not None:
+        transport.validate(trial)
+    elif session.runtime == "studio":
         trial["luneSeats"] = [role for role, seat in session.seats.items() if seat.host == "lune"]
         if trial["luneSeats"] and not (folder / "seatHost.luau").is_file():
             raise ValueError("game adapter lacks a Lune seat host")
@@ -440,6 +464,8 @@ def configured_session(args, folder, config, trial, out, adapter):
             transport.recording_server = args.studio_server
     elif args.clients:
         raise ValueError("Lune does not use Studio clients")
+    else:
+        transport = exchange
     trial["id"] = "-".join(trial["team"].values()) + "-" + str(args.trial)
     trial["players"] = {r: p for r, p in trial["players"].items() if controllers[r] != "cpu"}
     trial["team"] = {r: p for r, p in trial["team"].items() if controllers[r] == "agent"}
@@ -543,6 +569,17 @@ def main():
     config = read(folder / "config.json")
     if args.variant and args.variant not in config.get("variants", {}):
         parser.error(f"unknown variant; choose from {list(config.get('variants', {}))}")
+    if args.variant in config.get("sessionVariants", ()):
+        if args.mode not in ("agent", "studio-agent", "plan"):
+            parser.error("use session with recorded controllers to replay this variant")
+        if args.mode != "plan" and not args.session:
+            if args.brain == "fixed" and args.baseline:
+                parser.error("fixed session drivers do not support --baseline")
+            try:
+                adapter = adapter or load_adapter(folder)
+                preset_session(args, config["roles"]).configure(args)
+            except ValueError as exc:
+                parser.error(str(exc))
     trials = list(plan(folder, config, args.variant))
     if not trials or len({t["id"] for t in trials}) != len(trials):
         parser.error("empty or ambiguous plan")
@@ -557,7 +594,7 @@ def main():
             parser.error("realtime requires choice")
         if not args.variant or not 0 <= args.trial < len(trials) or not (folder / "agent.luau").is_file():
             parser.error("agent requires --variant, a valid --trial and an agent.luau driver")
-        if args.session:
+        if hasattr(args, "session_config"):
             try:
                 if not 0.01 <= args.poll_interval <= 0.2:
                     raise ValueError("invalid poll interval")
