@@ -4,15 +4,36 @@ local Chart = require("./RhythmChart")
 local R = require("./Rhythm")
 type Group = { Chart.Note }
 type ReturnType = typeof(Chart.run("G-1", R))
-local function summarize(round: ReturnType, mode: string)
+type Entry = { role: string, elapsed: number }
+local function summarize(round: ReturnType, mode: string, entries: { Entry })
 	local stats = round.stats
-	local out: any =
-		{ mode = mode, score = stats.points, links = stats.links, burst = stats.burst, elapsed = R.duration, clear = true }
+	local out: any = {
+		mode = mode,
+		score = stats.points,
+		links = stats.links,
+		burst = stats.burst,
+		elapsed = R.duration,
+		clear = true,
+	}
 	local opportunities: { [number]: Group } = {}
 	local totalPoints = 0
 	for side, role in { "Front", "Rear" } do
 		local total, miss, perfect, points, absMs, signedMs = 0, 0, 0, 0, 0, 0
-		local holds, held = 0, 0
+		local holds, held, great, good = 0, 0, 0, 0
+		local count, previous, longest = 0, 0, 0
+		for _, entry in entries do
+			if entry.role == role then
+				local t = entry.elapsed - R.countIn
+				if t >= 0 and t <= R.duration then
+					count += 1
+					longest = math.max(longest, t - previous)
+					previous = t
+				end
+			end
+		end
+		-- Button transitions during the song, including direction changes and releases.
+		out[role .. "EdgesPerSecond"] = math.round(count / R.duration * 100) / 100
+		out[role .. "LongestGapMs"] = math.round(math.max(longest, R.duration - previous) * 1000)
 		for _, n in round.notes do
 			if n.side ~= side then
 				continue
@@ -30,6 +51,10 @@ local function summarize(round: ReturnType, mode: string)
 				points += n.points
 				if n.result == "PERFECT" then
 					perfect += 1
+				elseif n.result == "GREAT" then
+					great += 1
+				elseif n.result == "GOOD" then
+					good += 1
 				end
 				if n.finish then
 					held += 1
@@ -44,6 +69,8 @@ local function summarize(round: ReturnType, mode: string)
 		out[role .. "Miss"] = miss
 		out[role .. "Notes"] = total
 		out[role .. "Perfect"] = perfect
+		out[role .. "Great"] = great
+		out[role .. "Good"] = good
 		out[role .. "Accuracy"] = (total - miss) / total
 		out[role .. "Quality"] = points / (total * 100)
 		if holds > 0 then
@@ -56,6 +83,7 @@ local function summarize(round: ReturnType, mode: string)
 		totalPoints += points
 	end
 	local syncCount, syncDelta = 0, 0
+	out.syncMissing, out.syncGradeMiss, out.syncSpreadMiss = 0, 0, 0
 	local maximum = 100 * #round.notes
 	local gauge = 0
 	for bar = 0, 55 do
@@ -72,6 +100,14 @@ local function summarize(round: ReturnType, mode: string)
 			if a and b then
 				syncDelta += math.abs(a - b) * 1000
 				syncCount += 1
+				local _, reason = R.sync(a, b, group[1].slot / 5)
+				if reason == "grade" then
+					out.syncGradeMiss += 1
+				elseif reason == "spread" then
+					out.syncSpreadMiss += 1
+				end
+			else
+				out.syncMissing += 1
 			end
 		end
 		if kind == "burst" then

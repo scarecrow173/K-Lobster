@@ -29,14 +29,11 @@ return function(test: (string, () -> ()) -> ())
 		test(mode .. " independent controllers and a coarse-frame replay agree", function()
 			local a = play({ variant = mode, controllers = { Front = "fixed-policy", Rear = "cpu" } }, 120)
 			assert(a.scoreRate == 1 and a.FrontMiss == 0 and a.RearMiss == 0, "visible-lane reference should complete")
-			local b = play(
-				{
-					variant = mode,
-					controllers = { Front = "recorded", Rear = "recorded" },
-					recording = a.acceptedInputs,
-				},
-				7
-			)
+			local b = play({
+				variant = mode,
+				controllers = { Front = "recorded", Rear = "recorded" },
+				recording = a.acceptedInputs,
+			}, 7)
 			identical(a, b)
 		end)
 	end
@@ -55,14 +52,32 @@ return function(test: (string, () -> ()) -> ())
 		assert(a.FrontMiss == a.FrontNotes and a.RearMiss == a.RearNotes - 1, "three millisecond hold break")
 		identical(
 			a,
-			play(
-				{
-					variant = "G-2",
-					controllers = { Front = "recorded", Rear = "recorded" },
-					recording = a.acceptedInputs,
-				},
-				5
-			)
+			play({
+				variant = "G-2",
+				controllers = { Front = "recorded", Rear = "recorded" },
+				recording = a.acceptedInputs,
+			}, 5)
+		)
+	end)
+	test("separate absent inputs, off-beat hits and inter-player spread", function()
+		local session = Session(Bus, Journal, { variant = "G-1", controllers = { Front = "human", Rear = "human" } })
+		for index, pair in { { 0, 0.02 }, { -0.025, 0.025 }, { 0.08, 0.075 } } do
+			for side, offset in pair do
+				local now = R.time(index + 32, 6) + offset
+				session.send(side, "A", true, now)
+				session.send(side, "A", false, now + 0.03)
+			end
+		end
+		local summary = session.result()
+		assert(summary.syncPairs == 3 and summary.syncSuccess == 1, "only the first pair qualifies")
+		assert(
+			summary.syncSpreadMiss == 1 and summary.syncGradeMiss == 1 and summary.syncMissing == summary.syncGroups - 3,
+			"reason counts"
+		)
+		assert(summary.FrontPerfect == 2 and summary.FrontGood == 1 and summary.FrontGreat == 0, "grade distribution")
+		assert(
+			summary.FrontEdgesPerSecond == 0.07 and summary.FrontLongestGapMs == 52400,
+			"edge spacing includes initial rest"
 		)
 	end)
 	test("rhythm public frames expose only current lane symbols", function()

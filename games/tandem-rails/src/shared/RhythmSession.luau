@@ -187,7 +187,7 @@ local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?)
 		table.sort(entries, function(a, b)
 			return a.elapsed < b.elapsed or (a.elapsed == b.elapsed and a.sequence < b.sequence)
 		end)
-		local out = summarize(round, trial.variant)
+		local out = summarize(round, trial.variant, entries)
 		out.acceptedInputs = {}
 		for _, entry in entries do
 			table.insert(out.acceptedInputs, { seat = entry.role, at = entry.elapsed, action = entry.action })

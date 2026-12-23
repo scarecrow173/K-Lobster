@@ -30,10 +30,16 @@ function Rhythm.judge(input: number, target: number)
 	return "MISS", 0, delta
 end
 
-function Rhythm.sync(a: number, b: number, target: number): boolean
+function Rhythm.sync(a: number, b: number, target: number): (boolean, string?)
 	local _, pa = Rhythm.judge(a, target)
 	local _, pb = Rhythm.judge(b, target)
-	return pa >= 70 and pb >= 70 and math.abs(a - b) <= 0.040000001
+	if pa < 70 or pb < 70 then
+		return false, "grade"
+	end
+	if math.abs(a - b) > 0.040000001 then
+		return false, "spread"
+	end
+	return true, nil
 end
 
 -- Conditional accents may move forward; authored backing cues must never move.
