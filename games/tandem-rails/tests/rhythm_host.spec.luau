@@ -1,0 +1,67 @@
+--!strict
+local Host = require("../src/client/RhythmHost")
+return function(test: (string, () -> ()) -> ())
+	test("shared Studio client isolates manual seats and owns exactly one song", function()
+		local port: any
+		local available = false
+		local host = Host(function()
+			return available
+		end, function(_, nextPort)
+			port = nextPort
+			port.send = function()
+				return true
+			end
+			port.focus = { Front = "Steady", Rear = "Steady" }
+		end)
+		assert(not host.menu("G-1", "human"), "menu unavailable")
+		available = true
+		assert(host.menu("G-2", "human") and not host.menu("G-1", "agent"), "single song")
+		assert(not host.dispatch("A1", true) and not host.dispatch("StopRhythm", true), "manual controls are local")
+		port.active = false
+		assert(host.menu("G-1", "agent") and host.dispatch("A2", true), "direct bridge")
+		assert(not host.dispatch("Jump", true) and host.dispatch("StopRhythm", true), "mode-specific controls")
+		assert(not host.dispatch("A2", true), "reject after cancel")
+	end)
+	test("Studio session dispatches only current agent choices and pages the accepted journal", function()
+		local port: any
+		local host = Host(function()
+			return true
+		end, function(_, nextPort)
+			port = nextPort
+			port.send = function()
+				return true
+			end
+			port.focus = { Front = "Steady", Rear = "Steady" }
+		end)
+		local function invoke(op, key, data)
+			return host.invoke(op, key, data)
+		end
+		local trial = { variant = "G-2", controllers = { Front = "agent", Rear = "human" } }
+		assert(not invoke("start", "bad", {}) and invoke("start", "live", trial), "valid chart")
+		assert(not invoke("start", "next", trial) and not invoke("cancel", "old", nil), "cannot steal session")
+		assert(not host.dispatch("A1", true) and not host.dispatch("A2", true), "no injected button presses")
+		assert(not host.dispatch("RhythmFocus", { id = "old", role = "Front", action = "Wait" }), "stale choice")
+		assert(not host.dispatch("RhythmFocus", { id = "live", role = "Rear", action = "Wait" }), "human seat")
+		assert(not host.dispatch("RhythmFocus", { id = "live", role = "Front", action = "Risk" }), "wrong choice")
+		assert(host.dispatch("RhythmFocus", { id = "live", role = "Front", action = "Link" }), "agent seat")
+		assert(port.focus.Front == "Link" and port.focus.Rear == "Steady", "only one policy changed")
+		local rows = {}
+		for i = 1, 75 do
+			table.insert(rows, { at = i, action = "ADown", seat = "Rear" })
+		end
+		port.result = { acceptedInputs = rows, score = 100 }
+		assert(
+			invoke("result", "live", nil).status == "Running" and not invoke("inputs", "live", 1),
+			"wait for teardown"
+		)
+		port.active = false
+		assert(not invoke("inputs", "old", 1), "stale session")
+		local finished = invoke("result", "live", nil)
+		assert(
+			finished.count == 75 and finished.result.acceptedInputs == nil and finished.result.score == 100,
+			"summary"
+		)
+		assert(#invoke("inputs", "live", 1) == 64 and invoke("inputs", "live", 65)[11].at == 75, "page boundaries")
+		assert(not host.dispatch("RhythmFocus", { id = "live", role = "Front", action = "Link" }), "finished session")
+	end)
+end

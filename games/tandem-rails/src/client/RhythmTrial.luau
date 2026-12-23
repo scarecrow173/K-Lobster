@@ -3,13 +3,31 @@ local storage = game:GetService("ReplicatedStorage")
 local input = game:GetService("UserInputService")
 local run = game:GetService("RunService")
 local R = require(storage.Shared.Rhythm)
-local Chart = require(storage.Shared.RhythmChart)
 local Audio = require(script.Parent.RhythmAudio)
 local Bus = require(storage.ActionBus)
 
-return function(mode: string)
-	local round = Chart.run(mode, R)
+local Session = require(storage.Shared.RhythmSession)
+local Journal = require(storage.ActionBus.InputJournal)
+
+return function(mode: string, trial: any, port: any)
+	local hit
+	local session = Session(Bus, Journal, trial, function(...)
+		hit(...)
+	end)
+	local round = session.round
 	local gui = Instance.new("ScreenGui")
+	local connections: { RBXScriptConnection } = {}
+	local audio
+	port.close = function()
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		if audio then
+			audio.stop()
+		end
+		gui:Destroy()
+		port.close, port.view, port.send, port.focus = nil, nil, nil, nil
+	end
 	gui.DisplayOrder = 100
 	gui.Name = "RhythmTrial"
 	gui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -63,12 +81,7 @@ return function(mode: string)
 		game.Loaded:Wait()
 	end
 	run.RenderStepped:Wait()
-	local loaded, prepared = pcall(Audio.prepare, Audio.probe)
-	if not loaded then
-		gui:Destroy()
-		error(tostring(prepared))
-	end
-	local audio = prepared
+	audio = Audio.prepare(Audio.probe)
 	local beat = 0
 	local dropped = 0
 	local function cue(key: string, at: number, grid: number?)
@@ -81,16 +94,7 @@ return function(mode: string)
 	for count = -8, -1 do
 		cue("beat", count * R.beat, nil)
 	end
-	local bus =
-		Bus.new({ A1 = "button", L1 = "button", R1 = "button", A2 = "button", L2 = "button", R2 = "button" }, 173)
-	local dirs = { "", "" }
-	local held = { false, false }
-	local pending = { -math.huge, -math.huge }
-	local function strike(side: number, action: string, now: number)
-		local note, link = round.input(side, action, dirs[side], now)
-		if not note then
-			return false
-		end
+	hit = function(side, action, note, link)
 		feedback[side].Text =
 			string.format("P%d  %s  %+.0f ms  %s", side, note.result or "", note.delta or 0, link or "")
 		local at = (note.slot + 1) / 5
@@ -108,38 +112,18 @@ return function(mode: string)
 		if link then
 			cue("echo", math.ceil((note.slot + 2) / 2) * R.beat, R.beat)
 		end
-		return true
 	end
-	for side = 1, 2 do
-		for _, control in { "A", "L", "R" } do
-			bus.subscribe(control .. side, function(value)
-				local now = audio.position() - offsets[side] / 1000
-				local action = "turn"
-				if control == "A" then
-					held[side] = value == true
-					action = if value then "down" else "up"
-				else
-					if not value then
-						if dirs[side] == control then
-							dirs[side] = ""
-						end
-						return
-					end
-					dirs[side] = control
-					if not held[side] then
-						return
-					end
-				end
-				if action == "turn" and now - pending[side] <= 0.04 then
-					pending[side] = -math.huge
-					if strike(side, "down", now) then
-						return
-					end
-				end
-				local hit = strike(side, action, now)
-				pending[side] = if not hit and action == "down" then now else -math.huge
-			end)
+	local roles = { "Front", "Rear" }
+	port.view = function()
+		return session.view(audio.position())
+	end
+	port.focus = session.focus
+	port.send = function(side, control, value)
+		local role = roles[side]
+		if trial.controllers[role] ~= "external" then
+			return false
 		end
+		return session.send(side, control, value, audio.position())
 	end
 	local function dispatch(event: InputObject, down: boolean)
 		local pad = event.UserInputType
@@ -154,11 +138,13 @@ return function(mode: string)
 			elseif key == Enum.KeyCode.DPadRight then "R"
 			else nil
 		if side and control then
-			bus.dispatch("human", control .. side, down)
+			if trial.controllers[roles[side]] == "human" then
+				session.send(side, control, down, audio.position() - offsets[side] / 1000)
+			end
 		end
 	end
 	local cancelled = false
-	local begin = input.InputBegan:Connect(function(event, processed)
+	connections[1] = input.InputBegan:Connect(function(event, processed)
 		if event.KeyCode == Enum.KeyCode.Backspace and not processed then
 			cancelled = true
 		end
@@ -166,12 +152,12 @@ return function(mode: string)
 			dispatch(event, true)
 		end
 	end)
-	local ended = input.InputEnded:Connect(function(event)
+	connections[2] = input.InputEnded:Connect(function(event)
 		dispatch(event, false)
 	end)
 	while true do
 		local t = audio.position()
-		if cancelled or t > R.duration + 1 then
+		if cancelled or port.cancel or t > R.duration + 1 then
 			break
 		end
 		while beat < 224 and beat * R.beat <= t + 1.2 do
@@ -185,17 +171,13 @@ return function(mode: string)
 			end
 			beat += 1
 		end
-		for side = 1, 2 do
-			local now = t - offsets[side] / 1000
-			round.direction(side, dirs[side], now)
-			round.advance(now, side)
-		end
+		session.step(t, offsets)
 		local visual = t + display / 1000
 		for i, n in round.notes do
-			local x = 0.2 + (n.slot / 5 - visual) * 0.46
+			local x = R.position(n.slot, visual)
 			local tail = tails[i]
 			if tail and n.finish then
-				local stop = 0.2 + (n.finish / 5 - visual) * 0.46
+				local stop = R.position(n.finish, visual)
 				local start = math.max(0.2, x)
 				tail.Visible = start < 1 and stop > start and n.result ~= "MISS"
 				if tail.Visible then
@@ -204,7 +186,7 @@ return function(mode: string)
 				end
 			end
 			local v = views[i]
-			v.Visible = x > 0.08 and x < 1 and (not n.result or n.result == "MISS")
+			v.Visible = R.visible(x) and (not n.result or n.result == "MISS")
 			if v.Visible then
 				v.Position = UDim2.fromScale(x, 0.07 + n.side * 0.29)
 				if n.result == "MISS" then
@@ -223,12 +205,19 @@ return function(mode: string)
 		)
 		run.RenderStepped:Wait()
 	end
-	begin:Disconnect()
-	ended:Disconnect()
-	audio.stop()
+	for _, connection in connections do
+		connection:Disconnect()
+	end
+	table.clear(connections)
+	port.send, port.view, port.focus = nil, nil, nil
+	if not cancelled and not port.cancel then
+		port.result = session.result()
+		port.result.dropped = dropped
+	else
+		port.error = "cancelled"
+	end
 	status.Text = "END   " .. status.Text
-	if not cancelled then
+	if not cancelled and not port.cancel then
 		task.wait(3)
 	end
-	gui:Destroy()
 end

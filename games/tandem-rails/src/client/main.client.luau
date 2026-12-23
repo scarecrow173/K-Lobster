@@ -159,35 +159,36 @@ warningSound.PlaybackSpeed = 0.75
 warningSound.Volume = 0.7
 warningSound.Parent = SoundService
 
-local rhythmActive = false
-local function launchRhythm(mode: string)
-	if rhythmActive or not RunService:IsStudio() then
-		return
-	end
-	rhythmActive = true
+local rhythm = require(script.Parent.RhythmHost)(function()
+	return RunService:IsStudio() and snapshot.status == "Choosing"
+end, function(trial, port)
 	hud.gui.Enabled = false
 	task.spawn(function()
 		local ok, err = pcall(function()
-			require(script.Parent.RhythmTrial)(mode)
+			require(script.Parent.RhythmTrial)(trial.variant, trial, port)
 		end)
+		if port.close then
+			port.close()
+		end
 		hud.gui.Enabled = true
-		rhythmActive = false
+		port.active = false
 		if not ok then
+			port.error = tostring(err)
 			warn(err)
 		end
 	end)
-end
+end)
 for name in schema do
 	bus.subscribe(name, function(value, source)
 		if value ~= true or (source ~= "human" and source ~= "agent") then
 			return
 		end
-		if rhythmActive then
+		if rhythm.active() then
 			return
 		end
 		if name == "StartG1" or name == "StartG2" then
 			if snapshot.status == "Choosing" then
-				launchRhythm(if name == "StartG1" then "G-1" else "G-2")
+				rhythm.menu(if name == "StartG1" then "G-1" else "G-2", source)
 			end
 			return
 		end
@@ -230,7 +231,7 @@ local keybinds = {
 }
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if rhythmActive then
+	if rhythm.active() then
 		return
 	end
 	if UserInputService:GetFocusedTextBox() ~= nil then
@@ -499,8 +500,30 @@ local function clientState()
 	}
 end
 
-local bridge, cleanupBridge = StudioAdapter.expose(bus)
-bridge.registerProvider("tandem", clientState)
+local bridge, cleanupBridge = StudioAdapter.expose({
+	dispatch = function(source, name, value)
+		if not rhythm.active() or (value == false and (name == "StartG1" or name == "StartG2")) then
+			return bus.dispatch(source, name, value)
+		end
+		return rhythm.dispatch(name, value)
+	end,
+})
+bridge.registerProvider("rhythm", rhythm.view)
+if RunService:IsStudio() then
+	local endpoint = Instance.new("BindableFunction")
+	endpoint.Name = "RhythmSession"
+	endpoint.OnInvoke = rhythm.invoke
+	endpoint.Parent = ReplicatedStorage
+	script.Destroying:Connect(function()
+		endpoint:Destroy()
+	end)
+end
+bridge.registerProvider("tandem", function()
+	if rhythm.active() then
+		return { status = "Rhythm" }
+	end
+	return clientState()
+end)
 if RunService:IsStudio() then
 	local view = Instance.new("BindableFunction")
 	view.Name = "TandemView"
@@ -513,6 +536,9 @@ end
 script.Destroying:Connect(cleanupBridge)
 
 RunService.RenderStepped:Connect(function(dt)
+	if rhythm.active() then
+		return
+	end
 	snapshot.observationTarget = observationTarget
 	world:update(snapshot, dt, camera)
 	hud:update(snapshot)
@@ -520,5 +546,5 @@ end)
 
 local trial = workspace:GetAttribute("RhythmTrial")
 if trial == "G-1" or trial == "G-2" then
-	launchRhythm(trial)
+	rhythm.menu(trial, "human")
 end
