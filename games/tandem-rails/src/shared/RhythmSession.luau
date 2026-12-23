@@ -1,0 +1,193 @@
+--!strict
+-- Both hosts run the same input pipeline. Time zero is the first playable beat.
+local R = require("./Rhythm")
+local Chart = require("./RhythmChart")
+local Motor = require("./RhythmMotor")
+local summarize = require("./RhythmMetrics")
+local roles = { "Front", "Rear" }
+local sources: { [string]: string } = {
+	human = "human",
+	recorded = "replay",
+	agent = "agent",
+	external = "agent",
+	cpu = "auto",
+	["fixed-policy"] = "auto",
+}
+type Row = { seat: string, at: number, action: string }
+type Trial = {
+	variant: string,
+	controllers: { [string]: string },
+	recording: { Row }?,
+	players: { [string]: any }?,
+	offset: number?,
+}
+type Hit = (number, string, Chart.Note, string?) -> ()
+
+local function validateRecording(trial: Trial)
+	local previous = 0
+	local states: { [string]: boolean } = {}
+	for _, row in trial.recording or {} do
+		assert(
+			(row.seat == "Front" or row.seat == "Rear") and trial.controllers[row.seat] == "recorded",
+			"recorded input assigned to wrong seat"
+		)
+		assert(row.at >= previous and row.at <= R.countIn + R.duration + 0.5, "invalid rhythm input timestamp")
+		previous = row.at
+		local control, edge = row.action:match("^([ALR])(%a+)$")
+		assert(control and (edge == "Down" or edge == "Up"), "invalid recorded rhythm input")
+		local name = row.seat .. control
+		local down = edge == "Down"
+		assert((states[name] == true) ~= down, "duplicate or unmatched rhythm input edge")
+		states[name] = down
+	end
+end
+
+local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?)
+	validateRecording(trial)
+	local round = Chart.run(trial.variant, R)
+	local bus =
+		Bus.new({ A1 = "button", L1 = "button", R1 = "button", A2 = "button", L2 = "button", R2 = "button" }, 173)
+	local journal = Journal.new()
+	local dirs = { "", "" }
+	local held = { false, false }
+	local pending = { -math.huge, -math.huge }
+	local checked = { -math.huge, -math.huge }
+	local at = 0
+	local function advance(side: number, now: number)
+		round.direction(side, dirs[side], now, checked[side])
+		round.advance(now, side)
+		checked[side] = now
+	end
+	local function strike(side: number, action: string)
+		local note, link = round.input(side, action, dirs[side], at)
+		if not note then
+			return false
+		end
+		if onHit then
+			onHit(side, action, note, link)
+		end
+		return true
+	end
+	for side, role in roles do
+		assert(sources[trial.controllers[role]], "missing or invalid rhythm controller for " .. role)
+		for _, control in { "A", "L", "R" } do
+			bus.subscribe(control .. side, function(value: boolean)
+				journal.record(at + R.countIn, role, control .. (if value then "Down" else "Up"))
+				local action = "turn"
+				if control == "A" then
+					held[side] = value
+					action = if value then "down" else "up"
+				elseif not value then
+					if dirs[side] == control then
+						dirs[side] = ""
+					end
+					return
+				else
+					dirs[side] = control
+					if not held[side] then
+						return
+					end
+				end
+				if action == "turn" and at - pending[side] <= 0.040000001 then
+					pending[side] = -math.huge
+					if strike(side, "down") then
+						return
+					end
+				end
+				local hit = strike(side, action)
+				pending[side] = if not hit and action == "down" then at else -math.huge
+			end)
+		end
+	end
+	local function send(side: number, control: string, value: boolean, now: number)
+		if not roles[side] or not (now >= -R.countIn and now <= R.duration + 0.5) or now < checked[side] - 1e-8 then
+			return false
+		end
+		at = now
+		advance(side, now)
+		return bus.dispatch(sources[trial.controllers[roles[side]]], control .. side, value)
+	end
+
+	local function view(now: number)
+		local lanes: { [string]: { Motor.Symbol } } = { Front = {}, Rear = {} }
+		for i, n in round.notes do
+			local x = R.position(n.slot, now)
+			if R.visible(x) and not n.result then
+				table.insert(
+					lanes[roles[n.side]],
+					{ id = i, x = math.round(x * 10000) / 10000, key = n.key, gold = n.link ~= nil }
+				)
+			end
+		end
+		return {
+			mode = trial.variant,
+			elapsed = math.round(now * 1000) / 1000,
+			lanes = lanes,
+			score = round.stats.points,
+			links = round.stats.links,
+			energy = round.stats.gauge,
+		}
+	end
+	local motors = {}
+	local focus: { [string]: string } = {}
+	local cursor = 1
+	local recording = trial.recording or {}
+	for side, role in roles do
+		local controller = trial.controllers[role]
+		if controller == "agent" or controller == "cpu" or controller == "fixed-policy" then
+			local profile = if controller == "agent" then (trial.players or {})[role] else nil
+			assert(
+				controller ~= "agent" or (profile and type(profile.reaction) == "number"),
+				"agent requires a motor profile"
+			)
+			motors[side] = Motor(profile, side * 991 + math.round((trial.offset or 0) * 1000))
+		end
+		focus[role] = "Steady"
+	end
+	local function edge(side: number, action: string, now: number)
+		local control = action:sub(1, 1)
+		local state = action:sub(2)
+		assert(
+			(control == "A" or control == "L" or control == "R") and (state == "Down" or state == "Up"),
+			"invalid rhythm input"
+		)
+		assert(send(side, control, state == "Down", now), "input outside song or out of order")
+	end
+	local function step(now: number, offsets: { number }?)
+		while recording[cursor] and recording[cursor].at <= now + R.countIn + 1e-9 do
+			local row = recording[cursor]
+
+			edge(if row.seat == "Front" then 1 else 2, row.action, row.at - R.countIn)
+			cursor += 1
+		end
+		local frame = nil
+		for side, role in roles do
+			local motor = motors[side]
+			if motor and now <= R.duration + 0.5 then
+				frame = frame or view(now)
+				for _, action in motor(frame.lanes[role], now, focus[role]) do
+					edge(side, action, now)
+				end
+			end
+			local localTime = now - (if offsets and trial.controllers[role] == "human" then offsets[side] / 1000 else 0)
+			advance(side, localTime)
+		end
+	end
+	local function result()
+		step(R.duration + 1)
+		assert(cursor > #recording, "recording extends past song end")
+		-- Pad calibration can reorder events from different seats. Keep stable ties.
+		local entries = journal.snapshot()
+		table.sort(entries, function(a, b)
+			return a.elapsed < b.elapsed or (a.elapsed == b.elapsed and a.sequence < b.sequence)
+		end)
+		local out = summarize(round, trial.variant)
+		out.acceptedInputs = {}
+		for _, entry in entries do
+			table.insert(out.acceptedInputs, { seat = entry.role, at = entry.elapsed, action = entry.action })
+		end
+		return out
+	end
+	return { round = round, focus = focus, step = step, send = send, view = view, result = result }
+end
+return new

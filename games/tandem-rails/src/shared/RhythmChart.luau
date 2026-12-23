@@ -77,6 +77,10 @@ function Chart.make(mode: string): { Note }
 	end
 	return notes
 end
+function Chart.charge(kind: string): number
+	return if kind == "sync" then 15 elseif kind == "relay" then 10 else 5
+end
+
 -- Separate judging from the quantized audio response.
 function Chart.run(mode: string, rules: any)
 	local notes = Chart.make(mode)
@@ -89,6 +93,7 @@ function Chart.run(mode: string, rules: any)
 			table.insert(groups[id], n)
 		end
 	end
+	local awards: { [number]: string } = {}
 	local stats = { points = 0, gauge = 0, links = 0, burst = 0 }
 	local function finishHold(side: number, ok: boolean)
 		local h = holds[side]
@@ -102,26 +107,35 @@ function Chart.run(mode: string, rules: any)
 			holds[side] = nil
 		end
 	end
-	local function direction(side: number, dir: string, now: number)
+	-- Check every interval spent in this direction, even if a replay frame spans a switch.
+	local function direction(side: number, dir: string, now: number, since: number?)
 		local h = holds[side]
-		if not h or h.key == "d" then
+		if not h or not h.finish or h.key == "d" then
 			return
 		end
 		local required = h.key:upper()
+		local start = h.stamp or h.slot / 5
+		if since and since >= now then
+			return
+		end
+		local from = since or now
+		local function broken(stop: number)
+			return dir ~= required and stop > from + 1e-9 and now > start + 1e-9 and stop > start
+		end
 		for _, n in notes do
-			if n.side ~= side or n.slot <= h.slot or n.slot >= (h.finish or 0) then
+			if n.side ~= side or n.slot <= h.slot or n.slot >= h.finish then
 				continue
 			end
 			if n.key == "<" or n.key == ">" then
-				if math.abs(now - n.slot / 5) <= 0.100000001 then
+				if broken(n.slot / 5 - 0.1) then
+					finishHold(side, false)
 					return
 				end
-				if now > n.slot / 5 then
-					required = if n.key == "<" then "L" else "R"
-				end
+				required = if n.key == "<" then "L" else "R"
+				start = n.slot / 5 + 0.1
 			end
 		end
-		if dir ~= required and now < (h.finish or 0) / 5 - 0.1 then
+		if broken(h.finish / 5 - 0.1) then
 			finishHold(side, false)
 		end
 	end
@@ -160,8 +174,9 @@ function Chart.run(mode: string, rules: any)
 		else
 			stats.links += 1
 			stats.points += 100
-			stats.gauge = math.min(100, stats.gauge + (if kind == "sync" then 15 elseif kind == "relay" then 10 else 5))
+			stats.gauge = math.min(100, stats.gauge + Chart.charge(kind :: string))
 		end
+		awards[id] = kind
 		return kind
 	end
 	local function input(side: number, action: string, dir: string, now: number): (Note?, string?)
@@ -212,6 +227,7 @@ function Chart.run(mode: string, rules: any)
 		end,
 		notes = notes,
 		stats = stats,
+		awards = awards,
 		direction = direction,
 		input = input,
 		advance = advance,

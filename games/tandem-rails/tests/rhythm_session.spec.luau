@@ -1,0 +1,95 @@
+--!strict
+local Session = require("../src/shared/RhythmSession")
+local R = require("../src/shared/Rhythm")
+local Bus = require("../../../packages/action-bus/src")
+local Journal = require("../../../packages/action-bus/src/InputJournal")
+
+local function play(trial: any, hz: number)
+	local session = Session(Bus, Journal, trial)
+	for tick = -math.ceil(hz * R.countIn), math.ceil(hz * R.duration) do
+		session.step(tick / hz)
+	end
+	return session.result()
+end
+local function identical(a: any, b: any)
+	for key, value in a do
+		if key ~= "acceptedInputs" then
+			assert(value == b[key], "changed metric: " .. key)
+		end
+	end
+	assert(#a.acceptedInputs == #b.acceptedInputs, "replay length changed")
+	for i, row in a.acceptedInputs do
+		local replay = b.acceptedInputs[i]
+		assert(
+			row.action == replay.action and row.seat == replay.seat and math.abs(row.at - replay.at) < 1e-8,
+			"changed edge " .. i
+		)
+	end
+end
+
+return function(test: (string, () -> ()) -> ())
+	for _, mode in { "G-1", "G-2" } do
+		test(mode .. " independent controllers and a coarse-frame replay agree", function()
+			local a = play({ variant = mode, controllers = { Front = "fixed-policy", Rear = "cpu" } }, 120)
+			assert(a.scoreRate == 1 and a.FrontMiss == 0 and a.RearMiss == 0, "visible-lane reference should complete")
+			local b = play(
+				{ variant = mode, controllers = { Front = "recorded", Rear = "recorded" }, recording = a.acceptedInputs },
+				7
+			)
+			identical(a, b)
+		end)
+	end
+	test("rhythm calibration and short direction loss survive replay", function()
+		local session = Session(Bus, Journal, { variant = "G-2", controllers = { Front = "human", Rear = "human" } })
+		local t = R.time(9, 0)
+		session.send(1, "R", true, t - 0.02)
+		session.send(1, "A", true, t)
+		session.send(1, "R", false, t + 0.2)
+		session.send(1, "R", true, t + 0.203)
+		session.send(2, "A", true, t + 0.19)
+		session.send(2, "A", true, t + 0.195)
+		session.send(1, "A", false, t + 1.2)
+		local a = session.result()
+		assert(#a.acceptedInputs == 6 and a.acceptedInputs[3].seat == "Rear", "calibrated ordering or repeated edge")
+		assert(a.FrontMiss == a.FrontNotes and a.RearMiss == a.RearNotes - 1, "three millisecond hold break")
+		identical(
+			a,
+			play(
+				{ variant = "G-2", controllers = { Front = "recorded", Rear = "recorded" }, recording = a.acceptedInputs },
+				5
+			)
+		)
+	end)
+	test("rhythm public frames expose only current lane symbols", function()
+		local session = Session(Bus, Journal, { variant = "G-2", controllers = { Front = "human", Rear = "cpu" } })
+		assert(#session.view(-2).lanes.Front == 0, "future symbol disclosed")
+		local v = session.view(0)
+		assert(#v.lanes.Front == 3 and #v.lanes.Rear == 2, "visible bounds")
+		for _, n in v.lanes.Front do
+			for key in n do
+				assert(key == "id" or key == "key" or key == "x" or key == "gold", "hidden detail: " .. key)
+			end
+			assert(R.visible(n.x), "offscreen note")
+		end
+		v.lanes.Front[1].key = "x"
+		assert(session.view(0).lanes.Front[1].key == "L", "observation aliases chart")
+	end)
+	test("reject impossible input recordings", function()
+		for _, row in
+			{
+				{ at = 1, seat = "Front", action = "AUp" },
+				{ at = 0, seat = "Rear", action = "ADown" },
+				{ at = 1, seat = "Front", action = "Strafe" },
+				{ at = 100, seat = "Front", action = "RDown" },
+			}
+		do
+			local ok = pcall(
+				Session,
+				Bus,
+				Journal,
+				{ variant = "G-2", controllers = { Front = "recorded", Rear = "cpu" }, recording = { row } }
+			)
+			assert(not ok, "bad input accepted")
+		end
+	end)
+end
