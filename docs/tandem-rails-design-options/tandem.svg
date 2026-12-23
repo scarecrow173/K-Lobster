@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="360" viewBox="0 0 900 360" role="img" aria-labelledby="title desc" font-family="Yu Gothic, Meiryo, Noto Sans CJK JP, sans-serif" font-weight="bold" stroke-linejoin="round">
+  <title id="title">Tandem Rails｜背中合わせで合図を送り合う</title>
+  <desc id="desc">後ろを向いた後席が進路を操作し、前を向いた前席が猫の攻撃を防ぐ。</desc>
+  <defs>
+    <marker id="teal" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#00796f"/></marker>
+    <marker id="orange" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#b94a20"/></marker>
+  </defs>
+  <rect x="0" y="0" width="900" height="360" rx="18" fill="#f6f8fa"/>
+  <rect x="0" y="0" width="900" height="56" rx="0" fill="#163048"/>
+  <text x="24" y="37" font-size="22" fill="#ffcb58">現行</text>
+  <text x="94" y="37" font-size="23" fill="#fff">Tandem Rails　｜　背中合わせで合図を送り合う</text>
+  <g text-anchor="middle" fill="#163048" font-size="20">
+    <g transform="translate(83 121)">
+      <path d="M-30 -31L-12 -19Q0 -22 12 -19L30 -31V4Q30 26 0 26Q-30 26 -30 4Z" stroke="#163048" stroke-width="3" fill="#ffcb58"/>
+      <circle cx="-12" r="4"/><circle cx="12" r="4"/><path d="M-5 10L0 14L5 10" stroke="#163048" stroke-width="3" fill="none"/>
+    </g>
+    <text x="242" y="101" fill="#b94a20">後席は猫を見る</text>
+    <path d="M351 124H137" stroke="#b94a20" stroke-width="4" stroke-dasharray="7 7" marker-end="url(#orange)"/>
+    <text x="660" y="101" fill="#00796f">前席は線路を見る</text>
+    <path d="M549 124H764" stroke="#00796f" stroke-width="4" stroke-dasharray="7 7" marker-end="url(#teal)"/>
+    <path d="M793 156L819 90M862 156L836 90M814 104H841M808 120H848M800 139H855" stroke="#163048" stroke-width="5"/>
+    <circle cx="418" cy="100" r="21" fill="#b94a20"/>
+    <circle cx="482" cy="100" r="21" fill="#00796f"/>
+    <circle cx="407" cy="98" r="4" fill="#fff"/><circle cx="493" cy="98" r="4" fill="#fff"/>
+    <path d="M389 148Q389 116 418 116T447 148" fill="#b94a20"/>
+    <path d="M453 148Q453 116 482 116T511 148" fill="#00796f"/>
+    <path d="M368 137H532L514 168H386Z"/>
+    <circle cx="407" cy="172" r="11"/><circle cx="493" cy="172" r="11"/>
+    <path d="M285 185H615" stroke="#163048" stroke-width="5"/>
+    <rect x="22" y="204" width="856" height="62" rx="12" fill="#e1f3ee"/>
+    <rect x="22" y="276" width="856" height="62" rx="12" fill="#ffecdc"/>
+    <text x="181" y="243">後席が右にレーン変更</text>
+    <text x="719" y="243">① 前席が倒木を発見</text>
+    <path d="M592 235H308" stroke="#00796f" stroke-width="4" marker-end="url(#teal)"/>
+    <rect x="387" y="215" width="126" height="40" rx="20" fill="#00796f"/>
+    <text x="450" y="242" fill="#fff">右！</text>
+    <text x="181" y="315">② 後席が突進に気づく</text>
+    <text x="719" y="315">前席がジャンプ</text>
+    <path d="M308 307H592" stroke="#b94a20" stroke-width="4" marker-end="url(#orange)"/>
+    <rect x="387" y="287" width="126" height="40" rx="20" fill="#b94a20"/>
+    <text x="450" y="314" fill="#fff">跳んで！</text>
+  </g>
+</svg>
