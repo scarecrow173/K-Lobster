@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="360" viewBox="0 0 900 360" role="img" aria-labelledby="title desc" font-family="Yu Gothic, Meiryo, Noto Sans CJK JP, sans-serif" font-weight="bold" stroke-linejoin="round">
+  <title id="title">おさかな大脱走　｜　持ち帰るか、もう一箱積むか</title>
+  <desc id="desc">駅で帰れば魚を確保。二人で続行すると荷が重くなり、迫る猫に魚を投げて逃げるか判断する。</desc>
+  <defs>
+    <marker id="teal" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#00796f"/></marker>
+    <marker id="orange" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#b94a20"/></marker>
+  </defs>
+  <rect x="0" y="0" width="900" height="360" rx="18" fill="#f6f8fa"/>
+  <rect x="0" y="0" width="900" height="56" rx="0" fill="#163048"/>
+  <text x="32" y="37" text-anchor="start" font-size="26" fill="#ffcb58">D</text>
+  <text x="80" y="37" text-anchor="start" font-size="23" fill="#fff">おさかな大脱走　｜　持ち帰るか、もう一箱積むか</text>
+  <rect x="26" y="119" width="196" height="147" rx="10" fill="#e1f3ee"/>
+  <rect x="334" y="76" width="534" height="82" rx="10" fill="#e1f3ee"/>
+  <rect x="334" y="180" width="534" height="155" rx="10" fill="#ffecdc"/>
+  <text x="124" y="157" text-anchor="middle" font-size="20" fill="#163048">魚市場の駅</text>
+  <g transform="translate(124 237)" opacity="1">
+  <circle cx="0" cy="-48" r="13" fill="#00796f"/>
+  <rect x="-16" y="-35" width="32" height="20" rx="10" fill="#00796f"/>
+  <path d="M-33 -32H33L25 -9H-25Z" stroke="#163048" stroke-width="3" fill="#00796f"/>
+  <circle cx="-17" cy="-7" r="8" fill="#163048"/>
+  <circle cx="-17" cy="-7" r="3" fill="#fff"/>
+  <circle cx="17" cy="-7" r="8" fill="#163048"/>
+  <circle cx="17" cy="-7" r="3" fill="#fff"/>
+  </g>
+  <path d="M58 242H190" stroke="#163048" stroke-width="12" fill="none"/>
+  <path d="M58 242H190" stroke="#f5f7f8" stroke-width="6" fill="none" stroke-dasharray="10 7"/>
+  <path d="M222 161L319 114" stroke="#00796f" stroke-width="4" fill="none" stroke-dasharray="7 7" marker-end="url(#teal)"/>
+  <path d="M222 226L319 261" stroke="#b94a20" stroke-width="4" fill="none" stroke-dasharray="7 7" marker-end="url(#orange)"/>
+  <rect x="358" y="99" width="114" height="34" rx="17" fill="#00796f"/>
+  <text x="415" y="123" text-anchor="middle" font-size="18" fill="#fff">帰還</text>
+  <text x="655" y="124" text-anchor="middle" font-size="20" fill="#00796f">ここまでの魚を確保して終了</text>
+  <rect x="349" y="194" width="162" height="34" rx="17" fill="#b94a20"/>
+  <text x="430" y="218" text-anchor="middle" font-size="18" fill="#fff">二人とも続行</text>
+  <text x="676" y="220" text-anchor="middle" font-size="20" fill="#b94a20">荷物が増え、猫が迫る</text>
+  <g transform="translate(405 282)">
+  <path d="M-30 -31L-12 -19Q0 -22 12 -19L30 -31V4Q30 26 0 26Q-30 26 -30 4Z" stroke="#163048" stroke-width="3" fill="#ffcb58"/>
+  <circle cx="-12" cy="0" r="4" fill="#163048"/>
+  <circle cx="12" cy="0" r="4" fill="#163048"/>
+  <path d="M-5 10L0 14L5 10" stroke="#163048" stroke-width="3" fill="none"/>
+  </g>
+  <rect x="548" y="270" width="28" height="32" rx="3" fill="#ffcb58"/>
+  <rect x="579" y="270" width="28" height="32" rx="3" fill="#ffcb58"/>
+  <rect x="610" y="270" width="28" height="32" rx="3" fill="#ffcb58"/>
+  <rect x="540" y="300" width="108" height="11" rx="10" fill="#163048"/>
+  <rect x="579" y="235" width="28" height="32" rx="3" fill="#ffcb58"/>
+  <path d="M567 250Q513 227 454 272" stroke="#b94a20" stroke-width="4" fill="none" stroke-dasharray="7 7" marker-end="url(#orange)"/>
+  <text x="755" y="278" text-anchor="middle" font-size="20" fill="#163048">一箱投げる？</text>
+  <text x="755" y="308" text-anchor="middle" font-size="17" fill="#52647a">積んだまま逃げる？</text>
+</svg>

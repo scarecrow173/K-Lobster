@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="360" viewBox="0 0 900 360" role="img" aria-labelledby="title desc" font-family="Yu Gothic, Meiryo, Noto Sans CJK JP, sans-serif" font-weight="bold" stroke-linejoin="round">
+  <title id="title">交差する救援線　｜　助ける側が入れ替わる</title>
+  <desc id="desc">自分がスイッチを踏んで相棒の橋を上げ、橋を渡った相棒がロープで自分を救う。</desc>
+  <defs>
+    <marker id="teal" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#00796f"/></marker>
+    <marker id="orange" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#b94a20"/></marker>
+  </defs>
+  <rect x="0" y="0" width="900" height="360" rx="18" fill="#f6f8fa"/>
+  <rect x="0" y="0" width="900" height="56" rx="0" fill="#163048"/>
+  <text x="32" y="37" text-anchor="start" font-size="26" fill="#ffcb58">A</text>
+  <text x="80" y="37" text-anchor="start" font-size="23" fill="#fff">交差する救援線　｜　助ける側が入れ替わる</text>
+  <rect x="22" y="68" width="856" height="119" rx="10" fill="#e1f3ee"/>
+  <rect x="22" y="205" width="856" height="123" rx="10" fill="#ffecdc"/>
+  <rect x="58" y="82" width="94" height="34" rx="17" fill="#00796f"/>
+  <text x="105" y="106" text-anchor="middle" font-size="18" fill="#fff">自分</text>
+  <rect x="58" y="222" width="94" height="34" rx="17" fill="#b94a20"/>
+  <text x="105" y="246" text-anchor="middle" font-size="18" fill="#fff">相棒</text>
+  <path d="M45 159H580M710 159H848M45 295H294M420 295H848" stroke="#163048" stroke-width="12" fill="none"/>
+  <path d="M45 159H580M710 159H848M45 295H294M420 295H848" stroke="#f5f7f8" stroke-width="6" fill="none" stroke-dasharray="10 7"/>
+  <g transform="translate(208 155)" opacity="1">
+  <circle cx="0" cy="-48" r="13" fill="#00796f"/>
+  <rect x="-16" y="-35" width="32" height="20" rx="10" fill="#00796f"/>
+  <path d="M-33 -32H33L25 -9H-25Z" stroke="#163048" stroke-width="3" fill="#00796f"/>
+  <circle cx="-17" cy="-7" r="8" fill="#163048"/>
+  <circle cx="-17" cy="-7" r="3" fill="#fff"/>
+  <circle cx="17" cy="-7" r="8" fill="#163048"/>
+  <circle cx="17" cy="-7" r="3" fill="#fff"/>
+  </g>
+  <g transform="translate(208 291)" opacity="1">
+  <circle cx="0" cy="-48" r="13" fill="#b94a20"/>
+  <rect x="-16" y="-35" width="32" height="20" rx="10" fill="#b94a20"/>
+  <path d="M-33 -32H33L25 -9H-25Z" stroke="#163048" stroke-width="3" fill="#b94a20"/>
+  <circle cx="-17" cy="-7" r="8" fill="#163048"/>
+  <circle cx="-17" cy="-7" r="3" fill="#fff"/>
+  <circle cx="17" cy="-7" r="8" fill="#163048"/>
+  <circle cx="17" cy="-7" r="3" fill="#fff"/>
+  </g>
+  <rect x="316" y="136" width="82" height="18" rx="10" fill="#00796f"/>
+  <text x="357" y="115" text-anchor="middle" font-size="20" fill="#00796f">① 踏む</text>
+  <path d="M357 163V264" stroke="#00796f" stroke-width="4" fill="none" stroke-dasharray="7 7" marker-end="url(#teal)"/>
+  <rect x="294" y="282" width="126" height="20" rx="10" fill="#00796f"/>
+  <text x="357" y="326" text-anchor="middle" font-size="17" fill="#00796f">橋が上がる</text>
+  <path d="M582 159L612 198L650 178L682 198L708 159" stroke="#52647a" stroke-width="3" fill="none" stroke-dasharray="5 4"/>
+  <text x="646" y="113" text-anchor="middle" font-size="20" fill="#b94a20">谷を越える</text>
+  <path d="M646 267V137" stroke="#b94a20" stroke-width="4" fill="none" stroke-dasharray="7 7" marker-end="url(#orange)"/>
+  <text x="753" y="242" text-anchor="middle" font-size="18" fill="#b94a20">② ロープを引く</text>
+  <circle cx="646" cy="286" r="10" fill="#b94a20"/>
+  <text x="802" y="102" text-anchor="middle" font-size="17" fill="#52647a">進行方向 →</text>
+</svg>

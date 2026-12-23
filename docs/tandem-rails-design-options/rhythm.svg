@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="360" viewBox="0 0 900 360" role="img" aria-labelledby="title desc" font-family="Yu Gothic, Meiryo, Noto Sans CJK JP, sans-serif" font-weight="bold" stroke-linejoin="round">
+  <title id="title">せーので走れ！　｜　交互にこいで、同時に跳ぶ</title>
+  <desc id="desc">左右の二人が交互にハンドルを押して加速し、坂の頂上で一緒に放す。</desc>
+  <defs>
+    <marker id="teal" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#00796f"/></marker>
+    <marker id="orange" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#b94a20"/></marker>
+  </defs>
+  <rect x="0" y="0" width="900" height="360" rx="18" fill="#f6f8fa"/>
+  <rect x="0" y="0" width="900" height="56" rx="0" fill="#163048"/>
+  <text x="32" y="37" text-anchor="start" font-size="26" fill="#ffcb58">B</text>
+  <text x="80" y="37" text-anchor="start" font-size="23" fill="#fff">せーので走れ！　｜　交互にこいで、同時に跳ぶ</text>
+  <rect x="165" y="75" width="379" height="208" rx="10" fill="#e1f3ee"/>
+  <rect x="556" y="75" width="188" height="208" rx="10" fill="#ffecdc"/>
+  <rect x="756" y="75" width="122" height="208" rx="10" fill="#fff1c1"/>
+  <text x="355" y="108" text-anchor="middle" font-size="20" fill="#00796f">交互に押す</text>
+  <text x="650" y="108" text-anchor="middle" font-size="20" fill="#b94a20">二人でためる</text>
+  <text x="816" y="108" text-anchor="middle" font-size="20" fill="#163048">放す！</text>
+  <rect x="29" y="145" width="112" height="34" rx="17" fill="#00796f"/>
+  <text x="85" y="169" text-anchor="middle" font-size="18" fill="#fff">左の人</text>
+  <path d="M180 162H850" stroke="#52647a" stroke-width="2" fill="none" stroke-dasharray="4 6"/>
+  <circle cx="204" cy="162" r="20" fill="#00796f"/>
+  <text x="204" y="169" text-anchor="middle" font-size="21" fill="#fff">↓</text>
+  <circle cx="264" cy="162" r="6" fill="#52647a"/>
+  <circle cx="324" cy="162" r="20" fill="#00796f"/>
+  <text x="324" y="169" text-anchor="middle" font-size="21" fill="#fff">↓</text>
+  <circle cx="384" cy="162" r="6" fill="#52647a"/>
+  <circle cx="444" cy="162" r="20" fill="#00796f"/>
+  <text x="444" y="169" text-anchor="middle" font-size="21" fill="#fff">↓</text>
+  <circle cx="504" cy="162" r="6" fill="#52647a"/>
+  <rect x="578" y="149" width="228" height="26" rx="13" fill="#00796f"/>
+  <circle cx="816" cy="162" r="20" fill="#163048"/>
+  <text x="816" y="169" text-anchor="middle" font-size="22" fill="#fff">↑</text>
+  <rect x="29" y="223" width="112" height="34" rx="17" fill="#b94a20"/>
+  <text x="85" y="247" text-anchor="middle" font-size="18" fill="#fff">右の人</text>
+  <path d="M180 240H850" stroke="#52647a" stroke-width="2" fill="none" stroke-dasharray="4 6"/>
+  <circle cx="204" cy="240" r="6" fill="#52647a"/>
+  <circle cx="264" cy="240" r="20" fill="#b94a20"/>
+  <text x="264" y="247" text-anchor="middle" font-size="21" fill="#fff">↓</text>
+  <circle cx="324" cy="240" r="6" fill="#52647a"/>
+  <circle cx="384" cy="240" r="20" fill="#b94a20"/>
+  <text x="384" y="247" text-anchor="middle" font-size="21" fill="#fff">↓</text>
+  <circle cx="444" cy="240" r="6" fill="#52647a"/>
+  <circle cx="504" cy="240" r="20" fill="#b94a20"/>
+  <text x="504" y="247" text-anchor="middle" font-size="21" fill="#fff">↓</text>
+  <rect x="578" y="227" width="228" height="26" rx="13" fill="#b94a20"/>
+  <circle cx="816" cy="240" r="20" fill="#163048"/>
+  <text x="816" y="247" text-anchor="middle" font-size="22" fill="#fff">↑</text>
+  <text x="355" y="326" text-anchor="middle" font-size="20" fill="#00796f">ガタン　ゴトン　ガタン</text>
+  <text x="650" y="326" text-anchor="middle" font-size="20" fill="#b94a20">……</text>
+  <text x="816" y="326" text-anchor="middle" font-size="18" fill="#163048">大ジャンプ</text>
+</svg>

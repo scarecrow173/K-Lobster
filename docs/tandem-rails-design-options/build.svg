@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="360" viewBox="0 0 900 360" role="img" aria-labelledby="title desc" font-family="Yu Gothic, Meiryo, Noto Sans CJK JP, sans-serif" font-weight="bold" stroke-linejoin="round">
+  <title id="title">線路はまだない　｜　次の一手を二人で作る</title>
+  <desc id="desc">運転役が拾った部品を敷設役が使い、迂回路を作るかジャンプ台で谷を越えるかを決める。</desc>
+  <defs>
+    <marker id="teal" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#00796f"/></marker>
+    <marker id="orange" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#b94a20"/></marker>
+  </defs>
+  <rect x="0" y="0" width="900" height="360" rx="18" fill="#f6f8fa"/>
+  <rect x="0" y="0" width="900" height="56" rx="0" fill="#163048"/>
+  <text x="32" y="37" text-anchor="start" font-size="26" fill="#ffcb58">C</text>
+  <text x="80" y="37" text-anchor="start" font-size="23" fill="#fff">線路はまだない　｜　次の一手を二人で作る</text>
+  <rect x="268" y="79" width="210" height="54" rx="10" fill="#e1f3ee"/>
+  <text x="373" y="114" text-anchor="middle" font-size="18" fill="#00796f">敷設役が部品を選ぶ</text>
+  <path d="M38 248H408L450 320H612L660 248H860V343H38Z" stroke="#dae2e8" stroke-width="1" fill="#dae2e8"/>
+  <path d="M40 244H340M660 244H860" stroke="#163048" stroke-width="12" fill="none"/>
+  <path d="M40 244H340M660 244H860" stroke="#f5f7f8" stroke-width="6" fill="none" stroke-dasharray="10 7"/>
+  <g transform="translate(107 240)" opacity="1">
+  <circle cx="0" cy="-48" r="13" fill="#00796f"/>
+  <rect x="-16" y="-35" width="32" height="20" rx="10" fill="#00796f"/>
+  <path d="M-33 -32H33L25 -9H-25Z" stroke="#163048" stroke-width="3" fill="#00796f"/>
+  <circle cx="-17" cy="-7" r="8" fill="#163048"/>
+  <circle cx="-17" cy="-7" r="3" fill="#fff"/>
+  <circle cx="17" cy="-7" r="8" fill="#163048"/>
+  <circle cx="17" cy="-7" r="3" fill="#fff"/>
+  </g>
+  <text x="106" y="286" text-anchor="middle" font-size="20" fill="#00796f">運転役</text>
+  <rect x="197" y="209" width="36" height="30" rx="4" fill="#ffcb58"/>
+  <text x="215" y="286" text-anchor="middle" font-size="18" fill="#163048">資材を拾う</text>
+  <path d="M215 196V106H257" stroke="#00796f" stroke-width="4" fill="none" stroke-dasharray="7 7" marker-end="url(#teal)"/>
+  <path d="M373 140V199" stroke="#00796f" stroke-width="4" fill="none" stroke-dasharray="7 7" marker-end="url(#teal)"/>
+  <path d="M340 244Q400 244 447 171T580 101H731Q798 101 798 233" stroke="#00796f" stroke-width="6" fill="none" stroke-dasharray="12 7"/>
+  <text x="664" y="85" text-anchor="middle" font-size="18" fill="#00796f">① 部品を使って迂回</text>
+  <path d="M340 244L415 211" stroke="#163048" stroke-width="12" fill="none"/>
+  <path d="M340 244L415 211" stroke="#f5f7f8" stroke-width="6" fill="none" stroke-dasharray="10 7"/>
+  <path d="M418 208Q555 115 667 230" stroke="#b94a20" stroke-width="4" fill="none" stroke-dasharray="7 7" marker-end="url(#orange)"/>
+  <text x="527" y="253" text-anchor="middle" font-size="20" fill="#b94a20">② 勢いで跳ぶ</text>
+  <text x="530" y="303" text-anchor="middle" font-size="20" fill="#52647a">谷</text>
+  <text x="761" y="286" text-anchor="middle" font-size="20" fill="#163048">着地点</text>
+</svg>

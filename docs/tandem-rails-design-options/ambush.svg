@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="360" viewBox="0 0 900 360" role="img" aria-labelledby="title desc" font-family="Yu Gothic, Meiryo, Noto Sans CJK JP, sans-serif" font-weight="bold" stroke-linejoin="round">
+  <title id="title">猫の待ち伏せ　｜　信号を信じるのは誰？</title>
+  <desc id="desc">二本目の例。相棒が右の信号を出し、猫が右出口で待つ間に運転手は左へ逃げる。</desc>
+  <defs>
+    <marker id="teal" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#00796f"/></marker>
+    <marker id="orange" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#b94a20"/></marker>
+  </defs>
+  <rect x="0" y="0" width="900" height="360" rx="18" fill="#f6f8fa"/>
+  <rect x="0" y="0" width="900" height="56" rx="0" fill="#163048"/>
+  <text x="32" y="37" text-anchor="start" font-size="26" fill="#ffcb58">E</text>
+  <text x="80" y="37" text-anchor="start" font-size="23" fill="#fff">猫の待ち伏せ　｜　信号を信じるのは誰？</text>
+  <rect x="24" y="74" width="852" height="60" rx="10" fill="#fff"/>
+  <text x="450" y="112" text-anchor="middle" font-size="22" fill="#163048">二本目　　右を光らせて、左から脱出</text>
+  <path d="M449 325V285Q449 206 258 206H108M449 285Q449 206 642 206H792" stroke="#163048" stroke-width="12" fill="none"/>
+  <path d="M449 325V285Q449 206 258 206H108M449 285Q449 206 642 206H792" stroke="#f5f7f8" stroke-width="6" fill="none" stroke-dasharray="10 7"/>
+  <g transform="translate(449 321)" opacity="1">
+  <circle cx="0" cy="-48" r="13" fill="#00796f"/>
+  <rect x="-16" y="-35" width="32" height="20" rx="10" fill="#00796f"/>
+  <path d="M-33 -32H33L25 -9H-25Z" stroke="#163048" stroke-width="3" fill="#00796f"/>
+  <circle cx="-17" cy="-7" r="8" fill="#163048"/>
+  <circle cx="-17" cy="-7" r="3" fill="#fff"/>
+  <circle cx="17" cy="-7" r="8" fill="#163048"/>
+  <circle cx="17" cy="-7" r="3" fill="#fff"/>
+  </g>
+  <text x="449" y="349" text-anchor="middle" font-size="16" fill="#52647a">運転手と信号役</text>
+  <rect x="66" y="147" width="120" height="34" rx="17" fill="#00796f"/>
+  <text x="126" y="171" text-anchor="middle" font-size="18" fill="#fff">左出口</text>
+  <rect x="713" y="147" width="120" height="34" rx="17" fill="#b94a20"/>
+  <text x="773" y="171" text-anchor="middle" font-size="18" fill="#fff">右出口</text>
+  <path d="M385 265Q342 236 164 236" stroke="#00796f" stroke-width="4" fill="none" stroke-dasharray="7 7" marker-end="url(#teal)"/>
+  <text x="201" y="292" text-anchor="middle" font-size="20" fill="#00796f">実際の進路</text>
+  <circle cx="569" cy="182" r="20" fill="#163048"/>
+  <circle cx="569" cy="182" r="13" fill="#ffcb58"/>
+  <text x="461" y="183" text-anchor="middle" font-size="18" fill="#b94a20">右の信号</text>
+  <path d="M599 172H693" stroke="#b94a20" stroke-width="4" fill="none" stroke-dasharray="7 7" marker-end="url(#orange)"/>
+  <g transform="translate(765 257)">
+  <path d="M-30 -31L-12 -19Q0 -22 12 -19L30 -31V4Q30 26 0 26Q-30 26 -30 4Z" stroke="#163048" stroke-width="3" fill="#ffcb58"/>
+  <circle cx="-12" cy="0" r="4" fill="#163048"/>
+  <circle cx="12" cy="0" r="4" fill="#163048"/>
+  <path d="M-5 10L0 14L5 10" stroke="#163048" stroke-width="3" fill="none"/>
+  </g>
+  <text x="735" y="321" text-anchor="middle" font-size="18" fill="#b94a20">猫は右で待ち伏せ</text>
+</svg>

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="360" viewBox="0 0 900 360" role="img" aria-labelledby="title desc" font-family="Yu Gothic, Meiryo, Noto Sans CJK JP, sans-serif" font-weight="bold" stroke-linejoin="round">
+  <title id="title">明日の相棒へ　｜　昨日の操作が、今日の橋を支える</title>
+  <desc id="desc">先発の減速と橋を支える操作が翌日に再生され、後発が追いついて橋を渡る。</desc>
+  <defs>
+    <marker id="teal" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#00796f"/></marker>
+    <marker id="orange" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#b94a20"/></marker>
+  </defs>
+  <rect x="0" y="0" width="900" height="360" rx="18" fill="#f6f8fa"/>
+  <rect x="0" y="0" width="900" height="56" rx="0" fill="#163048"/>
+  <text x="32" y="37" text-anchor="start" font-size="26" fill="#ffcb58">F</text>
+  <text x="80" y="37" text-anchor="start" font-size="23" fill="#fff">明日の相棒へ　｜　昨日の操作が、今日の橋を支える</text>
+  <rect x="22" y="72" width="856" height="115" rx="10" fill="#e1f3ee"/>
+  <rect x="22" y="203" width="856" height="135" rx="10" fill="#ffecdc"/>
+  <rect x="44" y="89" width="152" height="34" rx="17" fill="#00796f"/>
+  <text x="120" y="113" text-anchor="middle" font-size="18" fill="#fff">昨日・先発</text>
+  <rect x="44" y="220" width="152" height="34" rx="17" fill="#b94a20"/>
+  <text x="120" y="244" text-anchor="middle" font-size="18" fill="#fff">今日・後発</text>
+  <path d="M52 164H848M52 308H447M657 308H848" stroke="#163048" stroke-width="12" fill="none"/>
+  <path d="M52 164H848M52 308H447M657 308H848" stroke="#f5f7f8" stroke-width="6" fill="none" stroke-dasharray="10 7"/>
+  <g transform="translate(258 159)" opacity="1">
+  <circle cx="0" cy="-48" r="13" fill="#00796f"/>
+  <rect x="-16" y="-35" width="32" height="20" rx="10" fill="#00796f"/>
+  <path d="M-33 -32H33L25 -9H-25Z" stroke="#163048" stroke-width="3" fill="#00796f"/>
+  <circle cx="-17" cy="-7" r="8" fill="#163048"/>
+  <circle cx="-17" cy="-7" r="3" fill="#fff"/>
+  <circle cx="17" cy="-7" r="8" fill="#163048"/>
+  <circle cx="17" cy="-7" r="3" fill="#fff"/>
+  </g>
+  <g transform="translate(325 303)" opacity="1">
+  <circle cx="0" cy="-48" r="13" fill="#b94a20"/>
+  <rect x="-16" y="-35" width="32" height="20" rx="10" fill="#b94a20"/>
+  <path d="M-33 -32H33L25 -9H-25Z" stroke="#163048" stroke-width="3" fill="#b94a20"/>
+  <circle cx="-17" cy="-7" r="8" fill="#163048"/>
+  <circle cx="-17" cy="-7" r="3" fill="#fff"/>
+  <circle cx="17" cy="-7" r="8" fill="#163048"/>
+  <circle cx="17" cy="-7" r="3" fill="#fff"/>
+  </g>
+  <g transform="translate(772 303)" opacity="0.55">
+  <circle cx="0" cy="-48" r="13" fill="#00796f"/>
+  <rect x="-16" y="-35" width="32" height="20" rx="10" fill="#00796f"/>
+  <path d="M-33 -32H33L25 -9H-25Z" stroke="#163048" stroke-width="3" fill="#00796f"/>
+  <circle cx="-17" cy="-7" r="8" fill="#163048"/>
+  <circle cx="-17" cy="-7" r="3" fill="#fff"/>
+  <circle cx="17" cy="-7" r="8" fill="#163048"/>
+  <circle cx="17" cy="-7" r="3" fill="#fff"/>
+  </g>
+  <text x="352" y="116" text-anchor="middle" font-size="20" fill="#00796f">減速</text>
+  <rect x="448" y="97" width="209" height="59" rx="10" fill="#00796f"/>
+  <text x="552" y="134" text-anchor="middle" font-size="20" fill="#fff">橋を支えて待つ</text>
+  <path d="M553 160V275" stroke="#00796f" stroke-width="4" fill="none" stroke-dasharray="7 7" marker-end="url(#teal)"/>
+  <text x="668" y="194" text-anchor="middle" font-size="18" fill="#00796f">操作を記録・再生</text>
+  <rect x="447" y="293" width="210" height="20" rx="10" fill="#00796f"/>
+  <text x="441" y="242" text-anchor="middle" font-size="18" fill="#b94a20">追いつく</text>
+  <path d="M357 279H519" stroke="#b94a20" stroke-width="4" fill="none" stroke-dasharray="7 7" marker-end="url(#orange)"/>
+  <text x="770" y="235" text-anchor="middle" font-size="17" fill="#00796f">先発のゴースト</text>
+</svg>
