@@ -66,7 +66,7 @@ function Audio.prepare(bank: { [string]: Clip })
 		folder:Destroy()
 		error(tostring(err))
 	end
-	local zero = Sound:GetMixerTime() + 2 * R.bar + preroll + 1
+	local zero = Sound:GetMixerTime() + R.countIn + preroll + 1
 
 	local function position()
 		return Sound:GetMixerTime() - zero

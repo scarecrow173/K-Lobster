@@ -97,12 +97,18 @@ return function(mode: string, trial: any, port: any)
 	run.RenderStepped:Wait()
 	audio = Audio.prepare(Audio.probe)
 	local beat = 0
-	local dropped = 0
+	local dropped, scheduled, deferred, maxDelay = 0, 0, 0, 0
 	local function cue(key: string, at: number, grid: number?)
-		local ok, reason = audio.schedule(key, at, grid)
+		local ok, reason, impact = audio.schedule(key, at, grid)
 		if not ok then
 			dropped += 1
 			warn("rhythm", key, at, reason)
+			return
+		end
+		scheduled += 1
+		if impact > at + 1e-9 then
+			deferred += 1
+			maxDelay = math.max(maxDelay, impact - at)
 		end
 	end
 	for count = -8, -1 do
@@ -227,6 +233,9 @@ return function(mode: string, trial: any, port: any)
 	if not cancelled and not port.cancel then
 		port.result = session.result()
 		port.result.dropped = dropped
+		port.result.audioScheduled = scheduled
+		port.result.audioDeferred = deferred
+		port.result.audioMaxDeferralMs = math.round(maxDelay * 1000)
 	else
 		port.error = "cancelled"
 	end
