@@ -84,6 +84,21 @@ class RhythmTest(unittest.TestCase):
             driver.validate(trial)
             self.assertEqual(set(driver.payload(trial)["players"]), {r for r, c in expected.items() if c == "agent"})
 
+    def test_full_silence_remains_a_valid_empty_journal(self):
+        path = self.root / "silent.json"
+        empty = dict(variant="G-2", opponent=None, inputs=[])
+        playtest.save(path, empty)
+        spec = dict(FIXED, recording=str(path), seats={r: {"controller":"recorded"} for r in FIXED["seats"]})
+        folder = self.run_fixed("G-2", "silent", spec)
+        self.assertEqual(playtest.read(folder / "inputs.json"), empty)
+        metrics = playtest.read(folder / "metrics.json")
+        self.assertEqual(metrics["score"], 0)
+        self.assertEqual(metrics["syncMissing"], metrics["syncGroups"])
+        self.assertNotIn("syncMeanAbsMs", metrics)
+        for role in FIXED["seats"]:
+            self.assertEqual(metrics[role+"Miss"], metrics[role+"Notes"])
+            self.assertEqual(metrics[role+"LongestGapMs"], round(metrics["elapsed"] * 1000))
+
     def test_bad_recordings_rejected_before_play(self):
         path = self.root / "invalid.json"
         spec = dict(FIXED, recording=str(path), seats={"Front": {"controller": "recorded"}, "Rear": {"controller": "cpu"}})

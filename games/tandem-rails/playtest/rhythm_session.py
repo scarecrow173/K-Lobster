@@ -131,6 +131,9 @@ class Exchange:
             result = asyncio.run(self.play_studio(payload, agents, decide))
         else:
             result = run_driver(DRIVER, decide, initial=payload)
+            # Lune serializes an empty Luau table as an object even for an empty array.
+            if result.get("acceptedInputs") == {}:
+                result["acceptedInputs"] = []
         if result.get("mode") != trial["variant"]:
             raise ValueError("rhythm session returned the wrong chart")
         inputs = validate_inputs(result["acceptedInputs"], ROLES)
