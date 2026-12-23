@@ -53,7 +53,7 @@ mise run playtest -- session tandem-rails partner-g2 --variant G-2 --trial 10 --
 mise run playtest -- studio-agent tandem-rails studio-g2 --variant G-2 --trial 10 --preset local-hierarchical --clients STUDIO_ID
 ```
 
-人間と AI の例では、画面に「準備できたらスタート」と出たら、上段の人がパッドの **A を押して離す**。8拍の予備拍が始まる。最初の L は十字キーの左を構えてから、白線に合わせて A を押す。R は右を構える。
+人間と AI の例では、画面に「準備できたらスタート」と出たら、ゲーム画面を一度クリックし、上段の人がパッドの **×（DualShock 4）または A（Xbox）を押して離す**。8拍の予備拍が始まる。最初の L は十字キーの左を構えてから、白線に合わせて同じボタンを押す。R は右を構える。チャットや Roblox メニューを操作している間は入力を受け付けない。
 
 `--wait-for-pad` は人間席を含む Studio のリズム試行で使える。両席が人間なら上段、下段だけが人間なら下段のパッドで開始する。音を事前ロードして待ち、開始操作は演奏記録に含めない。この指定を省くと準備が済み次第、予備拍が始まる。
 

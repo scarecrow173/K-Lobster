@@ -1,6 +1,17 @@
 --!strict
 local Host = require("../src/client/RhythmHost")
+local padControl = require("../src/client/RhythmPad")
 return function(test: (string, () -> ()) -> ())
+	test("rhythm accepts the jump-bound cross button but respects menus and other processed keys", function()
+		local side, button = padControl("Gamepad1", "ButtonA", true, false)
+		assert(side == 1 and button == "A", "DualShock cross was consumed by jumpAction")
+		local second, direction = padControl("Gamepad2", "DPadLeft", false, false)
+		assert(second == 2 and direction == "L", "second pad direction")
+		assert(not padControl("Gamepad1", "ButtonA", true, true), "menu confirm must not start a song")
+		assert(not padControl("Gamepad1", "DPadRight", true, false), "consumed direction")
+		assert(not padControl("Gamepad1", "ButtonB", false, false), "unmapped button")
+		assert(not padControl("Gamepad3", "ButtonA", false, false), "unassigned pad")
+	end)
 	test("arming a song waits for the first human pad and prevents other sessions from starting", function()
 		local port: any
 		local host = Host(function()

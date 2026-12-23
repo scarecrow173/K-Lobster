@@ -1,7 +1,9 @@
 --!strict
 local storage = game:GetService("ReplicatedStorage")
 local input = game:GetService("UserInputService")
+local guiService = game:GetService("GuiService")
 local run = game:GetService("RunService")
+local padControl = require(script.Parent.RhythmPad)
 local R = require(storage.Shared.Rhythm)
 local Audio = require(script.Parent.RhythmAudio)
 local Bus = require(storage.ActionBus)
@@ -53,9 +55,10 @@ return function(mode: string, trial: any, port: any)
 	for i = 1, 2 do
 		feedback[i] = label(0.5, 0.16 + i * 0.29, 0.6, 0.044, "P" .. i, colors[i])
 	end
+	local strike = if input:GetStringForKeyCode(Enum.KeyCode.ButtonA) == "ButtonCross" then "×" else "A"
 	local controls = if mode == "G-2"
-		then "A = HIT    L/R = A + D-pad    + HOLD    < > SWITCH    ^ RELEASE"
-		else "A = HIT     |     Play your lane and answer your partner"
+		then strike .. " = HIT    L/R = " .. strike .. " + D-pad    + HOLD    < > SWITCH    ^ RELEASE"
+		else strike .. " = HIT     |     Play your lane and answer your partner"
 	label(0.5, 0.88, 0.9, 0.045, controls, white)
 	label(
 		0.5,
@@ -69,7 +72,7 @@ return function(mode: string, trial: any, port: any)
 		),
 		white
 	)
-	local icons = { x = "A", L = "L", R = "R", l = "L+", r = "R+", d = "A+", u = "^" }
+	local icons = { x = strike, L = "L", R = "R", l = "L+", r = "R+", d = strike .. "+", u = "^" }
 	local views = {}
 	local tails = {}
 	for i, n in round.notes do
@@ -98,15 +101,36 @@ return function(mode: string, trial: any, port: any)
 	end
 	run.RenderStepped:Wait()
 	audio = Audio.prepare(Audio.probe)
+	local roles = { "Front", "Rear" }
+	local function bindPad(dispatch: (number, string, boolean) -> ())
+		local function route(event: InputObject, down: boolean, processed: boolean)
+			-- Always deliver releases so opening the menu cannot leave a button held.
+			local uiActive = down
+				and (guiService.MenuIsOpen or input:GetFocusedTextBox() ~= nil or guiService.SelectedObject ~= nil)
+			local side, control = padControl(event.UserInputType.Name, event.KeyCode.Name, down and processed, uiActive)
+			if side and control and trial.controllers[roles[side]] == "human" then
+				dispatch(side, control, down)
+			end
+		end
+		connections[1] = input.InputBegan:Connect(function(event, processed)
+			if event.KeyCode == Enum.KeyCode.Backspace and not processed then
+				port.cancel = true
+			end
+			route(event, true, processed)
+		end)
+		connections[2] = input.InputEnded:Connect(function(event)
+			route(event, false, false)
+		end)
+	end
 	if port.readyPad then
 		local side = port.readyPad
-		local pad = if side == 1 then Enum.UserInputType.Gamepad1 else Enum.UserInputType.Gamepad2
 		local ready = Bus.new({ Ready = "button" }, 1)
 		local confirmed = false
 		ready.subscribe("Ready", function(down: boolean)
 			confirmed = not down
 		end)
-		local prompt = label(0.5, 0.445, 0.85, 0.086, "[ A ]  準備できたらスタート", colors[side])
+		local prompt =
+			label(0.5, 0.445, 0.85, 0.086, "[ " .. strike .. " ]  準備できたらスタート", colors[side])
 		local hint = label(0.5, 0.56, 0.85, 0.043, "8拍のカウント後、白い線に合わせて演奏", white)
 		status.Text = mode .. "     /     150 BPM     /     56 BARS"
 		local upper = feedback[1].Position
@@ -118,21 +142,10 @@ return function(mode: string, trial: any, port: any)
 				else trial.controllers[role]
 			feedback[i].Text = (if i == 1 then "上段    P1    " else "下段    P2    ") .. who
 		end
-		local function button(event: InputObject, down: boolean)
-			if event.UserInputType == pad and event.KeyCode == Enum.KeyCode.ButtonA then
+		bindPad(function(player, control, down)
+			if player == side and control == "A" then
 				ready.dispatch("human", "Ready", down)
 			end
-		end
-		connections[1] = input.InputBegan:Connect(function(event, processed)
-			if not processed then
-				if event.KeyCode == Enum.KeyCode.Backspace then
-					port.cancel = true
-				end
-				button(event, true)
-			end
-		end)
-		connections[2] = input.InputEnded:Connect(function(event)
-			button(event, false)
 		end)
 		while not confirmed and not port.cancel do
 			run.RenderStepped:Wait()
@@ -190,7 +203,6 @@ return function(mode: string, trial: any, port: any)
 			cue("echo", math.ceil((note.slot + 2) / 2) * R.beat, R.beat)
 		end
 	end
-	local roles = { "Front", "Rear" }
 	port.view = function()
 		return session.view(audio.position())
 	end
@@ -202,39 +214,12 @@ return function(mode: string, trial: any, port: any)
 		end
 		return session.send(side, control, value, audio.position())
 	end
-	local function dispatch(event: InputObject, down: boolean)
-		local pad = event.UserInputType
-		local side = if pad == Enum.UserInputType.Gamepad1
-			then 1
-			elseif pad == Enum.UserInputType.Gamepad2 then 2
-			else nil
-		local key = event.KeyCode
-		local control = if key == Enum.KeyCode.ButtonA
-			then "A"
-			elseif key == Enum.KeyCode.DPadLeft then "L"
-			elseif key == Enum.KeyCode.DPadRight then "R"
-			else nil
-		if side and control then
-			if trial.controllers[roles[side]] == "human" then
-				session.send(side, control, down, audio.position() - offsets[side] / 1000)
-			end
-		end
-	end
-	local cancelled = false
-	connections[1] = input.InputBegan:Connect(function(event, processed)
-		if event.KeyCode == Enum.KeyCode.Backspace and not processed then
-			cancelled = true
-		end
-		if not processed then
-			dispatch(event, true)
-		end
-	end)
-	connections[2] = input.InputEnded:Connect(function(event)
-		dispatch(event, false)
+	bindPad(function(side, control, down)
+		session.send(side, control, down, audio.position() - offsets[side] / 1000)
 	end)
 	while true do
 		local t = audio.position()
-		if cancelled or port.cancel or t > R.duration + 1 then
+		if port.cancel or t > R.duration + 1 then
 			break
 		end
 		while beat < 224 and beat * R.beat <= t + 1.2 do
@@ -287,7 +272,7 @@ return function(mode: string, trial: any, port: any)
 	end
 	table.clear(connections)
 	port.send, port.view, port.focus = nil, nil, nil
-	if not cancelled and not port.cancel then
+	if not port.cancel then
 		port.result = session.result()
 		port.result.dropped = dropped
 		port.result.audioScheduled = scheduled
