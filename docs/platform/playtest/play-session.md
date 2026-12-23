@@ -10,6 +10,12 @@
 - `PlaySession` が実行可能性を検査し、各席の判断先と記録先を構成する。実行環境は観測と入力を運ぶ。時刻の基準は `fixed` ではシミュレーションのステップ、`paused` では回答まで停止するゲーム時計、`realtime` では進行中の試合時計。
 - 入力記録は判断候補ではなく実際の入力を時刻と席付きで保存する。再生は保存順を守り、推論を起動しない。映像収録は試合を所有せず、開始に成功した録画だけを終了する。
 
+## モード固有の実行経路
+
+同じゲームでも時計や席構成が異なるモードは、`config.json` の `sessionVariants` に列挙する。ゲームの `studio_agent.py` が `session_transport(args, trial)` で実行関数を返し、`validate(trial)` でそのモードの席と記録を検査する。プリセットと明示的なセッション設定はどちらも `PlaySession` に集約される。長い記録を含む Lune 試行は `play_pipe.run_driver` の標準入力で渡せる。
+
+[Tandem Rails のリズムモード](../../games/tandem-rails/playtest/guides/rhythm.md) は共有画面を使う例。Studio の CPU 席はこの構成で `host: "studio-client"` を指定する。以下の通常対戦はサーバーが CPU を担当する。
+
 ## 実行例
 
 リポジトリのルートで実行する。試行名は毎回変える。

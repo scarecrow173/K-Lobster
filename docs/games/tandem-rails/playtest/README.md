@@ -2,6 +2,7 @@
 
 ## 動かす前に
 
+- [G-1・G-2 のプレイテスト](guides/rhythm.md) で、パッド2台、AI の組み合わせ、入力再生、比較方法を確認する。
 - [試作と観戦ガイド](guides/observation.md) で、記録再生、AI 対戦、クライアントの準備、猫の操作を確認する。
 - [実行経路](../architecture/playtest-execution.md) で、通常対戦、ソロ観戦、再生で共有する処理と違いを確認する。
 - [共通プレイテスト基盤](../../../platform/playtest/README.md) で、ほかのゲームにも適用できる設定と接続方法を確認する。

@@ -19,7 +19,27 @@ session / agent / studio-agent / L
          +------------ Round ------------+
 ```
 
-## 変更する場所
+## 共有画面のリズムモード
+
+[G-1・G-2](../playtest/guides/rhythm.md) は2人が同じ画面の音を聴くため、Studio では1台のクライアントに時計を置く。選曲時に通常対戦の `Round` を起動しない。Lune は同じ `RhythmSession` に120 Hzの模擬時計を渡す。
+
+```mermaid
+flowchart LR
+    Plan["PlaySession<br/>席・経験・記録"] --> Driver["rhythm_session.py<br/>8小節ごとの方針"]
+    Driver -->|標準入出力| Lune["Lune<br/>rhythmDriver"]
+    Driver -->|AgentBridge| Client["Studio<br/>RhythmHost / RhythmTrial"]
+    Menu["6 / 7・パッド2台"] --> Client
+    Lune --> Core["RhythmSession<br/>ActionBus・判定・InputJournal"]
+    Client --> Core
+    Core -->|表示中の記号| Motor["RhythmMotor"]
+    Motor -->|押下・解放| Core
+    Core -->|受理入力・結果| Plan
+    Client --> Mixer["RhythmAudio<br/>打点に合わせて予約"]
+```
+
+`AgentBridge` は公開観測と方針、手動のブリッジ試験用のボタンを運ぶ。セッション開始・中断・終了結果と入力記録の取得は、試行IDで区別した `RhythmSession` の BindableFunction が担当する。ホストは曲の終了まで他の開始要求を拒否する。終了後の操作記録と譜面全体は方針決定の観測には含めない。
+
+## 通常対戦で変更する場所
 
 | 変更対象 | 所有者 |
 |---|---|
@@ -31,7 +51,7 @@ session / agent / studio-agent / L
 | 固定操作 | `policy.luau`。Lune の `replay` と Studio の `seat` から利用する |
 | 記録の再生 | `P` → `AgentMatch` → `WatchAIReplay`。録画ファイルの再生ではなく、入力を `Round` に再適用する |
 
-## 比較するときの境界
+## 通常対戦を比較するときの境界
 
 - 後席が防御の種類を知らせ、前席が `JumpLate` などで実行時刻を選ぶ。旧観戦用の `PingJumpLate` を含む判断ログは直接比較しない。記録済みの実入力はそのまま再生できる。
 - `agent` の標準構成は乗員2席とCPU猫。`studio-agent` は3席と観戦者。`KL_EXPERIENCE=1` は従来の入口で経験を次の試合に渡す設定で、重みを更新しない。
