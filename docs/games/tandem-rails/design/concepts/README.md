@@ -2,11 +2,11 @@
 
 2026-12-23　[三ジャンルの分析](../research/genre-interactions.md)を踏まえて検討した **8コンセプト・9具体案** を収録する。「現行」は[試作中のゲーム](../../../../../games/tandem-rails/VISION.md)を指す。A〜Gは未採用・未試遊。
 
-**検討を続ける案**　[A](a-rescue.md)・[C](c-construction.md)・[D](d-fish.md)・[G-1](g-rhythm-action/g1-independent.md)・[G-2](g-rhythm-action/g2-shared.md)（4コンセプト・5具体案）
+**検討を続ける案**　[A](a-rescue.md)・[D](d-fish.md)・[G-1](g-rhythm-action/g1-independent.md)・[G-2](g-rhythm-action/g2-shared.md)（3コンセプト・4具体案）
 
-[5案の中核体験に関する設計評価](../comparisons/core-experience.md) · 試遊前の仮説と、各案の判断を分ける場面
+[C案見送り前の5案の中核体験に関する設計評価](../comparisons/core-experience.md) · 試遊前の仮説と、各案の判断を分ける場面
 
-**今回見送った案**　[現行](current.md)・[B](b-rhythm.md)・[E](e-ambush.md)・[F](f-ghost.md)。それぞれが狙った面白さに照らした判断を、各企画書の冒頭に記した。見送り理由をほかの案の共通要件にはしない。
+**今回見送った案**　[現行](current.md)・[B](b-rhythm.md)・[C](c-construction.md)・[E](e-ambush.md)・[F](f-ghost.md)。それぞれが狙った面白さに照らした判断を、各企画書の冒頭に記した。見送り理由をほかの案の共通要件にはしない。
 
 ## 比較の前提
 
