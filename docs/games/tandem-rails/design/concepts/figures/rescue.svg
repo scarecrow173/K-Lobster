@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="360" viewBox="0 0 900 360" role="img" aria-labelledby="title desc" font-family="Yu Gothic, Meiryo, Noto Sans CJK JP, sans-serif" font-weight="bold" stroke-linejoin="round">
-  <title id="title">交差する救援線　｜　助ける側が入れ替わる</title>
-  <desc id="desc">自分がスイッチを踏んで相棒の橋を上げ、橋を渡った相棒がロープで自分を救う。</desc>
+  <title id="title">交差する高速線　｜　二人で道を開き、全速で駆け抜ける</title>
+  <desc id="desc">自分がスイッチを踏んで相棒の橋を上げ、橋を渡った相棒がロープを引き、二台が並んで谷を越える。</desc>
   <defs>
     <marker id="teal" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#00796f"/></marker>
     <marker id="orange" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#b94a20"/></marker>
@@ -8,7 +8,7 @@
   <rect x="0" y="0" width="900" height="360" rx="18" fill="#f6f8fa"/>
   <rect x="0" y="0" width="900" height="56" rx="0" fill="#163048"/>
   <text x="32" y="37" text-anchor="start" font-size="26" fill="#ffcb58">A</text>
-  <text x="80" y="37" text-anchor="start" font-size="23" fill="#fff">交差する救援線　｜　助ける側が入れ替わる</text>
+  <text x="80" y="37" text-anchor="start" font-size="23" fill="#fff">交差する高速線　｜　二人で道を開き、全速で駆け抜ける</text>
   <rect x="22" y="68" width="856" height="119" rx="10" fill="#e1f3ee"/>
   <rect x="22" y="205" width="856" height="123" rx="10" fill="#ffecdc"/>
   <rect x="58" y="82" width="94" height="34" rx="17" fill="#00796f"/>
