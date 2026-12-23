@@ -1,5 +1,6 @@
 --!strict
 local R = require("../src/shared/Rhythm")
+local Clips = require("../src/client/RhythmClips")
 return function(test: (string, () -> ()) -> ())
 	test("rhythm grid has no accumulated drift", function()
 		assert(R.time(0, 0) == -1.6 and R.time(57, 0) == R.duration, "count-in or end drift")
@@ -9,6 +10,15 @@ return function(test: (string, () -> ()) -> ())
 		local start = R.plan(0, 1.6, 0.1, 2, nil)
 		assert(start and math.abs(start - 1.55) < 1e-9, "rate compensation")
 		assert(R.plan(1.46, 1.6, 0.1, 1, nil) == nil, "late backing cue")
+	end)
+	test("both personal hits and shared replies fit the next eighth for a late GOOD", function()
+		local now = 0.1
+		assert(R.judge(now, 0) == "GOOD", "last accepted instant")
+		for _, clip in { Clips.left, Clips.right, Clips.echo } do
+			local start, impact = R.plan(now, R.beat / 2, clip.impact, clip.rate, R.beat / 2)
+			assert(start and start >= now + R.lead and impact == R.beat / 2, "valid hit deferred: " .. clip.asset)
+			assert(math.abs(start + clip.impact / clip.rate - impact) < 1e-9, "unaligned transient")
+		end
 	end)
 	test("late response moves to a global subdivision or bar", function()
 		local start, hit = R.plan(1.61, 1.6, 0.1, 1, 0.2)

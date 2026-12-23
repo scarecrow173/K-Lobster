@@ -117,17 +117,18 @@ return function(mode: string, trial: any, port: any)
 	hit = function(side, action, note, link)
 		feedback[side].Text =
 			string.format("P%d  %s  %+.0f ms  %s", side, note.result or "", note.delta or 0, link or "")
-		local at = (note.slot + 1) / 5
-		cue(if side == 1 then "left" else "right", at, 0.2)
+		local eighth = R.beat / 2
+		local at = (note.slot + 1) * eighth
+		cue(if side == 1 then "left" else "right", at, eighth)
 		if note.link == "relay" and note.slot % 8 > 0 then
 			for _, previous in round.notes do
 				if previous.slot == note.slot - 2 and previous.points and previous.points > 0 then
-					cue("echo", at, 0.2)
+					cue("echo", at, eighth)
 				end
 			end
 		end
 		if round.supported(3 - side) and action ~= "up" then
-			cue("echo", at, 0.2)
+			cue("echo", at, eighth)
 		end
 		if link then
 			cue("echo", math.ceil((note.slot + 2) / 2) * R.beat, R.beat)
