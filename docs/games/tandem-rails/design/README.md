@@ -2,6 +2,8 @@
 
 [コンセプト比較](concepts/README.md)には、現行の試作と候補案の図、プレイシーン、個別企画書へのリンクがある。[協力リズムアクション](concepts/g-rhythm-action/README.md)では二つの操作方式を同じ曲で比較する。
 
+[4案の中核体験と試作の優先順位](comparisons/prototype-priority.md) · G-2 → G-1 → A → D の順で確かめることと判断の目安
+
 [A・D・G-1・G-2と既存ゲームの体験比較](comparisons/existing-games.md) · 先例と重なる場面、各案に残る違い、試作で見分ける方法
 
 [C案見送り前の5案の中核体験を評価する](comparisons/core-experience.md)では、企画ごとに狙った面白さが生まれる条件と、試作で見分けたい場面を整理した。
