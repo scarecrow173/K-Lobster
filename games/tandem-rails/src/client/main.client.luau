@@ -6,12 +6,6 @@ local SoundService = game:GetService("SoundService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
-local trial = workspace:GetAttribute("RhythmTrial")
-if RunService:IsStudio() and (trial == "G-1" or trial == "G-2") then
-	require(script.Parent.RhythmTrial)(trial)
-	return
-end
-
 local ActionBus = require(ReplicatedStorage.ActionBus)
 local StudioAdapter = require(ReplicatedStorage.AgentBridge.StudioAdapter)
 local Network = require(ReplicatedStorage.Shared.generated.TandemNetworkClient)
@@ -38,6 +32,8 @@ local schema = {
 	StartPurpose = "button",
 	StartDifficulty = "button",
 	StartHybrid = "button",
+	StartG1 = "button",
+	StartG2 = "button",
 	ModeMenu = "button",
 	ChooseRisk = "button",
 	ChooseSteady = "button",
@@ -163,9 +159,36 @@ warningSound.PlaybackSpeed = 0.75
 warningSound.Volume = 0.7
 warningSound.Parent = SoundService
 
+local rhythmActive = false
+local function launchRhythm(mode: string)
+	if rhythmActive or not RunService:IsStudio() then
+		return
+	end
+	rhythmActive = true
+	hud.gui.Enabled = false
+	task.spawn(function()
+		local ok, err = pcall(function()
+			require(script.Parent.RhythmTrial)(mode)
+		end)
+		hud.gui.Enabled = true
+		rhythmActive = false
+		if not ok then
+			warn(err)
+		end
+	end)
+end
 for name in schema do
 	bus.subscribe(name, function(value, source)
 		if value ~= true or (source ~= "human" and source ~= "agent") then
+			return
+		end
+		if rhythmActive then
+			return
+		end
+		if name == "StartG1" or name == "StartG2" then
+			if snapshot.status == "Choosing" then
+				launchRhythm(if name == "StartG1" then "G-1" else "G-2")
+			end
 			return
 		end
 		if name == "Watch" and snapshot.role == "Spectator" then
@@ -207,6 +230,9 @@ local keybinds = {
 }
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if rhythmActive then
+		return
+	end
 	if UserInputService:GetFocusedTextBox() ~= nil then
 		return
 	end
@@ -277,6 +303,8 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 			[Enum.KeyCode.Three] = "StartPurpose",
 			[Enum.KeyCode.Four] = "StartDifficulty",
 			[Enum.KeyCode.Five] = "StartHybrid",
+			[Enum.KeyCode.Six] = "StartG1",
+			[Enum.KeyCode.Seven] = "StartG2",
 			[Enum.KeyCode.J] = "JoinRider",
 			[Enum.KeyCode.C] = "JoinCat",
 			[Enum.KeyCode.N] = "NextOpponent",
@@ -489,3 +517,8 @@ RunService.RenderStepped:Connect(function(dt)
 	world:update(snapshot, dt, camera)
 	hud:update(snapshot)
 end)
+
+local trial = workspace:GetAttribute("RhythmTrial")
+if trial == "G-1" or trial == "G-2" then
+	launchRhythm(trial)
+end

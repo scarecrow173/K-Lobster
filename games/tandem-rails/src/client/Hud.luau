@@ -83,6 +83,11 @@ local modeChoices = {
 	{ name = "HybridChoice", action = "StartHybrid", text = "C複合 5", x = 0.52, y = 0.62 },
 }
 
+if RunService:IsStudio() then
+	table.insert(modeChoices, { name = "RhythmOne", action = "StartG1", text = "G-1  6", x = 0.12, y = 0.89 })
+	table.insert(modeChoices, { name = "RhythmTwo", action = "StartG2", text = "G-2  7", x = 0.385, y = 0.89 })
+end
+
 local roleChoices = {
 	{ name = "JoinRider", action = "JoinRider", text = "ライダー J", x = 0.12 },
 	{ name = "JoinCat", action = "JoinCat", text = "猫になる C", x = 0.385 },

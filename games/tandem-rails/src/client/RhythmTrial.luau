@@ -10,6 +10,7 @@ local Bus = require(storage.ActionBus)
 return function(mode: string)
 	local round = Chart.run(mode, R)
 	local gui = Instance.new("ScreenGui")
+	gui.DisplayOrder = 100
 	gui.Name = "RhythmTrial"
 	gui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
 	local function label(x: number, y: number, w: number, h: number, txt: string, color: Color3)
@@ -64,7 +65,7 @@ return function(mode: string)
 	run.RenderStepped:Wait()
 	local loaded, prepared = pcall(Audio.prepare, Audio.probe)
 	if not loaded then
-		status.Text = "LOAD FAILED"
+		gui:Destroy()
 		error(tostring(prepared))
 	end
 	local audio = prepared
@@ -156,7 +157,11 @@ return function(mode: string)
 			bus.dispatch("human", control .. side, down)
 		end
 	end
+	local cancelled = false
 	local begin = input.InputBegan:Connect(function(event, processed)
+		if event.KeyCode == Enum.KeyCode.Backspace and not processed then
+			cancelled = true
+		end
 		if not processed then
 			dispatch(event, true)
 		end
@@ -166,7 +171,7 @@ return function(mode: string)
 	end)
 	while true do
 		local t = audio.position()
-		if t > R.duration + 1 then
+		if cancelled or t > R.duration + 1 then
 			break
 		end
 		while beat < 224 and beat * R.beat <= t + 1.2 do
@@ -222,4 +227,8 @@ return function(mode: string)
 	ended:Disconnect()
 	audio.stop()
 	status.Text = "END   " .. status.Text
+	if not cancelled then
+		task.wait(3)
+	end
+	gui:Destroy()
 end
