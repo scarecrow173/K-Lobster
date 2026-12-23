@@ -1,0 +1,122 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["mcp>=1.12,<2", "pillow>=11"]
+# ///
+"""Run the same two-seat chart through the CLI adapter, the Lune driver and replay."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import playtest
+from play_session import SessionConfig
+from play_studio_agent import load_adapter
+
+FOLDER = Path("games/tandem-rails/playtest")
+FIXED = dict(runtime="lune", clock="fixed", observers=["input-recording", "metrics"],
+             seats={"Front": {"controller": "fixed-policy"}, "Rear": {"controller": "cpu"}})
+AGENT = dict(runtime="lune", clock="paused", observers=["input-recording", "metrics"],
+             seats={"Front": {"controller": "agent"}, "Rear": {"controller": "agent"}},
+             agent={"brain": "local", "decision": "direct"})
+
+
+def setup(variant, spec, clients=()):
+    config = playtest.read(FOLDER / "config.json")
+    adapter = load_adapter(FOLDER)
+    parser = playtest.create_parser()
+    adapter.add_arguments(parser)
+    args = parser.parse_args(["session", "tandem-rails", "test", "--variant", variant, "--trial", "10"])
+    args.clients = list(clients)
+    SessionConfig.parse(spec).configure(args)
+    trial = list(playtest.plan(FOLDER, config, variant))[args.trial]
+    return args, config, trial, adapter
+
+
+class RhythmTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def run_fixed(self, variant, label, spec):
+        args, config, trial, adapter = setup(variant, spec)
+        out = self.root / label
+        with patch.object(playtest, "run_agent") as inference:
+            playtest.configured_session(args, FOLDER, config, trial, out, adapter)
+            inference.assert_not_called()
+        return out / "session" / trial["id"]
+
+    def test_round_trip_and_optional_observers(self):
+        for mode in ("G-1", "G-2"):
+            with self.subTest(mode=mode):
+                a = self.run_fixed(mode, mode, FIXED)
+                plain = self.run_fixed(mode, mode + "-plain", dict(FIXED, observers=[]))
+                self.assertEqual(playtest.read(a / "result.json"), playtest.read(plain / "result.json"))
+                self.assertEqual({p.name for p in plain.iterdir()}, {"result.json", "session.json"})
+                metrics = playtest.read(a / "metrics.json")
+                self.assertEqual(metrics["scoreRate"], 1)
+                self.assertGreater(metrics["syncPairs"], 0)
+                self.assertEqual("FrontHoldRate" in metrics, mode == "G-2")
+                inputs = playtest.read(a / "inputs.json")["inputs"]
+                self.assertGreater(len(inputs), 600)
+                self.assertEqual({row["seat"] for row in inputs}, {"Front", "Rear"})
+                replay = dict(FIXED, seats={r: {"controller": "recorded"} for r in FIXED["seats"]},
+                              recording=str(a / "inputs.json"))
+                b = self.run_fixed(mode, mode + "-replay", replay)
+                self.assertEqual(inputs, playtest.read(b / "inputs.json")["inputs"])
+                self.assertEqual(metrics, playtest.read(b / "metrics.json"))
+                mixed = dict(replay, seats={"Front": {"controller": "recorded"}, "Rear": {"controller": "cpu"}})
+                c = self.run_fixed(mode, mode + "-mixed", mixed)
+                self.assertEqual(metrics, playtest.read(c / "metrics.json"))
+
+    def test_bad_recordings_rejected_before_play(self):
+        path = self.root / "invalid.json"
+        spec = dict(FIXED, recording=str(path), seats={"Front": {"controller": "recorded"}, "Rear": {"controller": "cpu"}})
+        for action in ("Jump", "AUp"):
+            path.write_text(json.dumps(dict(variant="G-2", inputs=[dict(seat="Front", at=0, action=action)])))
+            with self.assertRaisesRegex(ValueError, "rhythm input"):
+                self.run_fixed("G-2", "invalid", spec)
+            self.assertFalse((self.root / "invalid").exists())
+        with self.assertRaisesRegex(ValueError, "mismatch"):
+            self.run_fixed("G-1", "wrong-mode", spec)
+
+    def test_policy_sees_only_public_facts_and_affects_both_lanes(self):
+        args, config, trial, adapter = setup("G-2", AGENT)
+        requests = []
+        def action(request):
+            requests.append(request)
+            return "Wait" if request["role"] == "Front" else "Steady"
+
+        def run(args, folder, trial, out, exchange):
+            return exchange(None, trial, action)
+
+        with patch.object(playtest, "run_agent", side_effect=run):
+            result = playtest.configured_session(args, FOLDER, config, trial, self.root, adapter)
+        self.assertEqual([r["role"] for r in requests], ["Front", "Rear"] * 7)
+        self.assertEqual([r["view"]["elapsed"] for r in requests[::2]], [round(i * 12.8, 3) for i in range(7)])
+        for request in requests:
+            self.assertEqual(set(request["view"]), {"mode", "elapsed", "score", "links", "energy", "symbols", "partnerGold"})
+            self.assertEqual(request["actions"], ["Steady", "Link", "Wait"])
+            for glyph in request["view"]["symbols"]:
+                self.assertEqual(set(glyph), {"gold", "key", "x"})
+                self.assertGreater(glyph["x"], 0)
+                self.assertLessEqual(glyph["x"], 1)
+        self.assertGreater(result["FrontMiss"], result["FrontNotes"] * .95)
+        self.assertGreater(result["RearAccuracy"], .95)
+        counts = {e["role"]: e["value"] for e in result["events"] if e["kind"] == "inputCount"}
+        for role in ("Front", "Rear"):
+            self.assertEqual(counts[role], sum(row["seat"] == role for row in result["acceptedInputs"]))
+        self.assertNotIn("cue", trial["players"]["Front"])
+
+    def test_reject_extra_seats_and_unsupported_observations(self):
+        extra = dict(FIXED, seats=dict(FIXED["seats"], Cat={"controller": "cpu"}))
+        with self.assertRaisesRegex(ValueError, "seats"):
+            self.run_fixed("G-2", "bad-seats", extra)
+        visual = dict(AGENT, agent={"observation": "visual", "decision": "direct", "brain": "worker"})
+        with self.assertRaisesRegex(ValueError, "data observation"):
+            self.run_fixed("G-2", "visual", visual)
+
+
+if __name__ == "__main__":
+    unittest.main()

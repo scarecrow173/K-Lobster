@@ -65,7 +65,7 @@ run = "selene games packages scripts"
 
 [tasks.test]
 run = ["lune run scripts/test.luau", "node --test scripts/validate.test.mjs", "uv run scripts/test_playtest.py",
-     "uv run scripts/test_play_observers.py", "uv run scripts/test_studio_seats.py",
+     "uv run scripts/test_rhythm_sessions.py", "uv run scripts/test_play_observers.py", "uv run scripts/test_studio_seats.py",
      "lune run games/tandem-rails/playtest/livemock.luau",
      "uv run scripts/test_motor.py", "uv run scripts/test_experience.py", "uv run scripts/test_play_perception.py", "uv run scripts/test_screen.py"]
 

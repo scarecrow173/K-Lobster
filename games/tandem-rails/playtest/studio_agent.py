@@ -369,3 +369,7 @@ return log.Value
             "hits": self.hits,
             "heals": self.heals,
         }
+
+
+def session_transport(args, trial):
+    return runpy.run_path(str(Path(__file__).with_name("rhythm_session.py")))["Exchange"](args)

@@ -1,0 +1,30 @@
+--!nonstrict
+local serde = require("@lune/serde")
+local io = require("@lune/stdio")
+local R = require("../src/shared/Rhythm")
+local Session = require("../src/shared/RhythmSession")
+local Bus = require("../../../packages/action-bus/src")
+local Journal = require("../../../packages/action-bus/src/InputJournal")
+local trial = serde.decode("json", io.readLine())
+if trial.validateOnly then
+	local valid, err = pcall(Session, Bus, Journal, trial)
+	print(serde.encode("json", { result = { valid = valid, error = if valid then nil else tostring(err) } }))
+	return
+end
+local session = Session(Bus, Journal, trial)
+local hz = 120
+local sectionTicks = math.round(8 * R.bar * hz)
+local endTick = math.round(R.duration * hz)
+for tick = -math.round(R.countIn * hz), endTick + hz / 2 do
+	local t = tick / hz
+	if tick >= 0 and tick % sectionTicks == 0 and tick < endTick then
+		for _, role in { "Front", "Rear" } do
+			if trial.controllers[role] == "agent" then
+				print(serde.encode("json", { role = role, view = session.view(t) }))
+				session.focus[role] = io.readLine():gsub("%s+$", "")
+			end
+		end
+	end
+	session.step(t)
+end
+print(serde.encode("json", { result = session.result() }))
