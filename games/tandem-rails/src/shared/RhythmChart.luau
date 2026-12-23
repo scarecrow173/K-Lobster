@@ -1,0 +1,211 @@
+--!strict
+-- Eight slots per bar. d/u = held button edges, l/r = direction change.
+local Chart = {}
+export type Note = {
+	slot: number,
+	side: number,
+	key: string,
+	link: string?,
+	result: string?,
+	stamp: number?,
+	points: number?,
+	delta: number?,
+	finish: number?,
+}
+local function pattern(mode: string, bar: number): (string, string, string?)
+	local flip = bar % 2 == 0
+	if bar <= 8 then
+		if mode == "G-2" then
+			return "L...R...", "..x...x.", nil
+		end
+		return "x...x...", "..x...x.", nil
+	end
+	if bar % 4 == 0 and bar >= 48 then
+		return "x.....x.", "x.....x.", "burst"
+	end
+	if bar >= 33 and (bar <= 44 or flip) then
+		if mode == "G-2" then
+			return "l.>ur.<u", "xx.xx.xx", "sync"
+		end
+		return "x.x.x.x.", ".x.x.xx.", "sync"
+	end
+	if bar >= 21 and bar <= 32 then
+		if mode == "G-2" then
+			return if flip then "..L...R." else "R...L...", if flip then "x...x..." else "..x...x.", "relay"
+		end
+		return if flip then "..x...x." else "x...x...", if flip then "x...x..." else "..x...x.", "relay"
+	end
+	if mode == "G-2" then
+		if flip then
+			return "l.>.<.u.", "d.....u.", "overlap"
+		end
+		return "r.....u.", ".xx.x.x.", "overlap"
+	end
+	return "x.x.x.x.", ".x.x.x.x", "interlock"
+end
+
+function Chart.make(mode: string): { Note }
+	assert(mode == "G-1" or mode == "G-2", "unknown chart")
+	local notes: { Note } = {}
+	for bar = 1, 56 do
+		local a, b, kind = pattern(mode, bar)
+		for i = 1, 8 do
+			for side, line in { a, b } do
+				local key = line:sub(i, i)
+				if key == "." then
+					continue
+				end
+				local linked = kind
+				if (kind == "sync" or kind == "burst") and i ~= 7 then
+					linked = nil
+				end
+				if kind == "overlap" and i > 5 then
+					linked = nil
+				end
+				local finish = nil
+				if key == "l" or key == "r" or key == "d" then
+					local last = line:find("u", i + 1, true)
+					assert(last, "missing release")
+					finish = (bar - 1) * 8 + last - 1
+				end
+				table.insert(
+					notes,
+					{ slot = (bar - 1) * 8 + i - 1, side = side, key = key, link = linked, finish = finish }
+				)
+			end
+		end
+	end
+	return notes
+end
+-- Separate judging from the quantized audio response.
+function Chart.run(mode: string, rules: any)
+	local notes = Chart.make(mode)
+	local holds: { [number]: Note } = {}
+	local groups: { [number]: { Note } } = {}
+	for _, n in notes do
+		if n.link then
+			local id = math.floor(n.slot / 8)
+			groups[id] = groups[id] or {}
+			table.insert(groups[id], n)
+		end
+	end
+	local stats = { points = 0, gauge = 0, links = 0, burst = 0 }
+	local function finishHold(side: number, ok: boolean)
+		local h = holds[side]
+		if h then
+			if ok then
+				stats.points += h.points or 0
+			else
+				h.result = "MISS"
+				h.points = 0
+			end
+			holds[side] = nil
+		end
+	end
+	local function direction(side: number, dir: string, now: number)
+		local h = holds[side]
+		if not h or h.key == "d" then
+			return
+		end
+		local required = h.key:upper()
+		for _, n in notes do
+			if n.side ~= side or n.slot <= h.slot or n.slot >= (h.finish or 0) then
+				continue
+			end
+			if n.key == "<" or n.key == ">" then
+				if math.abs(now - n.slot / 5) <= 0.100000001 then
+					return
+				end
+				if now > n.slot / 5 then
+					required = if n.key == "<" then "L" else "R"
+				end
+			end
+		end
+		if dir ~= required and now < (h.finish or 0) / 5 - 0.1 then
+			finishHold(side, false)
+		end
+	end
+	local function advance(now: number, onlySide: number?)
+		for _, n in notes do
+			if (not onlySide or n.side == onlySide) and not n.result and now > n.slot / 5 + 0.100000001 then
+				n.result = "MISS"
+				if n.key == "u" then
+					finishHold(n.side, false)
+				end
+			end
+		end
+	end
+	local function checkGroup(id: number): string?
+		local group = groups[id]
+		if not group then
+			return nil
+		end
+		for _, n in group do
+			if not n.result or n.result == "MISS" or holds[n.side] == n then
+				return nil
+			end
+		end
+		local kind = group[1].link
+		if kind == "sync" and not rules.sync(group[1].stamp, group[2].stamp, group[1].slot / 5) then
+			return nil
+		end
+		groups[id] = nil
+		if kind == "burst" then
+			if stats.gauge < 100 then
+				return nil
+			end
+			stats.gauge = 0
+			stats.burst += 1
+			stats.points += 300
+		else
+			stats.links += 1
+			stats.points += 100
+			stats.gauge = math.min(100, stats.gauge + (if kind == "sync" then 15 elseif kind == "relay" then 10 else 5))
+		end
+		return kind
+	end
+	local function input(side: number, action: string, dir: string, now: number): (Note?, string?)
+		advance(now, side)
+		local best: Note? = nil
+		local distance = 0.100000001
+		for _, n in notes do
+			local gap = math.abs(now - n.slot / 5)
+			if n.side ~= side or n.result or gap > distance then
+				continue
+			end
+			local k = n.key
+			local matches = if action == "up"
+				then k == "u"
+				elseif action == "turn" then (k == "<" and dir == "L") or (k == ">" and dir == "R")
+				else k == "x" or k == "d" or k:upper() == dir
+			if matches and (not best or gap < distance) then
+				best = n
+				distance = gap
+			end
+		end
+		if action == "up" then
+			local h = holds[side]
+			local valid = h ~= nil and best ~= nil and h.finish == best.slot
+			finishHold(side, valid)
+			if not valid then
+				return nil, nil
+			end
+		end
+		if not best then
+			return nil, nil
+		end
+		local result, points, delta = rules.judge(now, best.slot / 5)
+		best.result = result
+		best.points = points
+		best.delta = delta
+		best.stamp = now
+		if best.finish then
+			holds[side] = best
+		else
+			stats.points += points
+		end
+		return best, checkGroup(math.floor(best.slot / 8))
+	end
+	return { notes = notes, stats = stats, direction = direction, input = input, advance = advance }
+end
+return Chart
