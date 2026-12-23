@@ -6,6 +6,12 @@ local SoundService = game:GetService("SoundService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
+local trial = workspace:GetAttribute("RhythmTrial")
+if RunService:IsStudio() and (trial == "G-1" or trial == "G-2") then
+	require(script.Parent.RhythmTrial)(trial)
+	return
+end
+
 local ActionBus = require(ReplicatedStorage.ActionBus)
 local StudioAdapter = require(ReplicatedStorage.AgentBridge.StudioAdapter)
 local Network = require(ReplicatedStorage.Shared.generated.TandemNetworkClient)

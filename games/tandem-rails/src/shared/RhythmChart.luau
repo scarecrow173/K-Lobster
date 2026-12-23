@@ -206,6 +206,15 @@ function Chart.run(mode: string, rules: any)
 		end
 		return best, checkGroup(math.floor(best.slot / 8))
 	end
-	return { notes = notes, stats = stats, direction = direction, input = input, advance = advance }
+	return {
+		supported = function(side: number)
+			return holds[side] ~= nil
+		end,
+		notes = notes,
+		stats = stats,
+		direction = direction,
+		input = input,
+		advance = advance,
+	}
 end
 return Chart

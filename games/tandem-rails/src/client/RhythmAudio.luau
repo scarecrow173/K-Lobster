@@ -8,7 +8,10 @@ type Voice = { player: AudioPlayer, free: number }
 
 -- Diagnostic percussion only. Impact estimates measured in 5 ms windows.
 Audio.probe = {
-	beat = { asset = "rbxasset://sounds/volume_slider.ogg", impact = 0, rate = 1, gain = 0.08, voices = 6 },
+	downbeat = { asset = "rbxasset://sounds/action_jump_land.mp3", impact = 0.045, rate = 0.8, gain = 0.14, voices = 2 },
+	backbeat = { asset = "rbxasset://sounds/action_jump.mp3", impact = 0.1, rate = 1.8, gain = 0.08, voices = 3 },
+	echo = { asset = "rbxasset://sounds/action_jump_land.mp3", impact = 0.045, rate = 1.5, gain = 0.21, voices = 4 },
+	beat = { asset = "rbxasset://sounds/volume_slider.ogg", impact = 0, rate = 1, gain = 0.08, voices = 12 },
 	left = { asset = "rbxasset://sounds/action_jump_land.mp3", impact = 0.045, rate = 1, gain = 0.15, voices = 5 },
 	right = { asset = "rbxasset://sounds/action_jump.mp3", impact = 0.1, rate = 1, gain = 0.15, voices = 5 },
 }
@@ -63,7 +66,8 @@ function Audio.prepare(bank: { [string]: Clip })
 		folder:Destroy()
 		error(tostring(err))
 	end
-	local zero = Sound:GetMixerTime() + 2 * R.bar + preroll + 0.5
+	local zero = Sound:GetMixerTime() + 2 * R.bar + preroll + 1
+
 	local function position()
 		return Sound:GetMixerTime() - zero
 	end
