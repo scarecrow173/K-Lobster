@@ -36,7 +36,7 @@ Worker 版は `--preset worker-hierarchical --workers build/live01` を追加す
 
 ## 通常対戦の4クライアント評価
 
-通常対戦では Front、Rear、Cat を実クライアント経由で操作する。[観戦専用対戦との違い](playtest-execution.md)を確認してから比較する。
+通常対戦では Front、Rear、Cat を実クライアント経由で操作する。[観戦専用対戦との違い](../../architecture/playtest-execution.md)を確認してから比較する。
 Studio で4人のマルチプレイヤーテストを開始し、`mise run playtest:studio -- list` で Server を除く4つの Client ID を確かめ、Front、Rear、Cat、Spectator の順に渡す。
 席への参加、猫の種類の選択、Hybrid の開始、結果画面からロビーへの復帰はドライバが行う。
 
@@ -118,11 +118,11 @@ mise exec -- lune run games/tandem-rails/playtest/livemock.luau
 
 | モード | 完走 | 平均点 | うちボーナス外 | 被弾 | 回復 | 危険数 | 被弾率 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| [Classic](../captures/playtest/tandem-rails/g1cmp-Classic/feedback.md) | 103/108 | 2555 | 2555 | 25 | 0 | 3789 | 0.7% |
-| [Routes](../captures/playtest/tandem-rails/g1cmp-Routes/feedback.md) | 108/108 | 5641 | 4207 | 173 | 147 | 4964 | 3.5% |
-| [Purpose](../captures/playtest/tandem-rails/g1cmp-Purpose/feedback.md) | 93/108 | 5464 | 4465 | 105 | 22 | 3546 | 3.0% |
-| [Difficulty](../captures/playtest/tandem-rails/g1cmp-Difficulty/feedback.md) | 105/108 | 5549 | 4460 | 36 | 7 | 3701 | 1.0% |
-| [Hybrid](../captures/playtest/tandem-rails/g1cmp-Hybrid/feedback.md) | 105/108 | 5744 | 4655 | 36 | 15 | 3701 | 1.0% |
+| [Classic](../../../../../captures/playtest/tandem-rails/g1cmp-Classic/feedback.md) | 103/108 | 2555 | 2555 | 25 | 0 | 3789 | 0.7% |
+| [Routes](../../../../../captures/playtest/tandem-rails/g1cmp-Routes/feedback.md) | 108/108 | 5641 | 4207 | 173 | 147 | 4964 | 3.5% |
+| [Purpose](../../../../../captures/playtest/tandem-rails/g1cmp-Purpose/feedback.md) | 93/108 | 5464 | 4465 | 105 | 22 | 3546 | 3.0% |
+| [Difficulty](../../../../../captures/playtest/tandem-rails/g1cmp-Difficulty/feedback.md) | 105/108 | 5549 | 4460 | 36 | 7 | 3701 | 1.0% |
+| [Hybrid](../../../../../captures/playtest/tandem-rails/g1cmp-Hybrid/feedback.md) | 105/108 | 5744 | 4655 | 36 | 15 | 3701 | 1.0% |
 
 被弾の内訳（測定値）:
 
@@ -146,17 +146,17 @@ Difficulty と Hybrid は選択列・被弾が一致し、報酬レベルの扱�
 
 | 実行 | 完走 | 平均点 | 被弾 | 回復 | 希望一致 |
 |---|---:|---:|---:|---:|---|
-| [Purpose-fixed-Risk](../captures/playtest/tandem-rails/g1cmp-Purpose-fixed-Risk/feedback.md) | 84/108 | 7405 | 120 | 0 | 151/290 |
-| [Purpose-fixed-Steady](../captures/playtest/tandem-rails/g1cmp-Purpose-fixed-Steady/feedback.md) | 106/108 | 3290 | 12 | 0 | 53/321 |
-| [Purpose-fixed-Recover](../captures/playtest/tandem-rails/g1cmp-Purpose-fixed-Recover/feedback.md) | 108/108 | 1947 | 2 | 2 | 1/324 |
-| [Difficulty-fixed-Risk](../captures/playtest/tandem-rails/g1cmp-Difficulty-fixed-Risk/feedback.md) | 84/108 | 6806 | 120 | 0 | 155/304 |
-| [Difficulty-fixed-Steady](../captures/playtest/tandem-rails/g1cmp-Difficulty-fixed-Steady/feedback.md) | 106/108 | 3290 | 12 | 0 | 53/321 |
-| [Difficulty-fixed-Recover](../captures/playtest/tandem-rails/g1cmp-Difficulty-fixed-Recover/feedback.md) | 108/108 | 2244 | 4 | 4 | 2/324 |
-| [Hybrid-fixed-Risk](../captures/playtest/tandem-rails/g1cmp-Hybrid-fixed-Risk/feedback.md) | 84/108 | 7472 | 120 | 0 | 155/304 |
-| [Hybrid-fixed-Steady](../captures/playtest/tandem-rails/g1cmp-Hybrid-fixed-Steady/feedback.md) | 106/108 | 3290 | 12 | 0 | 53/321 |
-| [Hybrid-fixed-Recover](../captures/playtest/tandem-rails/g1cmp-Hybrid-fixed-Recover/feedback.md) | 108/108 | 2145 | 4 | 4 | 2/324 |
-| [Routes-fixed-safe](../captures/playtest/tandem-rails/g1cmp-Routes-fixed-safe/feedback.md) | 105/108 | 3752 | 15 | 0 | — |
-| [Routes-fixed-bonus](../captures/playtest/tandem-rails/g1cmp-Routes-fixed-bonus/feedback.md) | 80/108 | 5392 | 148 | 0 | — |
+| [Purpose-fixed-Risk](../../../../../captures/playtest/tandem-rails/g1cmp-Purpose-fixed-Risk/feedback.md) | 84/108 | 7405 | 120 | 0 | 151/290 |
+| [Purpose-fixed-Steady](../../../../../captures/playtest/tandem-rails/g1cmp-Purpose-fixed-Steady/feedback.md) | 106/108 | 3290 | 12 | 0 | 53/321 |
+| [Purpose-fixed-Recover](../../../../../captures/playtest/tandem-rails/g1cmp-Purpose-fixed-Recover/feedback.md) | 108/108 | 1947 | 2 | 2 | 1/324 |
+| [Difficulty-fixed-Risk](../../../../../captures/playtest/tandem-rails/g1cmp-Difficulty-fixed-Risk/feedback.md) | 84/108 | 6806 | 120 | 0 | 155/304 |
+| [Difficulty-fixed-Steady](../../../../../captures/playtest/tandem-rails/g1cmp-Difficulty-fixed-Steady/feedback.md) | 106/108 | 3290 | 12 | 0 | 53/321 |
+| [Difficulty-fixed-Recover](../../../../../captures/playtest/tandem-rails/g1cmp-Difficulty-fixed-Recover/feedback.md) | 108/108 | 2244 | 4 | 4 | 2/324 |
+| [Hybrid-fixed-Risk](../../../../../captures/playtest/tandem-rails/g1cmp-Hybrid-fixed-Risk/feedback.md) | 84/108 | 7472 | 120 | 0 | 155/304 |
+| [Hybrid-fixed-Steady](../../../../../captures/playtest/tandem-rails/g1cmp-Hybrid-fixed-Steady/feedback.md) | 106/108 | 3290 | 12 | 0 | 53/321 |
+| [Hybrid-fixed-Recover](../../../../../captures/playtest/tandem-rails/g1cmp-Hybrid-fixed-Recover/feedback.md) | 108/108 | 2145 | 4 | 4 | 2/324 |
+| [Routes-fixed-safe](../../../../../captures/playtest/tandem-rails/g1cmp-Routes-fixed-safe/feedback.md) | 105/108 | 3752 | 15 | 0 | — |
+| [Routes-fixed-bonus](../../../../../captures/playtest/tandem-rails/g1cmp-Routes-fixed-bonus/feedback.md) | 80/108 | 5392 | 148 | 0 | — |
 
 固定 Steady は3モードで完全に同じ結果（常にレベル3のまま推移するため行構成が一致する）。
 固定作戦では回復がほぼ発生しない（Recover 固定のみ低レベル維持でわずかに発生）。
@@ -214,6 +214,6 @@ regular 系 = 0.36-0.40秒、expert 系 = 0.22-0.26秒。詳細は各 `games/tan
 - **自動所見**: 各実行の `feedback.md` はログからの自動生成（計16実行×216件）。
   **Worker や人間の感想は0件。本書の所見は測定値の解釈であり、プレイヤーの声ではない。**
 - **限界**: CPU ポリシーは固定ルールで、人間の判断・疲労・学習を再現しない。
-  人間への外挿の根拠はない（[agentic-playtest-v1](platform/playtest/reports/agentic-playtest-v1.md) の方針に同じ）。
+  人間への外挿の根拠はない（[agentic-playtest-v1](../../../../platform/playtest/reports/agentic-playtest-v1.md) の方針に同じ）。
   反応時間はペルソナ3値+オフセットのみで、分布の分散は測っていない。乱数要素はなく
   同一条件は完全に決定的で、再測定は同じ値を返す。

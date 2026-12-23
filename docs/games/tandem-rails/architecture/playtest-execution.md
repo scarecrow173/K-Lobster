@@ -1,6 +1,6 @@
 # Tandem Rails の実行経路
 
-通常対戦を評価するときは [session](platform/playtest/play-session.md) で Studio を指定し、観戦者のクライアントを撮影する。ソロの `L` と `P` も通常対戦の状態、入力記録、Heartbeat の `stepActiveMatch` を使う。`L` は LiveDriver 経由で入力を受け、接続待ちでは時計を止める。停止時計の試験ではドライバーのポーリングで進める。通常対戦のクライアント通信を調べる場合は複数 Client を使う。
+通常対戦を評価するときは [session](../../../platform/playtest/play-session.md) で Studio を指定し、観戦者のクライアントを撮影する。ソロの `L` と `P` も通常対戦の状態、入力記録、Heartbeat の `stepActiveMatch` を使う。`L` は LiveDriver 経由で入力を受け、接続待ちでは時計を止める。停止時計の試験ではドライバーのポーリングで進める。通常対戦のクライアント通信を調べる場合は複数 Client を使う。
 
 ```text
 session / agent / studio-agent / L
@@ -38,4 +38,4 @@ session / agent / studio-agent / L
 - `llm_match.py` は入力記録と比較用の直接推論。共通モデル接続と観戦用の質問を使うが、ペルソナ評価は実行しない。`play_screen.py` は実画面を読むWorker用で、構造化データを使う方式と分ける。
 - `playtest:studio` は接続補助、`flow` はプリセット展開、OBS は映像収録。いずれも操作を決めない。
 
-実行手順は[観戦ガイド](tandem-course-comparison.md)、ゲーム追加時の契約は[Studioアダプター](platform/playtest/studio-agent.md)を参照。
+実行手順は[観戦ガイド](../playtest/guides/observation.md)、ゲーム追加時の契約は[Studioアダプター](../../../platform/playtest/studio-agent.md)を参照。
