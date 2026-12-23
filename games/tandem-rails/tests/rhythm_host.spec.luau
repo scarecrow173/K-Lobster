@@ -1,6 +1,27 @@
 --!strict
 local Host = require("../src/client/RhythmHost")
 return function(test: (string, () -> ()) -> ())
+	test("arming a song waits for the first human pad and prevents other sessions from starting", function()
+		local port: any
+		local host = Host(function()
+			return true
+		end, function(_, current)
+			port = current
+		end)
+		local trial = { variant = "G-2", controllers = { Front = "agent", Rear = "cpu" } }
+		assert(not host.invoke("arm", "solo", trial), "cannot wait on an automated seat")
+		trial.controllers.Rear = "human"
+		assert(host.invoke("arm", "a", trial) and port.readyPad == 2, "wait for P2")
+		assert(host.view().status == "WaitingForPad" and host.view().pad == 2, "waiting view")
+		assert(host.invoke("result", "a", nil).status == "WaitingForPad", "don't time the song yet")
+		assert(not host.invoke("start", "b", trial) and not host.dispatch("A2", true), "only physical input")
+		assert(host.invoke("cancel", "a", nil) and port.cancel, "cancel while waiting")
+		port.active = false
+		trial.controllers.Front = "human"
+		assert(host.invoke("arm", "b", trial) and port.readyPad == 1, "P1 takes priority")
+		port.readyPad = nil
+		assert(host.invoke("result", "b", nil).status == "Running", "play after confirmation")
+	end)
 	test("shared Studio client isolates manual seats and owns exactly one song", function()
 		local port: any
 		local available = false

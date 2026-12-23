@@ -88,7 +88,9 @@ return function(mode: string, trial: any, port: any)
 		end
 		views[i] = v
 	end
-	label(0.2, 0.5, 0.003, 0.47, "", white).BackgroundColor3 = white
+	local line = label(0.2, 0.5, 0.003, 0.47, "", white)
+	line.BackgroundColor3 = white
+	line.Visible = not port.readyPad
 	local offsets = { workspace:GetAttribute("RhythmPad1Ms") or 0, workspace:GetAttribute("RhythmPad2Ms") or 0 }
 	local display = workspace:GetAttribute("RhythmDisplayMs") or 0
 	if not game:IsLoaded() then
@@ -96,6 +98,60 @@ return function(mode: string, trial: any, port: any)
 	end
 	run.RenderStepped:Wait()
 	audio = Audio.prepare(Audio.probe)
+	if port.readyPad then
+		local side = port.readyPad
+		local pad = if side == 1 then Enum.UserInputType.Gamepad1 else Enum.UserInputType.Gamepad2
+		local ready = Bus.new({ Ready = "button" }, 1)
+		local confirmed = false
+		ready.subscribe("Ready", function(down: boolean)
+			confirmed = not down
+		end)
+		local prompt = label(0.5, 0.445, 0.85, 0.086, "[ A ]  準備できたらスタート", colors[side])
+		local hint = label(0.5, 0.56, 0.85, 0.043, "8拍のカウント後、白い線に合わせて演奏", white)
+		status.Text = mode .. "     /     150 BPM     /     56 BARS"
+		local upper = feedback[1].Position
+		feedback[1].Position = UDim2.fromScale(0.5, 0.26)
+		for i, role in { "Front", "Rear" } do
+			local who = if i == side
+				then "YOU"
+				elseif trial.controllers[role] == "agent" then "AI"
+				else trial.controllers[role]
+			feedback[i].Text = (if i == 1 then "上段    P1    " else "下段    P2    ") .. who
+		end
+		local function button(event: InputObject, down: boolean)
+			if event.UserInputType == pad and event.KeyCode == Enum.KeyCode.ButtonA then
+				ready.dispatch("human", "Ready", down)
+			end
+		end
+		connections[1] = input.InputBegan:Connect(function(event, processed)
+			if not processed then
+				if event.KeyCode == Enum.KeyCode.Backspace then
+					port.cancel = true
+				end
+				button(event, true)
+			end
+		end)
+		connections[2] = input.InputEnded:Connect(function(event)
+			button(event, false)
+		end)
+		while not confirmed and not port.cancel do
+			run.RenderStepped:Wait()
+		end
+		if port.cancel then
+			port.error = "cancelled"
+			return
+		end
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		table.clear(connections)
+		prompt:Destroy()
+		hint:Destroy()
+		feedback[1].Position = upper
+		line.Visible = true
+		port.readyPad = nil
+	end
+	audio.start()
 	local beat = 0
 	local dropped, scheduled, deferred, maxDelay = 0, 0, 0, 0
 	local function cue(key: string, at: number, grid: number?)

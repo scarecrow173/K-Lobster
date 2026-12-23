@@ -3,23 +3,23 @@
 local allowed = { human = true, agent = true, cpu = true, ["fixed-policy"] = true, recorded = true }
 local function new(available: () -> boolean, start: (any, any) -> ())
 	local port: any = {}
-	local function launch(trial: any, id: string?)
+	local function launch(trial: any, id: string?, readyPad: number?)
 		if port.active or not available() or (trial.variant ~= "G-1" and trial.variant ~= "G-2") then
 			return false
 		end
-		port = { id = id, active = true, controllers = trial.controllers }
+		port = { id = id, active = true, controllers = trial.controllers, readyPad = readyPad }
 		start(trial, port)
 		return true
 	end
 	local function menu(mode: string, source: string)
 		local controller = if source == "agent" then "external" else "human"
-		return launch({ variant = mode, controllers = { Front = controller, Rear = controller } }, nil)
+		return launch({ variant = mode, controllers = { Front = controller, Rear = controller } }, nil, nil)
 	end
 	local function invoke(op: string, id: string, data: any)
 		if type(id) ~= "string" or id == "" then
 			return false
 		end
-		if op == "start" then
+		if op == "start" or op == "arm" then
 			if
 				type(data) ~= "table"
 				or type(data.controllers) ~= "table"
@@ -29,7 +29,15 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 			then
 				return false
 			end
-			return launch(data, id)
+			if op == "arm" then
+				for side, role in { "Front", "Rear" } do
+					if data.controllers[role] == "human" then
+						return launch(data, id, side)
+					end
+				end
+				return false
+			end
+			return launch(data, id, nil)
 		end
 		if id ~= port.id then
 			return false
@@ -40,7 +48,7 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 		end
 		if op == "result" then
 			if port.active then
-				return { status = "Running" }
+				return { status = if port.readyPad then "WaitingForPad" else "Running" }
 			end
 			if port.error or not port.result then
 				return { status = "Stopped", error = port.error or "missing result" }
@@ -92,6 +100,9 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 		return false
 	end
 	local function view()
+		if port.active and port.readyPad then
+			return { status = "WaitingForPad", pad = port.readyPad }
+		end
 		if port.active and port.view then
 			return port.view()
 		end

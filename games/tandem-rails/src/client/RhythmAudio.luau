@@ -58,10 +58,14 @@ function Audio.prepare(bank: { [string]: Clip })
 		folder:Destroy()
 		error(tostring(err))
 	end
-	local zero = Sound:GetMixerTime() + R.countIn + preroll + 1
+	-- A human may spend any length of time on the ready screen after preload.
+	local zero: number? = nil
 
+	local function origin(): number
+		return assert(zero, "start the rhythm clock first")
+	end
 	local function position()
-		return Sound:GetMixerTime() - zero
+		return Sound:GetMixerTime() - origin()
 	end
 	local function schedule(key: string, target: number, grid: number?)
 		local clip = bank[key]
@@ -73,7 +77,7 @@ function Audio.prepare(bank: { [string]: Clip })
 		for _, v in pools[key] do
 			if v.free <= now and not v.player.IsPlaying then
 				v.player.TimePosition = 0
-				v.player:Play(zero + start)
+				v.player:Play(origin() + start)
 				v.free = start + v.player.TimeLength / clip.rate + 0.02
 				return true, "scheduled", hit
 			end
@@ -81,6 +85,10 @@ function Audio.prepare(bank: { [string]: Clip })
 		return false, "busy", hit
 	end
 	return {
+		start = function()
+			assert(not zero, "rhythm clock already started")
+			zero = Sound:GetMixerTime() + R.countIn + preroll + 1
+		end,
 		position = position,
 		schedule = schedule,
 		stop = function()
