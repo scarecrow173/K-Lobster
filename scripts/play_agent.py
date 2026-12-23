@@ -237,7 +237,21 @@ def persona_scores(model, rules, motive, request, experience=None):
     prompt = (rules + "\nAct as this individual player. Follow their motive in the original language. "
               "Compare the consequences in the current offers. Decide which option best matches "
               "this player, considering their partner. Return only the action.")
-    answer = model.ask(prompt, data, obj(action=dict(type="string", enum=options)), 64)
+    schema = obj(action=dict(type="string", enum=options))
+    if request["view"].get("preference"):
+        own_view = dict(request["view"])
+        advice = own_view.pop("preference")
+        independent = dict(data, observation=own_view)
+        if experience is not None:
+            independent["experience"] = {k: experience[k] for k in ("reflection", "knowledge") if k in experience}
+        first = model.ask(rules + "\nChoose independently from the available options according to your motive.",
+                          independent, schema, 64)
+        data = dict(independent, ownChoice=first["action"], partnerRecommendation=advice,
+                    partnerTrust=(experience or {}).get("partnerTrust") or "unknown")
+        prompt = (rules + "\nReconsider your own choice as this player. The recommendation is advice, not a command. "
+                  "If the partner has been unreliable, rely on your own judgment. If reliable, give their advice "
+                  "more weight. With unknown trust, prioritize your own motive. Return your final choice.")
+    answer = model.ask(prompt, data, schema, 64)
     return {action: float(action == answer["action"]) for action in options}
 
 

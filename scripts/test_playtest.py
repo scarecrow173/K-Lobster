@@ -106,6 +106,24 @@ class PlaytestTest(unittest.TestCase):
         self.assertEqual({"A":1, "B":0}, play_bench.persona_scores(
             SimpleNamespace(ask=ask), "rules", "finish", request))
 
+    def test_partner_advice_only_enters_reconsideration(self):
+        calls = []
+        def ask(prompt, data, schema, limit):
+            calls.append(data)
+            return {"action": "B" if len(calls) == 1 else "A"}
+
+        request = dict(role="Front", actions=["A", "B"], criteria={"A": "safe", "B": "hard"},
+                       view={"lives": 1, "preference": "safe"})
+        memory = dict(partnerTrust="reliable", reflection="slow turn", episodes=[request])
+        result = play_bench.persona_scores(SimpleNamespace(ask=ask), "", "finish", request, memory)
+        self.assertEqual({"lives": 1}, calls[0]["observation"])
+        self.assertEqual({"reflection": "slow turn"}, calls[0]["experience"])
+        self.assertEqual("B", calls[1]["ownChoice"])
+        self.assertEqual("safe", calls[1]["partnerRecommendation"])
+        self.assertEqual("reliable", calls[1]["partnerTrust"])
+        self.assertEqual({"A": 1, "B": 0}, result)
+        self.assertEqual("safe", request["view"]["preference"])
+
     def test_intent_probe_boundaries(self):
         folder = Path('games/tandem-rails/playtest')
         _, cases = play_bench.suite(folder)
