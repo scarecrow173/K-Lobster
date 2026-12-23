@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="360" viewBox="0 0 900 360" role="img" aria-labelledby="title desc" font-family="Yu Gothic, Meiryo, Noto Sans CJK JP, sans-serif" font-weight="bold" text-anchor="middle">
-  <title id="title">独立機体型　｜　打撃を渡して、同じ拍で決める</title>
+  <title id="title">G-1　独立機体型　｜　打撃を渡して、同じ拍で決める</title>
   <desc id="desc">表拍と裏拍の補完の後、2、3、4拍目で光を渡し、次小節の頭で同期する。</desc>
   <rect x="0" y="0" width="900" height="360" rx="18" fill="#f6f8fa"/>
   <rect x="0" y="0" width="900" height="56" rx="0" fill="#163048"/>
-  <text x="40" y="37" font-size="26" fill="#ffcb58">G</text>
+  <text x="40" y="37" font-size="22" fill="#ffcb58">G-1</text>
   <text x="80" y="37" text-anchor="start" font-size="23" fill="#fff">独立機体型　｜　打撃を渡して、同じ拍で決める</text>
   <text x="87" y="93" font-size="18" fill="#163048">拍 →</text>
   <rect x="162" y="107" width="700" height="160" rx="10" fill="#fff"/>
