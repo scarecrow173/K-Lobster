@@ -13,6 +13,7 @@ import copy
 import play_agent
 import play_choice
 import play_experience
+import play_failure_probe
 from play_session import SessionConfig
 
 
@@ -76,6 +77,24 @@ def request(role, event="track", lives=5, ping=None, at=1.0):
 
 
 class ExperienceTest(unittest.TestCase):
+    def test_failed_round_probe_keeps_outcome_out_of_fresh_condition(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            trial = dict(team={"Front":"p"}, players={"Front":dict(motive="finish", style="safe", reaction=0.2)},
+                         variant="Hybrid", offset=0)
+            play_agent.write(root / "identity.json", dict(identity=dict(trial=trial)))
+            play_agent.write(root / "metrics.json", dict(clear=False, lives=0, elapsed=9))
+            row = dict(role="Front", event="track", action="Wait", view=dict(elapsed=1, lives=2))
+            path = root / "Front.jsonl"
+            path.write_text(json.dumps(row))
+            model = SimpleNamespace(ask=lambda *a: dict(intent="finish", choice="retry"))
+            fresh, retry = play_failure_probe.pairs(root, "Front", model, "")
+            self.assertEqual([], fresh[2]["episodes"])
+            self.assertEqual(["track", "outcome"], [e["event"] for e in retry[2]["episodes"]])
+            path.write_text(json.dumps(dict(row, role="Rear")))
+            with self.assertRaises(ValueError):
+                list(play_failure_probe.pairs(root, "Front", model, ""))
+
     def test_gate_requires_opt_in_data_decisions_and_no_resume_layers(self):
         args = self.agent_args()
         with patch.dict(os.environ, {"KL_EXPERIENCE": "0"}):
