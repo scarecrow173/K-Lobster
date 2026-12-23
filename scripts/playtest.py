@@ -385,6 +385,7 @@ def create_parser():
     parser.add_argument("--defer-assessment", action="store_true", help="stop after local gameplay and event notes; rerun without flag to assess")
     parser.add_argument("--prewarm-choice", action="store_true")
     parser.add_argument("--prewarm-decider", action="store_true")
+    parser.add_argument("--persona-choice", action="store_true")
     parser.add_argument("--split-decisions", action="store_true")
     parser.add_argument("--intent-memory", action="store_true")
     models = parser.add_mutually_exclusive_group()
@@ -518,6 +519,10 @@ def main():
         args.decider = Path("build/deciders/d3-lite")
     if args.scenario is not None and (not args.scenario or args.mode != "agent" or (args.brain, args.decision, args.clock, args.observation) != ("local", "direct", "paused", "data")):
         parser.error("--scenario requires the agent local-direct preset")
+    if args.persona_choice and (args.mode != "agent" or args.brain != "local" or args.clock != "paused"
+                                or args.decision != "choice" or args.encoding != "raw" or args.split_decisions
+                                or args.intent_memory or args.scenario or args.observation != "data"):
+        parser.error("--persona-choice requires local paused hierarchical raw data without other routing")
     if args.split_decisions and not (args.mode in ("agent", "studio-agent") and args.brain == "local" and args.decision == "choice" and args.decider and args.encoding == "raw"):
         parser.error("--split-decisions requires a local hierarchical raw decider")
     if (args.intent_memory and (args.split_decisions or not (args.mode in ("agent", "studio-agent") and args.brain == "local" and args.decision == "choice"

@@ -95,6 +95,17 @@ class PlaytestTest(unittest.TestCase):
         for invalid in (dict(sample, role='Rear'), dict(sample, reactionSeconds=-1), dict(sample, view={})):
             with self.assertRaises(ValueError):
                 audit['calibrate']([turn], [invalid])
+    def test_persona_choice_passes_only_public_options_and_own_motive(self):
+        request = dict(role="Rear", actions=["B", "A"], criteria={"A":"safe", "B":"hard", "C":"hidden"},
+                       view={"lives": 1}, target="B", partnerMemory="secret")
+        def ask(prompt, data, schema, limit):
+            self.assertEqual(dict(role="Rear", observation={"lives":1}, motive="finish",
+                                  options={"B":"hard", "A":"safe"}), data)
+            self.assertEqual(["B", "A"], schema["properties"]["action"]["enum"])
+            return {"action": "A"}
+        self.assertEqual({"A":1, "B":0}, play_bench.persona_scores(
+            SimpleNamespace(ask=ask), "rules", "finish", request))
+
     def test_intent_probe_boundaries(self):
         folder = Path('games/tandem-rails/playtest')
         _, cases = play_bench.suite(folder)

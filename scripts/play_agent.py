@@ -227,6 +227,20 @@ def experience_prepare(experiences, snapshots):
     return prepare
 
 
+def persona_scores(model, rules, motive, request, experience=None):
+    """Encode a discrete model selection as one-hot weights, not calibrated confidence."""
+    options = request["actions"]
+    data = dict(role=request["role"], observation=request["view"],
+                options={a: request["criteria"][a] for a in options}, motive=motive)
+    if experience is not None:
+        data["experience"] = experience
+    prompt = (rules + "\nAct as this individual player. Follow their motive in the original language. "
+              "Compare the consequences in the current offers. Decide which option best matches "
+              "this player, considering their partner. Return only the action.")
+    answer = model.ask(prompt, data, obj(action=dict(type="string", enum=options)), 64)
+    return {action: float(action == answer["action"]) for action in options}
+
+
 def screen_scores(model, rules, strategy, request):
     options = request["actions"]
     answer = model.ask("Open the supplied frame with view_image and choose one legal action.\n" + rules,
@@ -502,7 +516,13 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
         runtime["prewarmChoice"] = True
     visual = load_visual(folder) if args.observation != "data" else None
     protocol = hashlib.sha256()
-    strategic = play_contract.strategic_events(folder, trial["team"]) if args.split_decisions or args.intent_memory else []
+    persona_choice = getattr(args, "persona_choice", False)
+    config = play_contract.read(folder / "config.json")
+    strategic = []
+    if args.split_decisions or args.intent_memory or persona_choice:
+        strategic = play_contract.strategic_events(folder, config["roles"])
+    if persona_choice:
+        runtime["personaChoice"] = True
     if args.intent_memory:
         runtime["intentMemory"] = True
     if strategic:
@@ -548,7 +568,6 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
     if experience:
         identity["experience"] = dict(enabled=True, modes=modes, round=experience_round, maxRounds=play_experience.MAX_ROUNDS,
                                       episodeLimit=play_experience.EPISODE_LIMIT, carried=experience_seed is not None)
-    config = play_contract.read(folder / "config.json")
     game = {name: hashlib.sha256((folder / name).read_bytes()).hexdigest()
             for name in config["sources"] if name.startswith("../")}
     before = None
@@ -666,6 +685,8 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
             turn = (choice.act(request, history) if choice else
                     decide(models[role], seat_rules(role), trial, {k: v for k, v in request.items() if k != "criteria"},
                            history, image, experience=memory, manual_mode=bool(manual) or seats_spec is not None))
+            if persona_choice and request["event"] in strategic:
+                turn["confidence"] = None
             if vocabulary:
                 turn["decisionInput"], turn["candidateMap"] = play_contract.encode(vocabulary, turn)
         if seats_spec is not None:
@@ -762,10 +783,17 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                         return score(seat_rules(role), strategy, request)
                     return wrapped
 
+                def strategic_score(rules, strategy, request):
+                    if persona_choice:
+                        role = request["role"]
+                        memory = experiences[role].snapshot() if role in experiences else None
+                        return persona_scores(models[role], rules, seat(trial, role)["motive"], request, memory)
+                    return play_choice.classify(args.port, rules, strategy, request)
+
                 choice = play_choice.ChoiceRuntime(choice_port, rules, args.clock == "realtime", plan, seat_aware(base_scorer), warmup=warmup,
                                                    strategic=() if args.intent_memory else strategic,
                                                    intent_events=strategic if args.intent_memory else (),
-                                                   upper=seat_aware(partial(play_choice.classify, args.port)), prepare=prepare, accept=accept, **losses)
+                                                   upper=seat_aware(strategic_score), prepare=prepare, accept=accept, **losses)
                 if args.prewarm_decider:
                     choice.warmup_lead = 0.25
                 playing.callback(choice.close)

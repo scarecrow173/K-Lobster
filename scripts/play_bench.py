@@ -9,11 +9,12 @@ from collections import Counter, defaultdict
 from contextlib import closing
 from pathlib import Path
 
+import play_agent
 import play_choice
 import play_contract
 import play_decider
 import play_nanojev
-from play_agent import INTENT_PROMPT, LocalModel, obj, plan_intent, validate
+from play_agent import INTENT_PROMPT, LocalModel, obj, persona_scores, plan_intent, validate
 
 
 MODES = ("bench-doctor", "evaluate-harness", "bench", "compare")
@@ -450,13 +451,14 @@ def run(folder, spec, cases, args):
     planner = None
     probe = args.intent_probe
     definition = plans = checks = None
-    if args.split_decisions or args.intent_memory or probe or args.sample == "strategic":
+    persona_choice = getattr(args, "persona_choice", False)
+    if persona_choice or args.split_decisions or args.intent_memory or probe or args.sample == "strategic":
         strategic = play_contract.strategic_events(folder, play_contract.read(folder / "config.json")["roles"])
         check(any(c["request"]["event"] in strategic for c in cases), "no strategic benchmark cases")
     if probe:
         definition = intent_spec(folder, cases, strategic)
         check(probe not in ("effects", "combined") or "effects" in definition, "missing intent effects")
-    if args.split_decisions or args.intent_memory or probe == "generated":
+    if persona_choice or args.split_decisions or args.intent_memory or probe == "generated":
         local = LocalModel(args.port, "local")
         upper_model = local.describe()
         rules = (folder / "agent.txt").read_text(encoding="utf-8")
@@ -464,7 +466,10 @@ def run(folder, spec, cases, args):
         planner = local
     if probe == "generated":
         plans, checks = preferences(cases, strategic, definition, local, rules)
-    if args.split_decisions:
+    if persona_choice:
+        def upper(rules, strategy, request):
+            return persona_scores(local, rules, strategy["objective"], request)
+    elif args.split_decisions:
         def upper(rules, strategy, request):
             return play_choice.classify(args.port, rules, strategy, request)
     if args.factor:
@@ -487,9 +492,9 @@ def run(folder, spec, cases, args):
                            strategic=strategic, upper=upper, rules=rules, sample=args.sample, seed=args.draw_seed,
                            planner=planner, probe=probe, spec=definition, plans=plans)
     code = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in map(Path, (__file__, play_nanojev.__file__, play_decider.__file__, play_choice.__file__))}
+            for p in map(Path, (__file__, play_agent.__file__, play_nanojev.__file__, play_decider.__file__, play_choice.__file__))}
     return dict(version=1, protocol=protocol, hashes=hashes, code=code,
-                intentMemory=args.intent_memory, intentProbe=probe, intentChecks=checks,
+                personaChoice=persona_choice, intentMemory=args.intent_memory, intentProbe=probe, intentChecks=checks,
                 intentSpecHash=digest([definition, strategic]) if probe else None,
                 intentPromptHash=digest(PREFERENCE_PROMPT) if plans else digest(INTENT_PROMPT) if planner else None,
                 experimentName=args.experiment, experiment=policy, orderSeed=args.order_seed,
@@ -516,6 +521,7 @@ def main(argv):
         variant.add_argument("--aliases", action="store_true")
         variant.add_argument("--reference", choices=REFERENCES)
         variant.add_argument("--factor")
+        variant.add_argument("--persona-choice", action="store_true")
         variant.add_argument("--split-decisions", action="store_true")
         variant.add_argument("--intent-memory", action="store_true")
         variant.add_argument("--intent-probe", choices=CONTROLS + ("generated",))
