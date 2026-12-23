@@ -10,7 +10,7 @@ Roblox で遊びのアイデアを試し、手応えのあるものをゲーム�
 
 ゲーム同士で共通の処理は共有ライブラリにまとめています。たとえば [Sandbox の Rojo プロジェクト](games/sandbox/default.project.json) は [CoreUtils](packages/core-utils/src/init.luau) をプレースに組み込み、クライアントとサーバーが同じ計算を使えるようにしています。
 
-[開発方針](AGENTS.md) · [設計判断](docs/decisions/) · [タスク](mise.toml) · [検査の入口](scripts/validate.luau)
+[ドキュメント一覧](docs/README.md) · [開発方針](AGENTS.md) · [設計判断](docs/decisions/) · [タスク](mise.toml) · [検査の入口](scripts/validate.luau)
 
 ## 初めて Sandbox を開くとき（Windows）
 

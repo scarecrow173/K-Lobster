@@ -35,4 +35,4 @@
 
 - 外部ツールの画面操作は [README.md](README.md)、段階ごとの判断は [ライフサイクル](docs/lifecycle.md) に残す。
 - 遊びの狙い、手触り、絵や音の方向性はゲームごとの `games/<game>/VISION.md` に書く。
-- 重要な設計判断の理由と見送った案は [docs/decisions/](docs/decisions/) に残す。
+- 重要な設計判断の理由と見送った案は、全体に関わるものを [docs/decisions/](docs/decisions/)、ゲーム固有のものを `docs/games/<game>/decisions/` に残す。資料の配置は[ドキュメント一覧](docs/README.md)を参照。

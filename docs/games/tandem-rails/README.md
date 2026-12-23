@@ -1,0 +1,16 @@
+# Tandem Rails
+
+[ゲームのビジョン](../../../games/tandem-rails/VISION.md) · [開発段階](../../../games/tandem-rails/phase.toml) · [ゲームの実装](../../../games/tandem-rails/src/)
+
+## 遊びを検討する
+
+- [コンセプト比較](design/concepts/README.md) で各案の見せ場を読み比べ、個別の詳細企画書に進む。
+- [ゲームデザイン](design/README.md) でジャンル調査と、レール・協力・対戦の相互作用を読む。
+
+## 動かして確かめる
+
+- [観戦と操作](playtest/guides/observation.md) で Studio での参加、観戦、記録再生の手順を確認する。
+- [技術設計](architecture/playtest-execution.md) で実行経路と入力の流れを追う。
+- [プレイテスト](playtest/README.md) で過去の実験条件と結果を調べる。
+
+[ゲーム一覧](../README.md) · [共通プレイテスト基盤](../../platform/playtest/README.md)
