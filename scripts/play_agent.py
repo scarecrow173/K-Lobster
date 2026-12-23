@@ -57,7 +57,10 @@ def plan_intent(model, rules, role, motive, current=None, recent=(), experience=
     data = dict(role=role, motive=motive, current=current, recent=list(recent))
     if experience is not None:
         data['experience'] = experience
-    return model.ask(INTENT_PROMPT + rules, data, obj(intent=TEXT), 512 if experience is not None else 128)['intent']
+    prompt = INTENT_PROMPT
+    if experience and experience.get("reflection"):
+        prompt += "Apply the prior reflection only if relevant to the next tradeoff. "
+    return model.ask(prompt + rules, data, obj(intent=TEXT), 512 if experience is not None else 128)['intent']
 
 
 class LocalModel:
@@ -635,6 +638,7 @@ def run_session(args, folder, trial, out, exchange, stack, experience_round=1, e
                   "Do not give tactical instructions or name any button or action. "
                   "A separate model handles execution. Return JSON objective and priorities.\n" + seat_rules(role))
         if role in experiences:
+            prompt += "\nUse the last reflection to adapt priorities when the same situation recurs."
             data['experience'] = (submitted_snapshots[role] if role in submitted_snapshots
                                   else experiences[role].snapshot())
         result = models[role].ask(prompt, data, obj(objective=TEXT, priorities=TEXT), 256)

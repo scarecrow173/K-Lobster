@@ -154,13 +154,49 @@ class SeatExperience:
         view = copy.deepcopy(turn.get("view", {}))
         episode = dict(role=turn["role"], event=turn["event"], action=turn["action"],
                        at=view.get("elapsed"), lives=view.get("lives"), view=view)
+        if turn.get("missedDeadline"):
+            episode["missedDeadline"] = True
         if turn.get("intent"):
             episode["intent"] = turn["intent"]
         self.episodes.append(episode)
         del self.episodes[:-self.episode_limit]
 
+    def reflect_on_loss(self, outcome):
+        losses = []
+        following = outcome["lives"]
+        for episode in reversed(self.episodes):
+            if episode["event"] == "outcome":
+                break
+            lives = episode.get("lives")
+            if type(lives) is int and lives > following:
+                losses.append(dict(turn=episode, laterLives=following))
+            if type(lives) is int:
+                following = lives
+        if not losses:
+            return
+        losses.reverse()
+        priorities = ["protect remaining lives", "coordinate earlier", "allow more reaction time",
+                      "pursue rewards", "keep current priorities"]
+        prompt = ("These observations preceded life losses. They do not establish a cause. "
+                  "Select a 1-based observation index and a priority to try next round consistent with "
+                  "your motive. A missedDeadline is not voluntary. Keep your priorities if uncertain.\n"
+                  + self.rules)
+        schema = obj(turn=dict(type="integer", minimum=1, maximum=len(losses)),
+                     priority=dict(type="string", enum=priorities))
+        answer = self.model.ask(prompt, dict(player=self.player, losses=losses), schema, 96)
+        loss = losses[answer["turn"] - 1]
+        turn = loss["turn"]
+        status = "deadline missed" if turn.get("missedDeadline") else turn["action"]
+        self.state["reflection"] = (f"At {turn['at']}s, {turn['event']}: {status}. "
+                                    f"Lives {turn['lives']} to {loss['laterLives']}. Cause uncertain. "
+                                    f"Next priority to test: {answer['priority']}.")
+
     def finish(self, outcome):
         data = dict(player=self.player, memory=self.snapshot(), outcome=copy.deepcopy(outcome))
+        # The final loss has no following decision to trigger prepare().
+        if outcome.get("clear") is False and outcome.get("lives") == 0:
+            self.reflect_on_loss(outcome)
+            data = dict(data, memory=self.snapshot())
         return self.model.ask(RETRY_PROMPT + self.rules, data, RETRY_SCHEMA, 192)
 
     def carried(self, outcome, decision):

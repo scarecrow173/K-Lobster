@@ -84,16 +84,32 @@ class ExperienceTest(unittest.TestCase):
                          variant="Hybrid", offset=0)
             play_agent.write(root / "identity.json", dict(identity=dict(trial=trial)))
             play_agent.write(root / "metrics.json", dict(clear=False, lives=0, elapsed=9))
-            row = dict(role="Front", event="track", action="Wait", view=dict(elapsed=1, lives=2))
+            row = dict(role="Front", event="track", action="Wait", actions=["Wait","PingLeft"], view=dict(elapsed=1, lives=2))
             path = root / "Front.jsonl"
             path.write_text(json.dumps(row))
-            model = SimpleNamespace(ask=lambda *a: dict(intent="finish", choice="retry"))
+            model = SimpleNamespace(ask=lambda *a: dict(intent="finish", choice="retry", turn=1, priority="coordinate earlier"))
             fresh, retry = play_failure_probe.pairs(root, "Front", model, "")
+            self.assertEqual("", fresh[2]["reflection"])
+            self.assertIn("track: Wait. Lives 2 to 0. Cause uncertain. Next priority to test: coordinate earlier.", retry[2]["reflection"])
             self.assertEqual([], fresh[2]["episodes"])
             self.assertEqual(["track", "outcome"], [e["event"] for e in retry[2]["episodes"]])
             path.write_text(json.dumps(dict(row, role="Rear")))
             with self.assertRaises(ValueError):
                 list(play_failure_probe.pairs(root, "Front", model, ""))
+
+    def test_terminal_loss_uses_only_own_current_round_loss_intervals(self):
+        model = FakeModel()
+        memory = play_experience.SeatExperience(model, "", player("Front"))
+        memory.episodes = [{"event": "outcome"}]
+        for at, lives in [(1, 2), (2, 2), (3, 1)]:
+            memory.record(dict(role="Front", event="track", action="Wait", missedDeadline=at == 2,
+                               view=dict(elapsed=at, lives=lives)))
+        memory.finish(dict(clear=False, lives=0))
+        losses = model.calls[0]["data"]["losses"]
+        self.assertEqual([2, 3], [row["turn"]["at"] for row in losses])
+        self.assertIn("deadline missed", model.calls[1]["data"]["memory"]["reflection"])
+        memory.finish(dict(clear=True, lives=1))
+        self.assertEqual(3, len(model.calls))
 
     def test_gate_requires_opt_in_data_decisions_and_no_resume_layers(self):
         args = self.agent_args()
