@@ -4,6 +4,7 @@
 # ///
 """Run the same two-seat chart through the CLI adapter, the Lune driver and replay."""
 import json
+import runpy
 import tempfile
 import unittest
 from contextlib import asynccontextmanager
@@ -109,6 +110,56 @@ class RhythmTest(unittest.TestCase):
         for role in ("Front", "Rear"):
             self.assertEqual(counts[role], sum(row["seat"] == role for row in result["acceptedInputs"]))
         self.assertNotIn("cue", trial["players"]["Front"])
+
+    def test_compare_requires_matched_trials_and_valid_decision_logs(self):
+        report = runpy.run_path(str(FOLDER / "compare_rhythm.py"))
+        compare = report["comparison"]
+        def assemble(mode):
+            args, _, trial, adapter = setup(mode, AGENT)
+            trial["controllers"] = args.session_config.controllers
+            driver = adapter.session_transport(args, trial)
+            driver.validate(trial)
+            folder = self.root / mode
+            folder.mkdir()
+            def decide(request):
+                with (folder / (request["role"] + ".jsonl")).open("a") as stream:
+                    print(json.dumps(dict(request, action="Steady", missedDeadline=False)), file=stream)
+                return "Steady"
+            result = driver(None, trial, decide)
+            result.update(dropped=0)
+            identity = dict(trial=trial, clock="realtime", driver="rhythm-studio", protocol="same")
+            session = dict(runtime="studio", seats=AGENT["seats"])
+            playtest.save(folder / "session.json", session)
+            playtest.save(folder / "identity.json", dict(identity=identity, game={"chart":"same"}))
+            playtest.save(folder / "result.json", result)
+            return folder
+        one, two = assemble("G-1"), assemble("G-2")
+        text = report["render"](compare(two, one))
+        self.assertIn("G-1 | G-2", text)
+        self.assertIn("長押し完遂率 | — |", text)
+        self.assertIn("最長無入力時間", text)
+        self.assertIn("同期失敗", text)
+        with self.assertRaisesRegex(ValueError, "identical"):
+            compare(one, one)
+        for file, key, new, message in (
+                ("identity.json", "game", {"chart":"different"}, "identical"),
+                ("result.json", "dropped", 1, "rejected cues"),
+                ("result.json", "scoreRate", 0, "score")):
+            path = two / file
+            old = playtest.read(path)
+            playtest.save(path, dict(old, **{key:new}))
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, message):
+                compare(one, two)
+            playtest.save(path, old)
+        path = two / "Front.jsonl"
+        turns = path.read_text().splitlines()
+        turns[-1] = json.dumps(dict(json.loads(turns[-1]), missedDeadline=True))
+        path.write_text("\n".join(turns))
+        with self.assertRaisesRegex(ValueError, "deadline"):
+            compare(one, two)
+        path.write_text("\n".join(turns[:-1]))
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            compare(one, two)
 
     def test_studio_uses_one_client_and_routes_only_agent_focus_over_the_bridge(self):
         spec = dict(runtime="studio", clock="realtime", seats={"Front": {"controller": "agent"},
