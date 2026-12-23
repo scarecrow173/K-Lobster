@@ -214,6 +214,6 @@ regular 系 = 0.36-0.40秒、expert 系 = 0.22-0.26秒。詳細は各 `games/tan
 - **自動所見**: 各実行の `feedback.md` はログからの自動生成（計16実行×216件）。
   **Worker や人間の感想は0件。本書の所見は測定値の解釈であり、プレイヤーの声ではない。**
 - **限界**: CPU ポリシーは固定ルールで、人間の判断・疲労・学習を再現しない。
-  人間への外挿の根拠はない（[agentic-playtest-v1](agentic-playtest-v1.md) の方針に同じ）。
+  人間への外挿の根拠はない（[agentic-playtest-v1](platform/playtest/reports/agentic-playtest-v1.md) の方針に同じ）。
   反応時間はペルソナ3値+オフセットのみで、分布の分散は測っていない。乱数要素はなく
   同一条件は完全に決定的で、再測定は同じ値を返す。
