@@ -37,7 +37,7 @@ local function check()
 	local function sample(beat: number, reduced: boolean)
 		local t = clock.time(beat)
 		rail.draw(t, rail.course.distance(t), reduced)
-		draw(rail.ride, rail.at, reduced)
+		draw(rail.ride.motion, rail.at, reduced)
 		local eye = chase(base, rail.ride, 1.7, reduced).Position
 		for i = 0, math.ceil(horizon * 2) do
 			local plane = rail.at(math.min(i / 2, horizon))
@@ -59,7 +59,7 @@ local function check()
 		end
 		for _, part in wind do
 			if part.Transparency < 1 then
-				assert(not reduced and rail.ride.pitch < 0, "speed streaks outside a descent")
+				assert(not reduced and rail.ride.motion.pitch < 0, "speed streaks outside a descent")
 				if clock.section(t).id == "Drop" then
 					dives += 1
 				end

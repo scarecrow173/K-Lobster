@@ -95,7 +95,8 @@ return function(
 		local size = camera.ViewportSize
 		local aspect = size.X / math.max(size.Y, 1)
 		if rail.ride then
-			camera.CFrame, camera.FieldOfView = chase(origin, rail.ride, aspect, GuiService.ReducedMotionEnabled)
+			camera.CFrame, camera.FieldOfView, camera.Focus =
+				chase(origin, rail.ride, aspect, GuiService.ReducedMotionEnabled)
 		else
 			camera.FieldOfView = math.deg(2 * math.atan(math.tan(math.rad(22)) * math.max(1, 1.1 / aspect)))
 		end
@@ -112,17 +113,17 @@ return function(
 	local warm = grade.TintColor
 	local sky = Color3.fromHex("e2f2ff")
 	local dawn = Color3.fromHex("ffeddb")
-	local function draw(song: number)
+	local function draw(song: number, burstAt: number?)
 		local distance = if port.preview
 			then 0
 			else rail.course.distance(math.clamp(song, -Rhythm.countIn, music.duration)) - rail.course.distance(
 				-Rhythm.countIn
 			)
 		local reduced = GuiService.ReducedMotionEnabled
-		local pitch = rail.draw(song, distance, reduced)
+		local pitch = rail.draw(song, distance, reduced, burstAt)
 		if rail.ride then
 			frame()
-			scenery(rail.ride, rail.at, reduced)
+			scenery(rail.ride.motion, rail.at, reduced)
 		elseif not reduced then
 			scenery(distance)
 		end
@@ -136,7 +137,7 @@ return function(
 				else warm
 			grade.TintColor = previousTint:Lerp(tint, math.clamp((song - section.seconds) / 0.65, 0, 1))
 		end
-		return pitch, if rail.ride then rail.ride.turn else 0
+		return pitch, if rail.ride and not reduced then rail.ride.motion.turn else 0
 	end
 	return {
 		scene = scene,

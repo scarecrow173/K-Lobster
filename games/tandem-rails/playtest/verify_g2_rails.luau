@@ -92,6 +92,38 @@ local function checkProjection()
 	return { minGapPct = minimum * 100, narrow = low, wide = high }
 end
 
+-- Exercise the optical effects independently of input timing. Include a seek
+-- so stale inertia cannot survive a replay or a change of motion preference.
+local function checkLens()
+	local clock = Transport("g2")
+	local route = path(clock)
+	local chase = require(client.G2Preview.Chase)
+	local origin = CFrame.new()
+	local line = CFrame.new(0, 0, -17)
+	local minLag, maxLag = 0, 0
+	local aimedLeft, aimedRight = false, false
+	for i = 0, 41 * 60 do
+		route.update(i / 60, line, false)
+		local rig = route.ride
+		local _, _, target = chase(origin, rig, 1.7, false)
+		if math.abs(rig.ahead.X) > 0.25 then
+			assert(target.X * rig.ahead.X > 0 and math.abs(target.X) < 2.2, "camera turned away from future rail")
+			aimedLeft = aimedLeft or target.X < 0
+			aimedRight = aimedRight or target.X > 0
+		end
+		minLag, maxLag = math.min(minLag, rig.lag), math.max(maxLag, rig.lag)
+		assert(math.abs(rig.lag) <= 2.2, "camera exceeded travel")
+	end
+	assert(aimedLeft and aimedRight and minLag < -0.5 and maxLag > 1.25, "missing anticipation or camera inertia")
+	route.update(0, line, false)
+	assert(route.ride.lag == 0, "inertia leaked through a seek")
+	local _, normal = chase(origin, route.ride, 1.7, false)
+	route.update(0, line, false, -0.18)
+	local _, wide = chase(origin, route.ride, 1.7, false)
+	assert(wide > normal and route.at(0) == line, "burst must only change presentation")
+	return { pullBack = maxLag, approach = minLag, burstFov = wide }
+end
+
 local function verify(song: string?)
 	local clock = Transport(song)
 	local notes = chart.make("G-2", song)
@@ -253,4 +285,5 @@ return game:GetService("HttpService"):JSONEncode({
 	paws = verify("g2"),
 	minAngleRad = checkSight(),
 	projection = checkProjection(),
+	lens = checkLens(),
 })

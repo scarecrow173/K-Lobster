@@ -5,6 +5,8 @@ local shared = game:GetService("ReplicatedStorage").Shared
 local Transport = require(shared.RhythmTransport)
 local Course = require(shared.RhythmCourse)
 local Rhythm = require(shared.Rhythm)
+local Motion = require(shared.RhythmMotion)
+local Spring = require(game:GetService("ReplicatedStorage").Packages.FractalitySpring)
 local cf, angles, v = CFrame.new, CFrame.Angles, Vector3.new
 local horizon = Rhythm.horizon
 
@@ -17,31 +19,11 @@ local function path(clock: Transport.Clock)
 	local course = Course(clock)
 	local beat, anchor, toLocal = 0, cf(), cf()
 	local x0, y0, z0 = 0, 0, 0
-	local ride = { beat = 0, pitch = 0, yaw = 0, height = 0, climb = 0, dive = 0, turn = 0, crest = 0 }
+	local sample = Motion(clock, course)
+	local ride = { motion = sample(0), ahead = Vector3.zero, lag = 0 }
 	local reduced = false
-	local function turn(t: number)
-		local _, _, _, _, before = course.point(t - 1.5)
-		local _, _, _, _, after = course.point(t + 1.5)
-		return math.clamp((after - before) / math.rad(21), -1, 1)
-	end
-	local function update(seconds: number, line: CFrame, still: boolean?)
-		beat = clock.at(seconds)
-		ride.beat = beat
-		anchor, reduced = line, still == true
-		local z, y, pitch, x, yaw = course.point(beat)
-		x0, y0, z0 = x, y, z
-		toLocal = (angles(0, -yaw, 0) * angles(pitch, 0, 0)):Inverse()
-		ride.pitch, ride.yaw, ride.height = pitch, yaw, y
-		ride.turn = if reduced then 0 else turn(beat + 0.5)
-		ride.climb = smooth(pitch / math.rad(32))
-		ride.dive = smooth(-pitch / math.rad(43))
-		-- Look over a steep crest just before the change of tempo. This is
-		-- independent of frame duration and survives a seek or a replay.
-		local _, _, nextGrade = course.point(beat + 4)
-		local _, _, previousGrade = course.point(beat - 4)
-		ride.crest = smooth((previousGrade - nextGrade - math.rad(22)) / math.rad(30))
-		return beat, pitch
-	end
+	local spring = Spring.new(1, 2, 0, 0)
+	local previous: number? = nil
 	local function position(s: number)
 		if s <= 0 then
 			return v(0, 0, -s * course.studsPerBeat)
@@ -54,7 +36,7 @@ local function path(clock: Transport.Clock)
 		-- Restore the silhouettes of the hills beyond the last readable cue.
 		local bend = 0.31 + 0.69 * smooth((s - 3.7) / 7.5)
 		local relief = 0.025 + 0.82 * smooth((s - horizon) / 7)
-		local pitch = if reduced then 0.08 else 0.075 - 0.055 * ride.climb + 0.03 * ride.dive
+		local pitch = if reduced then 0.08 else 0.075 - 0.055 * ride.motion.climb + 0.03 * ride.motion.dive
 		-- Keep some of the world-space drop in the distance so the pull-out
 		-- can be seen below the crest before the cart itself pitches over.
 		local plunge = math.min(y - y0, 0) * 0.24 * smooth((s - horizon) / 7)
@@ -63,13 +45,31 @@ local function path(clock: Transport.Clock)
 		local fall = pitch * (depth - 11 * (1 - math.exp(-2 * s)))
 		return v(p.X * bend, rise / (1 + math.abs(rise) / limit) - fall, -depth + (depth + p.Z) * bend * 0.85)
 	end
+	local function update(seconds: number, line: CFrame, still: boolean?, burstAt: number?)
+		local m = sample(seconds, burstAt)
+		ride.motion = m
+		beat, anchor, reduced = m.beat, line, still == true
+		x0, y0, z0 = m.x, m.height, m.z
+		toLocal = (angles(0, -m.yaw, 0) * angles(m.pitch, 0, 0)):Inverse()
+		ride.ahead = position(m.lookBeats)
+		local dt = if previous then seconds - previous else 0
+		previous = seconds
+		if dt < 0 or dt > 0.5 or (reduced and ride.lag ~= 0) then
+			spring = Spring.new(1, 2, 0, 0)
+			ride.lag = 0
+		elseif not reduced and dt > 0 then
+			spring:setGoal(math.clamp(m.acceleration / 18, -2.2, 2.2))
+			ride.lag = spring:step(dt)
+		end
+		return beat, m.pitch
+	end
 	local function at(s: number): CFrame
 		if s <= 0 then
 			return anchor * cf(0, 0, -s * course.studsPerBeat)
 		end
 		local p = position(s)
 		local tangent = position(s + 0.025) - position(s - 0.025)
-		local bank = if reduced then 0 else -math.rad(14) * turn(beat + s) * smooth((s - horizon) / 4)
+		local bank = if reduced then 0 else -math.rad(14) * course.turn(beat + s) * smooth((s - horizon) / 4)
 		return anchor * CFrame.lookAt(p, p + tangent) * angles(0, 0, bank)
 	end
 	return { course = course, update = update, at = at, ride = ride }

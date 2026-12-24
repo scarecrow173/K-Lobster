@@ -138,12 +138,12 @@ return function(scene: Instance, origin: CFrame, notes: { Chart.Note }, clock: T
 	local function at(offset: number)
 		return if coaster then coaster.at(offset) else surface * cf(0, 0, signs.judgment - offset * scale)
 	end
-	local function draw(song: number, distance: number, reduced: boolean)
+	local function draw(song: number, distance: number, reduced: boolean, burstAt: number?)
 		local pitch = 0
 		if slide then
 			slide(distance)
 		elseif coaster then
-			pitch = coaster.draw(song, surface * cf(0, 0, signs.judgment), reduced)
+			pitch = coaster.draw(song, surface * cf(0, 0, signs.judgment), reduced, burstAt)
 		end
 		local frame = chart.sample(song)
 		local beat = clock.at(song)

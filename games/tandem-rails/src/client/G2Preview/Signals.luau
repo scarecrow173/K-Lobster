@@ -3,7 +3,7 @@
 -- remain independent of the ornamentation along the outside of the rails.
 local shared = game:GetService("ReplicatedStorage").Shared
 local Transport = require(shared.RhythmTransport)
-local Path = require(script.Parent.Parent.RhythmPath)
+local Motion = require(shared.RhythmMotion)
 local parts = require(script.Parent.Parts)
 local cf, v = CFrame.new, Vector3.new
 local metal, neon, wood = Enum.Material.Metal, Enum.Material.Neon, Enum.Material.Wood
@@ -65,7 +65,7 @@ local function wind(parent: Instance, edge: number)
 		end
 	end
 	local active = false
-	return function(ride: Path.Ride, reduced: boolean, at: (number) -> CFrame)
+	return function(ride: Motion.State, reduced: boolean, at: (number) -> CFrame)
 		local push = if reduced then 0 else math.max(0, (ride.dive - 0.35) / 0.65)
 		if push == 0 and not active then
 			return
@@ -96,7 +96,7 @@ return function(parent: Instance, edge: number, clock: Transport.Clock)
 			end
 		end
 	end
-	return function(ride: Path.Ride, at: (number) -> CFrame, reduced: boolean)
+	return function(ride: Motion.State, at: (number) -> CFrame, reduced: boolean)
 		local beat = ride.beat
 		local start = math.floor((beat + 2) / 2)
 		for n = start, start + #lamps - 1 do

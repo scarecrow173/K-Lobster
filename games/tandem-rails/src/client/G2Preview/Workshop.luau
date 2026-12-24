@@ -1,7 +1,7 @@
 --!strict
 -- A toy room seen from a moving rail. Props sit beside a particular bar,
 -- never beside the camera. The window and the cat give a distant horizon.
-local Path = require(script.Parent.Parent.RhythmPath)
+local Motion = require(game:GetService("ReplicatedStorage").Shared.RhythmMotion)
 local parts = require(script.Parent.Parts)
 local kitten = require(script.Parent.Kitten)
 local toys = require(script.Parent.Toys)
@@ -131,7 +131,7 @@ return function(parent: Instance, origin: CFrame)
 		cat:PivotTo(rest * recoil)
 	end
 	local still = false
-	local function draw(ride: Path.Ride, at: (number) -> CFrame, reduced: boolean)
+	local function draw(ride: Motion.State, at: (number) -> CFrame, reduced: boolean)
 		if reduced and still then
 			return
 		end
