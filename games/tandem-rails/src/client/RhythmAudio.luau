@@ -3,12 +3,20 @@ local Sound = game:GetService("SoundService")
 local Content = game:GetService("ContentProvider")
 local R = require(game:GetService("ReplicatedStorage").Shared.Rhythm)
 local Audio = {}
-export type Clip = { asset: string, impact: number, rate: number, gain: number, voices: number }
+export type Clip = { asset: string, impact: number, rate: number, gain: number, voices: number, duration: number? }
 type Voice = { player: AudioPlayer, free: number }
 
 Audio.probe = require(script.Parent.RhythmClips)
 
-function Audio.prepare(bank: { [string]: Clip })
+function Audio.prepare(clips: { [string]: Clip }, music: any?)
+	local bank = table.clone(clips)
+	local stems: { AudioPlayer } = {}
+	if music then
+		for key, layer in music.stems do
+			bank[key] =
+				{ asset = layer.asset, impact = 0, rate = 1, gain = 0.74, voices = 1, duration = layer.duration }
+		end
+	end
 	local folder = Instance.new("Folder")
 	folder.Name = "RhythmAudio"
 	folder.Parent = Sound
@@ -25,7 +33,11 @@ function Audio.prepare(bank: { [string]: Clip })
 			pools[key] = pool
 			for _ = 1, c.voices do
 				local a = Instance.new("AudioPlayer")
+				a.Name = key
 				a.Asset = c.asset
+				if music and music.stems[key] then
+					table.insert(stems, a)
+				end
 				a.PlaybackSpeed = c.rate
 				a.Volume = c.gain
 				a.Parent = folder
@@ -48,8 +60,12 @@ function Audio.prepare(bank: { [string]: Clip })
 				end
 				assert(
 					a.IsReady and a.TimeLength > bank[key].impact and math.abs(a.PlaybackSpeed - bank[key].rate) < 1e-5,
-					"unusable clip: " .. key
+					"unusable clip: " .. key .. " — check local Studio audio: " .. a.Asset
 				)
+				local expected = bank[key].duration
+				if expected then
+					assert(math.abs(a.TimeLength - expected) < 0.002, "incorrect clip duration: " .. key)
+				end
 			end
 		end
 	end
@@ -84,10 +100,37 @@ function Audio.prepare(bank: { [string]: Clip })
 		end
 		return false, "busy", hit, now
 	end
+	local samples, spread, drift, missing = 0, 0, 0, 0
+	local function measure(t: number)
+		if #stems == 0 or t < 0.2 or t > stems[1].TimeLength - 0.2 then
+			return
+		end
+		local first = stems[1].TimePosition
+		for _, a in stems do
+			if not a.IsPlaying then
+				missing += 1
+			end
+			spread = math.max(spread, math.abs(first - a.TimePosition))
+			drift = math.max(drift, math.abs(t - a.TimePosition))
+		end
+		samples += 1
+	end
 	return {
+		measure = measure,
+		report = function()
+			return {
+				samples = samples,
+				maxSpreadMs = math.round(spread * 1000),
+				maxDriftMs = math.round(drift * 1000),
+				missing = missing,
+			}
+		end,
 		start = function()
 			assert(not zero, "rhythm clock already started")
 			zero = Sound:GetMixerTime() + R.countIn + preroll + 1
+			for _, a in stems do
+				a:Play(origin())
+			end
 		end,
 		position = position,
 		schedule = schedule,
