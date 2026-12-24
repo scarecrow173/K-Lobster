@@ -2,7 +2,7 @@
 
 [共通オーディオ企画書](audio.md) · [共通仕様](README.md) · [G-2](g2-shared.md) · [G-1](g1-independent.md)
 
-本書は固定進行の比較版を記録する。次の試作では[統合企画書 v0.2.2](common-v0.2.2.html)に従い、WAV由来の音源を再生し、打撃・判定の即時音と拍同期の追加音を分ける。
+本書は固定進行の比較版を記録する。次の試作の[音源と効果音](audio.md)や[可変テンポの共通設計](../../../architecture/music-driven-course.md)とは検証条件が異なる。
 
 ## Studioで試す
 

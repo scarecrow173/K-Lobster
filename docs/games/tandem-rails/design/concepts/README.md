@@ -245,7 +245,7 @@
 
 ## G　協力リズムアクション｜二人の音が一つの打撃になる
 
-[Gの共通仕様・比較試験・猫による妨害](g-rhythm-action/README.md) · [統合企画書 v0.2.2（HTML）](g-rhythm-action/common-v0.2.2.html) · [共通オーディオ企画書](g-rhythm-action/audio.md) · [共通グラフィック企画書](g-rhythm-action/graphics.md) · [G-2の画面イメージ](figures/g2-gameplay.png)
+[Gの共通仕様・比較試験・猫による妨害](g-rhythm-action/README.md) · [音楽時間とコースの同期](../../architecture/music-driven-course.md) · [共通オーディオ企画書](g-rhythm-action/audio.md) · [共通グラフィック企画書](g-rhythm-action/graphics.md) · [G-2の画面イメージ](figures/g2-gameplay.png)
 
 ### 共通コンセプト
 

@@ -5,6 +5,7 @@
 ## 遊びを検討する
 
 - [コンセプト比較](design/concepts/README.md) で各案の見せ場を読み比べ、個別の詳細企画書に進む。
+- [音楽時間とコースの同期](architecture/music-driven-course.md) で、G-1・G-2共通の走行速度の計算式と分岐を確定する手順を確認する。
 - [G-2 グラフィック実装計画](architecture/g2-graphics-plan.md) で、参考画像を試遊できる画面にする手順と判断基準を確認する。
 - [ゲームデザイン](design/README.md) でジャンル調査と、レール・協力・対戦の相互作用を読む。
 
