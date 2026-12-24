@@ -1,0 +1,161 @@
+--!strict
+-- A toy room seen from a moving rail. Props sit beside a particular bar,
+-- never beside the camera. The window and the cat give a distant horizon.
+local Path = require(script.Parent.Parent.RhythmPath)
+local parts = require(script.Parent.Parts)
+local kitten = require(script.Parent.Kitten)
+local toys = require(script.Parent.Toys)
+local cf, v, angles = CFrame.new, Vector3.new, CFrame.Angles
+local wood = Enum.Material.Wood
+local blocks = { "df9651", "cb5751", "317e8a", "e4a443", "7e984e", "9171a2" }
+
+local function group(parent: Instance, name: string)
+	local model = Instance.new("Model")
+	model.Name = name
+	model.WorldPivot = cf()
+	model.Parent = parent
+	return model
+end
+
+-- Objects on the tabletop supply a scale reference below the viaduct.
+local function room(parent: Instance)
+	local model = group(parent, "Workbench")
+	local p = parts(model, cf())
+	for i = -18, 18 do
+		p.part("Maple", cf(i * 55, -2, -310), v(54.85, 4, 1420), if i % 2 == 0 then "ac663d" else "b66f40", wood)
+	end
+	for i = -6, 6 do
+		p.part("Mullion", cf(i * 148, 236, -530), v(13, 900, 12), "a75f38", wood)
+		local left = i * 97 + 9 * math.sin(2 * i)
+		local size = 46 + 15 * math.cos(3 * i)
+		local z = -402 + 52 * math.cos(2 * i)
+		local y = 0
+		for j = 0, (i * 7) % 4 do
+			p.part(
+				"Toy",
+				cf(left, y + size / 2, z) * angles(0, 0.24 * math.sin(i * 5 + j), 0),
+				v(size, size, size),
+				blocks[(i + j) % #blocks + 1],
+				wood
+			)
+			y += size
+			size *= 0.88
+		end
+	end
+	for _, y in { 9, 177, 345, 513 } do
+		p.part("Lintel", cf(0, y, -530), v(1900, 15, 15), "d78950", wood)
+	end
+	local upright = angles(0, 0, math.pi / 2)
+	for _, side in { -1, 1 } do
+		local row = group(model, "Desktop")
+		for i = -1, 3 do
+			local anchor = cf(side * (62 + i % 3 * 10), 0, -46 * i)
+			if i % 3 == 0 then
+				toys.plant(row, anchor, true)
+			elseif i % 3 == 1 then
+				toys.spool(row, anchor * cf(0, 7.2, 0), if side < 0 then "4865a9" else "ab434c", true)
+			else
+				toys.book(row, anchor * cf(0, 3.14, 0) * angles(0, i * 0.65, 0), "4e807c", true)
+				toys.book(row, anchor * cf(0, 9.42, 0) * angles(0, i * 0.2, 0), "c96f40", true)
+			end
+		end
+		row:ScaleTo(2.8)
+		for i = 0, 6, 2 do
+			local here = cf(side * (67 + 38 * math.sin(i * 3.7)), 1.5, 95 - 47 * i)
+			local shade = blocks[(side * i) % #blocks + 1]
+			p.disc("Button", here * upright, 3, 24, shade)
+			p.disc("ButtonRim", here * cf(0, 1.6, 0) * upright, 0.35, 19, "e2b079")
+			p.disc("ButtonFace", here * cf(0, 1.85, 0) * upright, 0.3, 17, shade)
+			for _, a in { -1, 1 } do
+				for _, b in { -1, 1 } do
+					p.disc("Eyelet", here * cf(a * 3, 2.06, b * 3) * upright, 0.3, 2.36, "633830")
+				end
+			end
+		end
+	end
+	return model
+end
+
+local function shelf(parent: Instance, index: number)
+	local deck = group(parent, "PassingToys")
+	local p = parts(deck, cf())
+	p.part("Platform", cf(0, -1.25, 0), v(35, 2.5, 38), "dd9859", wood)
+	p.part("Lip", cf(0, -3.65, 0), v(33.5, 2.3, 36), "934a34", wood)
+	for _, s in { -1, 1 } do
+		p.part("Leg", cf(12 * s, -259, 0), v(6, 512, 8), "a96438", wood)
+		p.line("Brace", v(14 * s, -4, 0), v(0, -26, 0), 2.6, "854431", wood)
+	end
+	local choice = index % 5
+	if choice == 1 then
+		toys.book(deck, cf(0, 3.14, 0) * angles(0, -0.11, 0), "254568")
+		toys.book(deck, cf(0, 9.42, 0) * angles(0, 0.08, 0), "773339")
+		toys.spool(deck, cf(3, 19.7, 2), "426190")
+	elseif choice == 2 then
+		toys.plant(deck, cf())
+		toys.block(deck, cf(-8, 5, 10) * angles(0, 0.18, 0), 10, "d09738")
+	elseif choice == 3 then
+		toys.block(deck, cf(1, 11, 0) * angles(0, 0.18, 0), 22, "dfa257")
+		toys.block(deck, cf(-3, 30, 0) * angles(0, -0.22, 0), 16, "98ad52")
+		toys.block(deck, cf(0, 44, 1) * angles(0, 0.25, 0), 12, "ce5543")
+	elseif choice == 4 then
+		toys.block(deck, cf(-4, 8, -3) * angles(0, -0.24, 0), 16, "33847e")
+		toys.spool(deck, cf(6, 7.3, 10), "bf4343")
+	else
+		toys.plant(deck, cf())
+		toys.plant(deck, cf(10, 0, -8), true)
+	end
+	return deck
+end
+
+return function(parent: Instance, origin: CFrame)
+	local bench = room(parent)
+	local flags = group(parent, "Flags")
+	toys.pennants(flags, cf())
+	local shelves = {}
+	for i = 1, 10 do
+		shelves[i] = shelf(parent, i)
+	end
+	local cat = kitten(parent, origin)
+	local rest = cat:GetPivot()
+	local plush = parts(cat, rest)
+	plush.oval("Shoulder", cf(0, -61, -15), v(118, 107, 92), "393143", Enum.Material.Fabric)
+	plush.oval("Chest", cf(-1, -59, 12), v(70, 88, 60), "ffe8c9", Enum.Material.Fabric)
+	plush.oval("Arm", cf(-43, -22, 21) * angles(-0.51, 0, 0.46), v(34, 87, 34), "383141", Enum.Material.Fabric)
+	local perch = group(parent, "Perch")
+	local base = parts(perch, cf())
+	base.part("Stool", cf(0, -251, 0), v(95, 500, 82), "905637", wood)
+	base.part("Cushion", cf(), v(106, 18, 99), "993c4a", Enum.Material.Fabric)
+	local recoil = cf()
+	local function react(delta: CFrame)
+		recoil = delta
+		cat:PivotTo(rest * recoil)
+	end
+	local function draw(ride: Path.Ride, at: (number) -> CFrame, reduced: boolean)
+		local grade = if reduced then 0 else ride.pitch
+		local height = if reduced then 65 else math.max(0, ride.height + 76)
+		local heading = if reduced then 0 else ride.yaw
+		local ground = origin
+			* cf(0, -43 - height * 0.76, 0)
+			* angles(math.min(-0.5 * grade, height * 0.0026), 0, 0)
+			* angles(0, heading * 0.42, 0)
+		bench:PivotTo(ground)
+		local distant = origin * angles(-grade * 0.56, heading * 0.18, 0)
+		flags:PivotTo(distant * cf(-24, -9 - height * 0.1, -76))
+		rest = distant * cf(97, 12 - height * 0.19, -235)
+		perch:PivotTo(cf(rest.Position) * cf(0, -100, -15))
+		cat:PivotTo(rest * recoil)
+		local beat = ride.beat
+		local start = math.floor((beat + 2) / 2)
+		for n = start, start + #shelves - 1 do
+			local offset = n * 2 - beat
+			local side = if n % 2 == 0 then -1 else 1
+			local track = at(offset)
+			local forward = track.LookVector * v(1, 0, 1)
+			local level = CFrame.lookAt(track.Position, track.Position + forward)
+			local y = -14 - math.min(80, height * 0.18) - math.max(0, offset - 9) * 11 + 7 * math.sin(n * 0.74)
+			local x = side * (40 + 5 * math.sin(n * 7.5) + math.max(0, offset - 3))
+			shelves[n % #shelves + 1]:PivotTo(level * cf(x, y, 0) * angles(0, side * 0.14, 0))
+		end
+	end
+	return draw, react
+end

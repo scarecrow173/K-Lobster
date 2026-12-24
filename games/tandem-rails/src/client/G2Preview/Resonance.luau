@@ -81,9 +81,8 @@ end
 
 -- Stagger the reflected streaks at the track edges. Wheel sparks stay short
 -- and fan back towards the camera so they cannot be read as lane markers.
-local function burst(parent: Instance, origin: CFrame, cat: Model)
+local function burst(parent: Instance, origin: CFrame, cat: (CFrame) -> ())
 	local p = parts(parent, origin)
-	local rest = cat:GetPivot()
 	local recoil = Spring.new(0.72, 3.2, 0, 0)
 	local streaks = {}
 	local sparks = {}
@@ -118,7 +117,7 @@ local function burst(parent: Instance, origin: CFrame, cat: Model)
 		end
 		recoil:setGoal(if playing and age < 0.14 then 1 else 0)
 		local lean = recoil:step(dt)
-		cat:PivotTo(rest * cf(0, 1.7 * lean, -12 * lean) * angles(-0.095 * lean, 0, 0.047 * lean))
+		cat(cf(0, 1.7 * lean, -12 * lean) * angles(-0.095 * lean, 0, 0.047 * lean))
 		if not playing then
 			for _, line in streaks do
 				line.part.Transparency = 1
@@ -141,12 +140,12 @@ local function burst(parent: Instance, origin: CFrame, cat: Model)
 		end
 		active = playing or math.abs(lean) > 0.001
 		if not active then
-			cat:PivotTo(rest)
+			cat(cf())
 		end
 	end
 end
 
-return function(scene: Instance, origin: CFrame, kitten: Model, clock: Transport.Clock)
+return function(scene: Instance, origin: CFrame, kitten: (CFrame) -> (), clock: Transport.Clock)
 	local folder = Instance.new("Folder")
 	folder.Name = "TeamEffects"
 	folder.Parent = scene

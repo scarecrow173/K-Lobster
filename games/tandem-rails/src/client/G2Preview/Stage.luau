@@ -9,10 +9,12 @@ local Rhythm = require(shared.Rhythm)
 local Transport = require(shared.RhythmTransport)
 local Chart = require(shared.RhythmChart)
 local rails = require(script.Parent.Rails)
+local chase = require(script.Parent.Chase)
 local workbench = require(script.Parent.Workbench)
+local workshop = require(script.Parent.Workshop)
 local cart = require(script.Parent.Cart)
 local riders = require(script.Parent.Riders)
-local origin = CFrame.new(0, 320, 0)
+local origin = CFrame.new(0, 720, 0)
 
 return function(
 	port: any,
@@ -26,6 +28,7 @@ return function(
 	local original = course.Parent
 	local position, focus, fov = camera.CFrame, camera.Focus, camera.FieldOfView
 	local clock, brightness = Lighting.ClockTime, Lighting.Brightness
+	local mist, clear, fog = Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd
 	local ambient, outdoor = Lighting.Ambient, Lighting.OutdoorAmbient
 	local shadows, exposure, sunlight = Lighting.GlobalShadows, Lighting.ExposureCompensation, Lighting.ColorShift_Top
 	local diffuse, specular = Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale
@@ -49,6 +52,7 @@ return function(
 		end
 		scene:Destroy()
 		Lighting.ClockTime, Lighting.Brightness = clock, brightness
+		Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = mist, clear, fog
 		Lighting.Ambient, Lighting.OutdoorAmbient = ambient, outdoor
 		Lighting.GlobalShadows, Lighting.ExposureCompensation, Lighting.ColorShift_Top = shadows, exposure, sunlight
 		Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = diffuse, specular
@@ -62,7 +66,7 @@ return function(
 	end
 
 	scene.Name = if port.preview then "G2Preview" else "G2Ride"
-	local scenery, kitten = workbench(scene, origin, music.track ~= nil)
+	local scenery, kitten = (if music.track then workshop else workbench)(scene, origin)
 	rail = rails(scene, origin, notes, music)
 	local left, right, coach = cart(scene, origin)
 	course.Parent = nil
@@ -73,6 +77,9 @@ return function(
 	Lighting.GlobalShadows, Lighting.ExposureCompensation, Lighting.ColorShift_Top =
 		true, -0.29, Color3.fromRGB(68, 36, 6)
 	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.18, 0.38
+	if music.track then
+		Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = Color3.fromHex("f4cba6"), 153, 850
+	end
 	bloom.Intensity, bloom.Size, bloom.Threshold = 0.2, 17, 1.7
 	bloom.Parent = camera
 	lens.NearIntensity, lens.FarIntensity = 0, 0.19
@@ -87,7 +94,11 @@ return function(
 	local function frame()
 		local size = camera.ViewportSize
 		local aspect = size.X / math.max(size.Y, 1)
-		camera.FieldOfView = math.deg(2 * math.atan(math.tan(math.rad(22)) * math.max(1, 1.1 / aspect)))
+		if rail.ride then
+			camera.CFrame, camera.FieldOfView = chase(origin, rail.ride, aspect, GuiService.ReducedMotionEnabled)
+		else
+			camera.FieldOfView = math.deg(2 * math.atan(math.tan(math.rad(22)) * math.max(1, 1.1 / aspect)))
+		end
 	end
 	resize = camera:GetPropertyChangedSignal("ViewportSize"):Connect(frame)
 	frame()
@@ -109,13 +120,13 @@ return function(
 			)
 		local reduced = GuiService.ReducedMotionEnabled
 		local pitch = rail.draw(song, distance, reduced)
-		if not reduced then
-			local _, height = rail.course.point(music.at(song))
-			scenery(distance, pitch, height)
+		if rail.ride then
+			frame()
+			scenery(rail.ride, rail.at, reduced)
+		elseif not reduced then
+			scenery(distance)
 		end
 		if music.track then
-			local follow = if reduced then 0 else pitch * 0.10
-			camera.CFrame = CFrame.lookAt(eye, eye + Vector3.new(0, -0.37 + follow, -1))
 			local section = music.section(song)
 			local tint = if section.key == "E" then sky elseif section.key == "F" then dawn else warm
 			local previousSection = music.section(section.seconds - 0.01)
@@ -125,7 +136,7 @@ return function(
 				else warm
 			grade.TintColor = previousTint:Lerp(tint, math.clamp((song - section.seconds) / 0.65, 0, 1))
 		end
-		return pitch
+		return pitch, if rail.ride then rail.ride.turn else 0
 	end
 	return {
 		scene = scene,

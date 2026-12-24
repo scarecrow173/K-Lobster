@@ -1,119 +1,20 @@
 --!strict
+-- The original still and the constant-tempo comparison use a straight table.
 local parts = require(script.Parent.Parts)
 local kitten = require(script.Parent.Kitten)
+local toys = require(script.Parent.Toys)
+local book, spool, plant, block, pennants = toys.book, toys.spool, toys.plant, toys.block, toys.pennants
 local cf, v, angles = CFrame.new, Vector3.new, CFrame.Angles
 local wood, cloth = Enum.Material.Wood, Enum.Material.Fabric
-local upright = angles(0, 0, math.pi / 2)
-local palette = { "cb5651", "238e89", "edac43", "5175ac", "86aa57" }
 
-local function book(parent: Instance, at: CFrame, color: string)
-	local p = parts(parent, at)
-	p.part("Pages", cf(), v(23, 5.4, 32), "e5bd85", wood)
-	for _, y in { -2.89, 2.89 } do
-		p.part("Cover", cf(0, y, 0), v(24, 0.53, 33), color, cloth)
-	end
-	for i = -2, 2 do
-		p.part("Leaves", cf(0.02, i * 0.87, 0), v(23.05, 0.08, 32.04), "bd915f")
-	end
-	p.disc("Spine", cf(-11.6, 0, 0) * angles(0, math.pi / 2, 0), 33, 6.3, color, cloth)
-	for _, side in { -1, 1 } do
-		p.part("Gilt", cf(side * 10.61, 3.17, 0), v(0.15, 0.04, 30), "cd9050")
-		p.part("Gilt", cf(0, 3.17, side * 14.95), v(21.23, 0.04, 0.15), "cd9050")
-		p.disc("Corner", cf(side * 10.61, 3.18, 14.95) * upright, 0.08, 1.08, "e4b876", wood)
-	end
-end
-
-local function spool(parent: Instance, at: CFrame, color: string)
-	local p = parts(parent, at)
-	for _, y in { -6.3, 6.3 } do
-		p.disc("Flange", cf(0, y, 0) * upright, 1.51, 12.61, "d59c60", wood)
-		p.disc("Fillet", cf(0, y * 1.12, 0) * upright, 0.25, 11.74, "fad598", wood)
-	end
-	p.disc("Winding", upright, 11.42, 10.53, color, cloth)
-	for i = -7, 7 do
-		local tilt = if i % 3 == 0 then 0.04 else -0.018
-		p.disc("Thread", cf(0, i * 0.71, 0) * angles(0, 0, tilt) * upright, 0.19, 10.64, color)
-	end
-	p.disc("Bobbin", cf(0, 7.19, 0) * upright, 0.08, 3.51, "532e23")
-end
-
--- Relief on the blocks faces the track. Keep it separate from the neon input shapes.
-local function block(parent: Instance, at: CFrame, size: number, color: string)
-	local p = parts(parent, at)
-	p.part("Block", cf(), v(size, size, size), color, wood)
-	for _, face in { 0, -math.pi / 2 } do
-		local frame = angles(0, face, 0) * cf(0, 0, size / 2)
-		p.part("Border", frame, v(size * 0.83, size * 0.83, 0.11), "e2b579", wood)
-		p.part("Inset", frame * cf(0, 0, 0.07), v(size * 0.76, size * 0.76, 0.1), color, wood)
-		if size > 12 then
-			continue
-		end
-		for i = 0, 4 do
-			local petal = frame * angles(0, 0, i * math.pi * 0.4) * cf(0, size * 0.155, 0.135)
-			p.oval("Petal", petal, v(size * 0.2, size * 0.25, 0.11), "f4ce87")
-		end
-		p.oval("Pollen", frame * cf(0, 0, 0.19), v(size * 0.22, size * 0.22, 0.14), "c97d47")
-	end
-end
-
-local function pennants(parent: Instance, origin: CFrame)
-	local p = parts(parent, origin)
-	local function knot(i: number)
-		return v(-93 + 8.5 * i, 16 + (i - 5) ^ 2 * 0.47, -109 - 4 * i)
-	end
-	for i = 1, 11 do
-		local a, b = knot(i - 1), knot(i)
-		p.line("String", a, b, 0.23, "a67948")
-		local mid = (a + b) * 0.5
-		local frame = cf(mid) * angles(0, 0.42, 0.3 * (i - 5) / 4)
-		for _, s in { -1, 1 } do
-			local axis = angles(0, math.pi / 2, 0) * angles(0, if s == 1 then math.pi else 0, math.pi)
-			p.part(
-				"Bunting",
-				frame * cf(s * 1.64, -3.33, 0) * axis,
-				v(0.27, 6.73, 3.34),
-				palette[i % 5 + 1],
-				cloth,
-				Enum.PartType.Wedge
-			)
-		end
-	end
-end
-
-local function plant(parent: Instance, at: CFrame)
-	local p = parts(parent, at)
-	p.disc("Pot", cf(0, 5, 0) * upright, 10, 15, "bc6949")
-	p.disc("Lip", cf(0, 10, 0) * upright, 2.6, 17, "eb975f")
-	p.disc("Soil", cf(0, 11, 0) * upright, 0.81, 14, "633830")
-	local leaves = { "477453", "79a54e", "58835a", "adc65e" }
-	for i = 1, 13 do
-		local f = angles(0, i * 2.4, 0) * cf(0, 10, 0) * angles(0, 0, 0.22 + 0.09 * i) * cf(0, 10, 0)
-		p.oval("Leaf", f, v(6.81, 23, 0.87), leaves[i % 4 + 1])
-		p.oval("Vein", f * cf(0, -0.85, 0.4), v(0.28, 17, 0.16), "96ac51")
-	end
-end
-
-return function(parent: Instance, origin: CFrame, valley: boolean)
+return function(parent: Instance, origin: CFrame)
 	local bench = Instance.new("Model")
 	bench.WorldPivot = origin
 	bench.Name = "Workbench"
 	bench.Parent = parent
 	local p = parts(bench, origin)
 	for i = -7, 7 do
-		if valley and math.abs(i) <= 1 then
-			continue
-		end
 		p.part("Table", cf(22 * i, -15, -72), v(21.93, 2.43, 251), if i % 2 == 0 then "ad693b" else "bc7644", wood)
-	end
-	if valley then
-		-- The rails cross an open drawer. Keep a solid wooden well under
-		-- the descent and leave a lip on either side for the passing toys.
-		p.part("DrawerFloor", cf(0, -40, -156), v(68, 2.5, 454), "7d4933", wood)
-		for _, side in { -1, 1 } do
-			p.part("DrawerWall", cf(side * 24.5, -27, -82), v(16.94, 26, 296), "8d5035", wood)
-			p.part("Ledge", cf(side * 24.5, -15, -72), v(16.94, 2.43, 251), "bc7644", wood)
-			p.part("Lipping", cf(side * 16.36, -13.72, -72), v(0.68, 0.42, 251), "e6a75c", wood)
-		end
 	end
 	for i = 0, 4 do
 		p.part("Frame", cf(-106, 19, 4 - 57 * i), v(6, 80, 5), "a36037", wood)
@@ -156,22 +57,15 @@ return function(parent: Instance, origin: CFrame, valley: boolean)
 	plant(bench, origin * cf(46, -13.8, -44))
 	plant(bench, origin * cf(-42, -13.8, -10))
 	pennants(parent, origin)
-	local cat = kitten(parent, if valley then origin * cf(0, 4.3, -10) else origin)
-	local lastPose = origin
-	return function(distance: number, pitch: number, height: number)
-		-- The table recedes as we climb; stationary toys and passing rows
-		-- share one support plane. Keep the kitten outside this transform.
-		local pose = origin * cf(0, -math.max(0, height) * 0.20, 0) * angles(-pitch * 0.46, 0, 0)
-		if pose ~= lastPose then
-			bench:PivotTo(pose)
-			lastPose = pose
-		end
+	local cat = kitten(parent, origin)
+	local rest = cat:GetPivot()
+	return function(distance: number)
 		for _, layer in layers do
 			local z = (layer.z + distance - 32) % 144 - 112
-			-- Bring the next row in from below the table, behind the other scenery.
 			local y = math.min(0, (z + 78)) * 0.92
-			layer.model:PivotTo(pose * cf(0, y, z - layer.z))
+			layer.model:PivotTo(origin * cf(0, y, z - layer.z))
 		end
-	end,
-		cat
+	end, function(delta: CFrame)
+		cat:PivotTo(rest * delta)
+	end
 end

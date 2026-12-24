@@ -54,7 +54,7 @@ return function(origin: CFrame, coach: Cart.Coach, riders: { Model }, receivers:
 	local strike = Spring.new(0.65, 8, 0, 0)
 	local positions = { origin:ToObjectSpace(riders[1]:GetPivot()), origin:ToObjectSpace(riders[2]:GetPivot()) }
 	local last: number? = nil
-	return function(t: number, visual: number, state: Feedback.State, pitch: number)
+	return function(t: number, visual: number, state: Feedback.State, pitch: number, turn: number)
 		local dt = if last then math.max(0, visual - last) else 0
 		last = visual
 		local scale = if GuiService.ReducedMotionEnabled then 0.22 else 1
@@ -65,7 +65,7 @@ return function(origin: CFrame, coach: Cart.Coach, riders: { Model }, receivers:
 		lean:setGoal(steer * direction)
 		strike:setGoal(hit)
 		local tilt, bounce = lean:step(dt) * scale, strike:step(dt) * scale
-		local pose = origin * angles(pitch * 0.2 * scale, 0, -tilt * 0.062)
+		local pose = origin * angles(pitch * 0.19 * scale, -0.045 * turn, -tilt * 0.062 - 0.075 * turn)
 		coach.body:PivotTo(pose)
 		for side, ear in coach.ears do
 			local active = math.max(0, side * tilt)

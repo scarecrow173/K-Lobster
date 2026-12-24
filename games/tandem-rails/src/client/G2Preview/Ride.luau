@@ -42,8 +42,8 @@ return function(
 	end
 	local function draw(t: number, visual: number)
 		state.step(t)
-		local pitch = stage.draw(visual)
-		move(t, visual, state, pitch)
+		local pitch, turn = stage.draw(visual)
+		move(t, visual, state, pitch, turn)
 		cooperate(t, state)
 		overlay.draw(t, state)
 	end
