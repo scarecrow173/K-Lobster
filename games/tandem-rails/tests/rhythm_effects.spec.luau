@@ -37,6 +37,51 @@ return function(test: (string, () -> ()) -> ())
 		assert(Effects.reply(clock, "link", 126, 27.7) == 28.16, "expected an accent on the crest")
 		assert(Effects.reply(clock, "burst", 446, 89.26) == clock.duration, "expected a closing downbeat")
 	end)
+	test("rolling audio follows each score and the lift lands on its authored quarters", function()
+		for _, song in { "g1", "g2", "common" } do
+			local clock = transport(song)
+			local bank = Effects.bank(clock.track)
+			local gains, rates, sampled = {}, {}, {}
+			local count, now = 0, -R.countIn
+			local audio = {
+				mix = function(key: string, gain: number, rate: number)
+					assert(
+						bank[key].continuous and bank[key].voices == 1 and gain >= 0 and gain <= 1 and rate > 0,
+						"loop mix"
+					)
+					gains[key], rates[key] = gain, rate
+				end,
+			}
+			local fx = Effects.new(clock, audio, function(key, at, grid)
+				assert(key == "joint" and at == clock.time(32 + count) and not grid, "off-grid or duplicate lift joint")
+				local clip = bank[key]
+				local start = R.plan(now, at, clip.impact, clip.rate, grid)
+				assert(start and math.abs(at - start - 0.035) < 1e-7, "joint impact is off the wooden tie")
+				count += 1
+			end)
+			for i = -32, clock.beats * 4 do
+				now = clock.time(i / 4)
+				fx.step(now)
+				-- Drawing the same instant twice must not play a second cue.
+				fx.step(now)
+				if i % 4 == 0 then
+					sampled[i / 4] =
+						{ wind = gains.wind, wheel = gains.wheel, metal = gains.flange, speed = rates.wheel }
+				end
+			end
+			assert(count == 32 and fx.stats.liftJoints == count, "incomplete chain lift")
+			assert(sampled[0].wind == 0 and sampled[clock.beats].wheel == 0, "sound outside music")
+			assert(
+				sampled[4].speed == 1 and sampled[48].speed < 1 and sampled[76].speed > 1,
+				"wheel rate must follow tempo"
+			)
+			assert(sampled[64].wheel < sampled[59].wheel and sampled[94].wheel > sampled[76].wheel, "missing pressure")
+			assert(
+				sampled[76].wind > 3 * sampled[52].wind and sampled[52].metal > sampled[2].metal,
+				"wind and turn mix"
+			)
+		end
+	end)
 	test("unquantized attacks, separate sustain voices and no reward for a dropped hold", function()
 		local clock = transport("g2")
 		local active = { false, false }

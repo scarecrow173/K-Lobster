@@ -153,7 +153,7 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 		cue("beat", clock.time(count), nil)
 	end
 	if clock.track then
-		effects = Effects.new(clock, audio, cue)
+		effects = Effects.new(clock, audio, cue, view.course)
 	end
 	hit = function(side, action, note, link)
 		view.hit(side, note, link)
@@ -210,6 +210,9 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 			beat += 1
 		end
 		session.step(t, offsets)
+		if effects then
+			effects.step(t)
+		end
 		view.draw(t, t + display / 1000, dropped + (if effects then effects.stats.busy else 0))
 		local dt = run.RenderStepped:Wait()
 		if samples then

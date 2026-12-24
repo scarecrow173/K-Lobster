@@ -3,7 +3,15 @@ local Sound = game:GetService("SoundService")
 local Content = game:GetService("ContentProvider")
 local R = require(game:GetService("ReplicatedStorage").Shared.Rhythm)
 local Audio = {}
-export type Clip = { asset: string, impact: number, rate: number, gain: number, voices: number, duration: number? }
+export type Clip = {
+	asset: string,
+	impact: number,
+	rate: number,
+	gain: number,
+	voices: number,
+	duration: number?,
+	continuous: boolean?,
+}
 type Voice = { player: AudioPlayer, free: number }
 
 Audio.probe = require(script.Parent.RhythmClips)
@@ -11,6 +19,7 @@ Audio.probe = require(script.Parent.RhythmClips)
 function Audio.prepare(clips: { [string]: Clip }, music: any?)
 	local bank = table.clone(clips)
 	local stems: { AudioPlayer } = {}
+	local running: { AudioPlayer } = {}
 	if music then
 		for key, layer in music.stems do
 			bank[key] =
@@ -39,7 +48,13 @@ function Audio.prepare(clips: { [string]: Clip }, music: any?)
 					table.insert(stems, a)
 				end
 				a.PlaybackSpeed = c.rate
-				a.Volume = c.gain
+				if c.continuous then
+					a.Looping = true
+					a.Volume = 0
+					table.insert(running, a)
+				else
+					a.Volume = c.gain
+				end
 				a.Parent = folder
 				local wire = Instance.new("Wire")
 				wire.SourceInstance = a
@@ -126,11 +141,24 @@ function Audio.prepare(clips: { [string]: Clip }, music: any?)
 		end
 		return false
 	end
+	-- Long sounds start together once. Changing the mix must never seek
+	-- or restart a loop, even when its gain reaches zero.
+	local function mix(key: string, level: number, rate: number)
+		local a = pools[key][1].player
+		a.Volume = bank[key].gain * level
+		a.PlaybackSpeed = rate
+	end
 	local spreads, drifts = {}, {}
+	local interruptions = 0
 	local missing, maximum, worstAt, longest, late = 0, 0, 0, 0, 0
 	local function measure(t: number)
 		if #stems == 0 or t < 0.2 or t > stems[1].TimeLength - 0.2 then
 			return
+		end
+		for _, a in running do
+			if not a.IsPlaying then
+				interruptions += 1
+			end
 		end
 		local first, last = math.huge, -math.huge
 		for _, a in stems do
@@ -171,11 +199,15 @@ function Audio.prepare(clips: { [string]: Clip }, music: any?)
 				longestOver30MsFrames = longest,
 				worstAt = math.round(worstAt * 1000) / 1000,
 				missing = missing,
+				missingLoops = interruptions,
 			}
 		end,
 		start = function()
 			assert(not zero, "rhythm clock already started")
 			zero = Sound:GetMixerTime() + R.countIn + preroll + 1
+			for _, a in running do
+				a:Play(origin())
+			end
 			for _, a in stems do
 				a:Play(origin())
 			end
@@ -183,6 +215,7 @@ function Audio.prepare(clips: { [string]: Clip }, music: any?)
 		position = position,
 		schedule = schedule,
 		immediate = immediate,
+		mix = mix,
 		sustain = sustain,
 		stop = function()
 			folder:Destroy()

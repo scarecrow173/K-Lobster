@@ -55,6 +55,7 @@ return function(
 		overlay.finish(result)
 	end
 	return {
+		course = stage.course,
 		loaded = loaded,
 		control = state.control,
 		hit = state.hit,
