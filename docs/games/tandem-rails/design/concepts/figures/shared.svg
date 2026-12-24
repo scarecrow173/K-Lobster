@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="360" viewBox="0 0 900 360" role="img" aria-labelledby="title desc" font-family="Yu Gothic, Meiryo, Noto Sans CJK JP, sans-serif" font-weight="bold" text-anchor="middle">
   <title id="title">G-2　入力分担型　｜　長押しに打撃を重ねる</title>
-  <desc id="desc">左とボタンを2拍、右とボタンを1拍維持し、4拍目の裏で上とボタンを相棒のタップに合わせる。</desc>
+  <desc id="desc">左を2拍、右を1拍維持し、4拍目の裏で左の単打を相棒のタップに合わせる。</desc>
   <rect x="0" y="0" width="900" height="360" rx="18" fill="#f6f8fa"/>
   <rect x="0" y="0" width="900" height="56" rx="0" fill="#163048"/>
   <text x="40" y="37" font-size="22" fill="#ffcb58">G-2</text>
@@ -33,11 +33,11 @@
   <text x="82" y="234" font-size="18" fill="#fff">打撃担当</text>
   <path d="M166 228H857" fill="none" stroke="#a3b3bf" stroke-width="2"/>
   <rect x="200" y="122" width="309" height="42" rx="5" fill="#00796f"/>
-  <text x="356" y="150" font-size="18" fill="#fff">左 ＋ ボタンを維持</text>
+  <text x="356" y="150" font-size="18" fill="#fff">左を長押し</text>
   <rect x="512" y="122" width="153" height="42" rx="5" fill="#00796f"/>
-  <text x="590" y="150" font-size="18" fill="#fff">右 ＋ ボタン</text>
+  <text x="590" y="150" font-size="18" fill="#fff">右へ切替</text>
   <rect x="709" y="122" width="74" height="42" rx="10" fill="#00796f"/>
-  <text x="746" y="150" font-size="13" fill="#fff">上＋ボタン</text>
+  <text x="746" y="150" font-size="13" fill="#fff">左を単打</text>
   <path d="M746 164V207" fill="none" stroke="#163048" stroke-width="4"/>
   <path d="M200 208l20 20 -20 20 -20 -20Z" fill="#185ca4"/>
   <path d="M278 208l20 20 -20 20 -20 -20Z" fill="#185ca4"/>
