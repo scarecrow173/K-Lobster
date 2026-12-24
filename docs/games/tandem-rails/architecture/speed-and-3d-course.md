@@ -10,6 +10,16 @@
 
 原資料「TandemRails 速度演出・立体コース設計書」v0.1 の設計提案をまとめた。画像のHUDや配置、本文の候補値は調整の出発点。試遊版の実測値とは区別する。
 
+## 試遊版への適用
+
+Studio の **9** で「猫の足音」を走ると、手前の白線から奥の坂まで一本のレールが続く。曲頭で全区間を確定し、次の三つの距離を使い分ける。
+
+- **足元から約4.35拍先まで**　打点が重ならないよう、[譜面を載せる範囲](../../../../games/tandem-rails/src/client/RhythmPath.luau)の上下の曲がりを弱める。左右の入力は橙の矢印で読み、曲がる方向とは切り離す。
+- **約1.75〜4拍先**　[カメラ](../../../../games/tandem-rails/src/client/G2Preview/Chase.luau)はここを見ながら、白線が動き過ぎないよう視線を調整する。通常の垂直画角は49°。原案の75°では白線とノーツが小さくなったため、上りでさらに絞り、急降下では広げる。BURST でも追加は最大4°に抑える。
+- **最大38拍先まで**　手前に枕木と灯り、中距離に支柱、奥に[高架の輪郭](../../../../games/tandem-rails/src/client/G2Preview/Coaster.luau)を描く。遠方は部品数を減らす。上りで見えていた右カーブの向こうが頂上になる。
+
+G-1・G-2 は[弧長表と曲線](../../../../games/tandem-rails/src/shared/RhythmCourse.luau)、[速度と荷重の計算](../../../../games/tandem-rails/src/shared/RhythmMotion.luau)、[走行音](../../../../games/tandem-rails/src/client/RhythmAudio.luau)を共有する。G-2 の3D版は車体、カメラ、背景にもこの計算を使う。G-1 の比較版は二段の2D表示。二台を追う3Dカメラ、スコアに応じた編成変更、途中で別の曲へつなぐ分岐は今後の検証対象とする。
+
 ## 1. 上りの先に、何を見せるか
 
 ![上りから頂上、急降下、谷底を経て次の旋回へ](../design/concepts/g-rhythm-action/figures/coaster-profile.svg)
