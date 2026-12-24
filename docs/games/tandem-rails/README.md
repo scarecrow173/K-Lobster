@@ -10,6 +10,7 @@
 
 ## 動かして確かめる
 
+- [G-2 の並列・縦列の画面](playtest/reports/g2-framing.md) を見比べ、Studio の **8** で自分のアバターを乗せる。
 - [リズムモードの試遊と評価](playtest/guides/rhythm.md) で、G-1 と G-2 を同じ条件で比較する。
 - [観戦と操作](playtest/guides/observation.md) で Studio での参加、観戦、記録再生の手順を確認する。
 - [技術設計](architecture/playtest-execution.md) で実行経路と入力の流れを追う。

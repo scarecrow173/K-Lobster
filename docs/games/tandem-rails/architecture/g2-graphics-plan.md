@@ -6,6 +6,8 @@
 
 これは [Greybox](../../../lifecycle.md) 段階の実装案。最初に参考画像と並べて構図を判断できる一画面を作り、その画面で今の曲を通して遊べるようにする。比較用の2D表示を残し、G-2の操作、譜面、判定、音の予約、AIの観測は固定する。
 
+**①・②の確認結果**　[Studio で撮った並列・縦列の2枚](../playtest/reports/g2-framing.md)を比較した。次の走行試作は、二人の肩と耳を同時に見られる並列を第一候補とする。[Studio の 8](../playtest/guides/rhythm.md) で同じ場面を再現できる。現在、曲を通して遊べるのは2D表示。
+
 ![二人が乗るネズミ型車両の後ろから、木のジオラマと巨大な猫を見上げる。方向はレールの側面、打撃は中央、協力指定は紫の接続で示す。](../design/concepts/figures/g2-gameplay.png)
 
 ## 1　どの順で作るか
@@ -69,7 +71,9 @@
 
 ## 4　既存の試作にどう組み込むか
 
-現在の [RhythmTrial](../../../../games/tandem-rails/src/client/RhythmTrial.luau) は、パッド受付、音の予約、結果表示と、全画面を覆う上下二段の譜面描画をまとめて行う。[通常対戦の画面](../../../../games/tandem-rails/src/client/main.client.luau)はリズム試行中に更新を止めるが、[コースや車体](../../../../games/tandem-rails/src/client/World.luau)は空間に残る。まずここで描画の担当を分ける。[RhythmSession](../../../../games/tandem-rails/src/shared/RhythmSession.luau) は両表示で共有し、`Front` をP1・方向、`Rear` をP2・打撃に対応させる。席名は車両内の位置を指定しない。
+①で [RhythmTrial](../../../../games/tandem-rails/src/client/RhythmTrial.luau) の時計・パッド受付・音の予約から、[上下二段の描画と結果表示](../../../../games/tandem-rails/src/client/RhythmFlatView.luau)を分離した。②の[構図比較](../../../../games/tandem-rails/src/client/G2Preview/init.luau)は通常コースを一時的に外し、[実譜面から求めた一瞬](../../../../games/tandem-rails/src/shared/G2RailFrame.luau)を表示する。このとき演奏や採点は開始しない。
+
+以下は③以降で演奏につなぐ構成。[RhythmSession](../../../../games/tandem-rails/src/shared/RhythmSession.luau) は両表示で共有し、`Front` をP1・方向、`Rear` をP2・打撃に対応させる。席名は車両内の位置を指定しない。
 
 ```mermaid
 flowchart LR
