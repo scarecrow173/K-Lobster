@@ -32,16 +32,12 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 		local controller = if source == "agent" then "external" else "human"
 		local waitForPad = presentation == "3d" and controller == "human"
 		local rear = if waitForPad and not secondPad then "cpu" else controller
-		return launch(
-			{
-				variant = mode,
-				song = if presentation == "3d" then "g2" else nil,
-				presentation = presentation or "2d",
-				controllers = { Front = controller, Rear = rear },
-			},
-			nil,
-			if waitForPad then 1 else nil
-		)
+		return launch({
+			variant = mode,
+			song = if presentation == "3d" then "g2" else nil,
+			presentation = presentation or "2d",
+			controllers = { Front = controller, Rear = rear },
+		}, nil, if waitForPad then 1 else nil)
 	end
 	local function invoke(op: string, id: string, data: any)
 		if type(id) ~= "string" or id == "" then

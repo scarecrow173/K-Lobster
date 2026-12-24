@@ -36,15 +36,12 @@ return function(test: (string, () -> ()) -> ())
 			)
 			identical(
 				ref,
-				play(
-					{
-						variant = mode,
-						song = song,
-						controllers = { Front = "recorded", Rear = "recorded" },
-						recording = ref.acceptedInputs,
-					},
-					7
-				)
+				play({
+					variant = mode,
+					song = song,
+					controllers = { Front = "recorded", Rear = "recorded" },
+					recording = ref.acceptedInputs,
+				}, 7)
 			)
 		end)
 	end
