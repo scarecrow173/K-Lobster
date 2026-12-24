@@ -39,7 +39,7 @@ flowchart LR
     Client --> Mixer["RhythmAudio<br/>打点に合わせて予約"]
 ```
 
-Studio の G-2 は試行の `presentation` で [3D走行](g2-graphics-plan.md) と2Dを切り替える。どちらも同じ記録と判定を使い、AI に渡す記号は共通。**8** は構図だけを確かめるための入口で、時計を起動しない。
+Studio の [G-1](../playtest/reports/g1-ride.md) と G-2 は試行の `presentation` で [3D走行](g2-graphics-plan.md) と2Dを切り替える。どちらも同じ記録と判定を使い、AI に渡す記号は共通。**8** は G-2 の構図だけを確かめるための入口で、時計を起動しない。
 
 `AgentBridge` は公開観測と方針、手動のブリッジ試験用のボタンを運ぶ。セッション開始・中断・終了結果と入力記録の取得は、試行IDで区別した `RhythmSession` の BindableFunction が担当する。ホストは曲の終了まで他の開始要求を拒否する。終了後の操作記録と譜面全体は方針決定の観測には含めない。
 

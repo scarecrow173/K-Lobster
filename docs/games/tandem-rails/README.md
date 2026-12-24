@@ -12,7 +12,7 @@
 ## 動かして確かめる
 
 - [速度演出と立体コース](architecture/speed-and-3d-course.md) で、上りから次の旋回を見せる構図、カメラ、走行音と検証順を確認する。
-- **0** またはパッドの **R1** で進路を選んで **9** で出発する。[黒ひげの急降下と食器棚のカーブ](playtest/reports/g-rhythm-branches.md)で、曲、景色、二人の操作がどう変わるかを見る。
+- **0** またはパッドの **R1** で進路を選ぶ。**G** で[二台の G-1](playtest/reports/g1-ride.md)、**9** で[一台の G-2](playtest/reports/g2-coaster.md)に乗る。[黒ひげの急降下と食器棚のカーブ](playtest/reports/g-rhythm-branches.md)で、曲、景色、二人の操作がどう変わるかを見る。
 - Studio の **9** で、十字キーを使って G-2 の上りと急降下を試す。[5場面の画面と走行音の変化](playtest/reports/g2-coaster.md)を見て、[初回の人間とAIの試遊](playtest/reports/g2-ride.md)と比べる。
 - [G-2 の並列シートと広げた3レーン](playtest/reports/g2-framing.md)を確認し、Studio の **8** で自分のアバターを乗せる。
 - [リズムモードの試遊と評価](playtest/guides/rhythm.md) で、G-1 と G-2 を同じ条件で比較する。

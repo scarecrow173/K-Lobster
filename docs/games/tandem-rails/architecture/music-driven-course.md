@@ -13,11 +13,11 @@
 | A　音源 | [制作データの照合と配置](../../../../games/tandem-rails/audio/greybox/interactive/README.md)と[再生](../../../../games/tandem-rails/src/client/RhythmAudio.luau) | Studio は選んだ曲の3ステムと効果音を先に読み、ミキサーの同一時刻に3本を開始する。Lune は音を出さない |
 | B　時計 | [拍と秒の変換](../../../../games/tandem-rails/src/shared/RhythmTransport.luau)と[試合進行](../../../../games/tandem-rails/src/shared/RhythmSession.luau) | 判定、AI、2D・3D表示、記録再生が同じ変換を使う。曲頭が0秒、予備拍は負時刻 |
 | C　操作譜面 | [展開と協力判定](../../../../games/tandem-rails/src/shared/RhythmChart.luau) | [「猫の足音」の操作列](../../../../games/tandem-rails/src/shared/RhythmPaws.luau)は G-2 専用。G-1 と共通曲には各方式の練習パターンを使う |
-| D　走行 | [弧長・勾配・予告](../../../../games/tandem-rails/src/shared/RhythmCourse.luau) | 弧長から三次元の中心線と進行方向を取り出せる。3D の車両・カメラ・背景を接続したのは G-2。G-1 は2Dの二段表示 |
+| D　走行 | [弧長・勾配・予告](../../../../games/tandem-rails/src/shared/RhythmCourse.luau) | 弧長から三次元の中心線と進行方向を取り出せる。G-1 は二台、G-2 は一台を同じ3Dコースで追う |
 | E　手応え | [即時音と拍同期の返答](../../../../games/tandem-rails/src/shared/RhythmEffects.luau)と4段階の判定 | 個人の打撃と協力成功を分ける。G-2 は保持中の相棒の成功も耳と中央ランプに返す |
 | F　編成 | [4小節ごとの集計](../../../../games/tandem-rails/src/shared/RhythmArrangement.luau)と[音量の制御](../../../../games/tandem-rails/src/client/RhythmStems.luau) | 基本・伴奏・装飾の3段階。全編成に固定した同じ譜面とも比較できる |
 | G　曲の接続 | [区間の連結](../../../../games/tandem-rails/src/shared/RhythmProgram.luau)と[場面専用の操作列](../../../../games/tandem-rails/src/shared/RhythmDetours.luau) | 32小節の寄り道を挿入して本線33小節目に戻る。曲、テンポ、調、譜面、打音が同じ境界で切り替わる |
-| H　経路の再現 | [進路選択](../../../../games/tandem-rails/src/client/RhythmHost.luau)・[背景配置](../../../../games/tandem-rails/src/client/RhythmRide/Workshop.luau)・[再生照合](../../../../games/tandem-rails/playtest/compare_rhythm.py) | 選択または抽選した進路とシードを入力に対応付け、同じ試合を再構成する。G-2 では左右反転、二つの場面の背景と立体コースも試せる |
+| H　経路の再現 | [進路選択](../../../../games/tandem-rails/src/client/RhythmHost.luau)・[背景配置](../../../../games/tandem-rails/src/client/RhythmRide/Workshop.luau)・[再生照合](../../../../games/tandem-rails/playtest/compare_rhythm.py) | 選択または抽選した進路とシードを入力に対応付け、同じ試合を再構成する。両モードで左右反転、二つの場面の背景と立体コースも試せる |
 
 ## 1回の走行で何が変わるか
 
@@ -92,7 +92,7 @@
 
 レール部品には弧長と拍数、入口と出口の位置・接線・傾斜、曲率、対応するエネルギー範囲、セクションと環境のタグを持たせる。直線、上り、下り、頂点、谷底、分岐を接続するときは、譜面の難度と見通し、G-1の二経路の整合も調べる。背景は配置できる範囲と視界を空ける範囲を指定し、レールとは独立して選ぶ。
 
-区間の拍数と長さが合い、接続点で位置と進行方向が連続し、次の入力と変化点が見える候補に絞る。G-1では旋回の内外で生じる差を前後の曲線も含めて調整し、同じ区間を走る二台の経路の弧長をそろえる。地形の選び方は[コースの視覚表現](../design/concepts/g-rhythm-action/graphics.md#7-ステージレール)に従う。
+区間の拍数と長さが合い、接続点で位置と進行方向が連続し、次の入力と変化点が見える候補に絞る。G-1 では中心線を[左右に平行移動](speed-and-3d-course.md#二台を同じ拍で走らせる)し、カーブでも二台が走る経路の弧長をそろえる。地形の選び方は[コースの視覚表現](../design/concepts/g-rhythm-action/graphics.md#7-ステージレール)に従う。
 
 ## 先読みと確定境界
 
