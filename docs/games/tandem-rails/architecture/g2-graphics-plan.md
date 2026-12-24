@@ -2,7 +2,7 @@
 
 [共通グラフィック企画書](../design/concepts/g-rhythm-action/graphics.md) · [G-2 企画書](../design/concepts/g-rhythm-action/g2-shared.md) · [現在の比較試作](../design/concepts/g-rhythm-action/prototype.md) · [試遊手順](../playtest/guides/rhythm.md)
 
-⑤のコース設計では[音楽の展開を先に見せる地形](../design/concepts/g-rhythm-action/graphics.md#7-ステージレール)と[共通オーディオ企画書](../design/concepts/g-rhythm-action/audio.md)を参照する。以下の固定テンポと直線走行は③・④の比較基準として残す。
+⑤の前に[統合企画書 v0.2.2](../design/concepts/g-rhythm-action/common-v0.2.2.html)に沿って、SMF解析とWAV由来の音源の再生同期を検証する。⑤のコース設計では[音楽の展開を先に見せる地形](../design/concepts/g-rhythm-action/graphics.md#7-ステージレール)と[共通オーディオ企画書](../design/concepts/g-rhythm-action/audio.md)を参照する。以下の固定テンポと直線走行は③・④の比較基準として残す。
 
 **最初の目標は、方向を押し続けている人が、相棒の一打を自分たちの車体に感じられること。** 左の耳が傾いたまま、打撃のたびに中央のランプが弾む。二人が指定の拍をそろえると、一度だけ紫の波が両側まで広がる。次の入力はその間も読める。
 
@@ -102,7 +102,7 @@ flowchart LR
 ### 時計、判定、カメラを切り離す
 
 1. [音声ミキサーの時計](../../../../games/tandem-rails/src/client/RhythmAudio.luau)を基準にする。車両とノーツには同じ表示時刻 `audio.position() + RhythmDisplayMs / 1000` を渡す。席別のパッド補正は入力経路にだけ適用する。記録済み入力の時刻は予備拍の開始が0秒なので、曲頭からの秒数と区別する。
-2. [既存の位置計算](../../../../games/tandem-rails/src/shared/Rhythm.luau)から判定までの秒数を求める。直線では `残り秒 = (Rhythm.position(slot, 表示時刻) − Rhythm.line) / Rhythm.scroll`、`判定位置からの距離 = 残り秒 × 走行速度`。曲線ではこの距離をレールに沿って測る。距離ゼロは常に判定位置。物理衝突やフレーム数から判定しない。
+2. [既存の位置計算](../../../../games/tandem-rails/src/shared/Rhythm.luau)から判定までの秒数を求める。現行の固定テンポ・等速の直線では `残り秒 = (Rhythm.position(slot, 表示時刻) − Rhythm.line) / Rhythm.scroll`、`判定位置からの距離 = 残り秒 × 走行速度`。可変テンポでは[累積拍数による弧長](../design/concepts/g-rhythm-action/graphics.md#75-四分音符を距離に置き換える)を使い、打点と表示時刻の弧長の差を取る。距離ゼロは常に判定位置。物理衝突やフレーム数から判定しない。
 3. 先読みは2Dと同じ約1.74秒を出発点にする。画面奥で8分間隔がつぶれるときは、まず遠景、画角、記号の最小サイズ、レールの勾配を調整する。帯は頭が通過しても、判定位置から終端まで表示する。
 4. カメラはレールの中心と少し先の接線を追う。車体の傾きや耳の揺れと分け、揺り戻しには既存の FractalitySpring を使う。坂の頂上でも手前の判定位置が上下に跳ねないようにする。[Robloxのカメラ制御](https://create.roblox.com/docs/workspace/camera)に沿い、画角を含む復元も確認する。
 
