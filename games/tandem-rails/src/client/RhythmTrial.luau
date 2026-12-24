@@ -16,8 +16,13 @@ local FlatView = require(script.Parent.RhythmFlatView)
 
 return function(trial: any, port: any, course: Folder, camera: Camera, dispatchAction: (string) -> ())
 	local hit
+	local view
 	local session = Session(Bus, Journal, trial, function(...)
 		hit(...)
+	end, function(side, control, down)
+		if view.control then
+			view.control(side, control, down)
+		end
 	end)
 	local round = session.round
 	local gui = Instance.new("ScreenGui")
@@ -37,7 +42,6 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 	gui.Name = "RhythmTrial"
 	gui.Parent = players.LocalPlayer:WaitForChild("PlayerGui")
 	local strike = if input:GetStringForKeyCode(Enum.KeyCode.ButtonA) == "ButtonCross" then "×" else "A"
-	local view
 	if port.presentation == "3d" then
 		local Ride = require(script.Parent.G2Preview.Ride)
 		view = Ride(gui, trial.controllers, round, strike, port, course, camera, dispatchAction)

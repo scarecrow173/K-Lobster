@@ -1,5 +1,6 @@
 --!strict
 -- Shared straight track. The caller owns the clock and the GUI.
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local StarterGui = game:GetService("StarterGui")
@@ -54,7 +55,7 @@ return function(port: any, course: Folder, camera: Camera, notes: { Chart.Note }
 	scene.Name = if port.preview then "G2Preview" else "G2Ride"
 	local scenery, kitten = workbench(scene, origin)
 	rail = rails(scene, origin, notes)
-	local left, right = cart(scene, origin)
+	local left, right, coach = cart(scene, origin)
 	course.Parent = nil
 	scene.Parent = workspace
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
@@ -82,7 +83,7 @@ return function(port: any, course: Folder, camera: Camera, notes: { Chart.Note }
 	resize = camera:GetPropertyChangedSignal("ViewportSize"):Connect(frame)
 	frame()
 	local avatar = "Loading"
-	riders(scene, left, right, seat, function()
+	local occupants = riders(scene, left, right, seat, function()
 		return Players:CreateHumanoidModelFromUserIdAsync(Players.LocalPlayer.UserId)
 	end, function(kind, rider)
 		rail.fit(eye, rider, if port.preview then 0 else 0.012)
@@ -93,12 +94,18 @@ return function(port: any, course: Folder, camera: Camera, notes: { Chart.Note }
 			then 0
 			else math.clamp(song + Rhythm.countIn, 0, Rhythm.countIn + Rhythm.duration) * rail.speed
 		rail.draw(song, distance)
-		scenery(distance)
+		if not GuiService.ReducedMotionEnabled then
+			scenery(distance)
+		end
 	end
 	return {
 		scene = scene,
 		origin = origin,
 		kitten = kitten,
+		coach = coach,
+		occupants = occupants,
+		receivers = rail.receivers,
+		markers = rail.markers,
 		avatar = function()
 			return avatar
 		end,

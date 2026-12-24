@@ -83,9 +83,10 @@ return function(
 	local first, second = toy(parent, false), toy(parent, true)
 	first:PivotTo(left)
 	second:PivotTo(right)
+	local occupants = { first, second }
 	if seat == 0 then
 		changed("Toys", first)
-		return
+		return occupants
 	end
 	local standIn = if seat == 1 then first else second
 	local at = if seat == 1 then left else right
@@ -131,7 +132,9 @@ return function(
 		elseif rig then
 			loading = false
 			standIn:Destroy()
+			occupants[seat] = avatar :: Model
 			changed(rig, avatar :: Model)
 		end
 	end)
+	return occupants
 end

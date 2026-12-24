@@ -84,7 +84,7 @@ return function(scene: Instance, origin: CFrame, notes: { Chart.Note })
 	cues.Name = "Cues"
 	cues.WorldPivot = origin
 	cues.Parent = scene
-	signs.receptors(cues, origin)
+	local receivers = signs.receptors(cues, origin)
 	local chart = compile(notes)
 	local reserve, place, finish, close = pool(cues, chart.horizon)
 	local heads, bands, bridges = {}, {}, {}
@@ -152,5 +152,5 @@ return function(scene: Instance, origin: CFrame, notes: { Chart.Note })
 		end
 		finish()
 	end
-	return { draw = draw, fit = fit, close = close, speed = speed }
+	return { draw = draw, fit = fit, close = close, speed = speed, receivers = receivers, markers = chart.markers }
 end

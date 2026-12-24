@@ -2,12 +2,14 @@
 local GuiService = game:GetService("GuiService")
 local shared = game:GetService("ReplicatedStorage").Shared
 local R = require(shared.Rhythm)
+local Feedback = require(shared.G2Feedback)
 local ui = require(script.Parent.Panels)
 local label, round, ivory = ui.label, ui.round, ui.ivory
 local v, xy = Vector2.new, UDim2.fromOffset
 local orange, cyan, gold, violet = "ffb558", "72eeff", "ffdb94", "eab4ff"
 local colors = { orange, cyan }
 local roles, names = { "Front", "Rear" }, { "方向", "打撃" }
+local events: { [string]: string } = { hold = "保持  ", switch = "切替  ", release = "解除  " }
 local owners: { [string]: string } =
 	{ agent = "AI", external = "外部", cpu = "CPU", ["fixed-policy"] = "固定", recorded = "再生" }
 
@@ -164,7 +166,27 @@ return function(
 		call.Text = text
 		call.TextColor3 = Color3.fromHex(color)
 	end
-	local function draw(t: number)
+	local function response(side: number, hand: Feedback.Hand, t: number)
+		local readout = feedback[side]
+		local age = t - hand.changedAt
+		if age < 0.42 then
+			local prefix = events[hand.event] or ""
+			readout.Text = if hand.event == "broken" then "保持が途切れた" else prefix .. hand.grade
+			readout.TextColor3 = Color3.fromHex(if hand.grade == "MISS" then "ff94a4" else ivory)
+		else
+			local nextMarker = hand.nextMarker
+			readout.Text = if hand.hold
+				then "保持中"
+				elseif nextMarker and nextMarker.glyph == "Button" then "丸印    " .. strike .. " のみ"
+				elseif side == 1 then "左右  ＋  " .. strike
+				else "中央    " .. strike
+			readout.TextColor3 = Color3.fromHex(colors[side])
+		end
+	end
+	local function draw(t: number, state: Feedback.State)
+		for side, hand in state.hands do
+			response(side, hand, t)
+		end
 		local progress = math.clamp(t / R.duration, 0, 1)
 		local measure = math.clamp(math.floor(t / R.bar) + 1, 1, 56)
 		bar.Text = if t < 0 then "予備拍   /   8" else string.format("BAR   %02d   /   56", measure)
@@ -252,5 +274,5 @@ return function(
 		)
 		center(result, "Backspace   で戻る", 345, 674, 16, gold)
 	end
-	return { identify = identify, ready = ready, draw = draw, finish = finish, feedback = feedback, notice = noticeText }
+	return { identify = identify, ready = ready, draw = draw, finish = finish, notice = noticeText }
 end

@@ -9,6 +9,7 @@ type Round = typeof(Chart.run("G-2", Rhythm))
 local function hand()
 	return {
 		hold = nil :: Note?,
+		nextMarker = nil :: Marker?,
 		lane = 0,
 		neutral = false,
 		slot = -1,
@@ -116,6 +117,7 @@ local function new(round: Round, markers: { Marker })
 				end
 				cursor[side] += 1
 			end
+			h.nextMarker = lane[cursor[side]]
 			if h.pressed then
 				h.pressedAt, h.pressed = now, false
 			end

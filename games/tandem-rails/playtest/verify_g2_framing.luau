@@ -88,7 +88,7 @@ local function measure(scene: Instance, rider: Instance, avatar: string)
 	end
 	assert(edge > 0 and top < math.huge and top > edge, "A rider overlaps the judgment markers")
 	local ears, earTop = 0, math.huge
-	for _, part in scene.Cart:GetChildren() do
+	for _, part in scene.Cart:GetDescendants() do
 		if part.Name == "Ear" and part:IsA("BasePart") then
 			ears += 1
 			local y = extent(part)

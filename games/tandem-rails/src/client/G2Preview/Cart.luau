@@ -4,8 +4,12 @@ local cf, v, angles = CFrame.new, Vector3.new, CFrame.Angles
 local brass, plush, glow = Enum.Material.Metal, Enum.Material.SmoothPlastic, Enum.Material.Neon
 local facing = angles(0, math.pi / 2, 0)
 local upright = angles(0, 0, math.pi / 2)
+export type Ear = { model: Model, pivot: CFrame, rim: Part, inner: Part, velvet: Part, light: PointLight }
+export type Coach = { body: Model, ears: { [number]: Ear } }
 
-local function shell(parent: Instance, origin: CFrame)
+local function shell(parent: Instance, wheels: Instance, origin: CFrame)
+	local axle = parts(wheels, origin)
+	local ears: { [number]: Ear } = {}
 	local p = parts(parent, origin)
 	local function layer(name: string, y: number, w: number, h: number, d: number, color: string)
 		local z, r = -0.62, 0.94
@@ -31,14 +35,20 @@ local function shell(parent: Instance, origin: CFrame)
 		p.oval("Rivet", cf(side * 3.41, 2.24, 2.95), v(0.23, 0.23, 0.2), "955633", brass)
 		local x = side * 3.8
 		for _, z in { -2.76, 1.36 } do
-			p.disc("Wheel", cf(x, 0.96, z), 1.12, 1.62, "362e35", brass)
-			p.disc("Rim", cf(x + side * 0.54, 0.96, z), 0.24, 1.32, "c38450", brass)
-			p.disc("Pin", cf(x + side * 0.67, 0.96, z), 0.13, 0.67, "fbdb8b", brass)
+			axle.disc("Wheel", cf(x, 0.96, z), 1.12, 1.62, "362e35", brass)
+			axle.disc("Rim", cf(x + side * 0.54, 0.96, z), 0.24, 1.32, "c38450", brass)
+			axle.disc("Pin", cf(x + side * 0.67, 0.96, z), 0.13, 0.67, "fbdb8b", brass)
 		end
+		local model = Instance.new("Model")
+		model.Name = if side == -1 then "LeftEar" else "RightEar"
+		local pivot = cf(side * 3.62, 2.91, -1.38)
+		model.WorldPivot = origin * pivot
+		model.Parent = parent
+		local fabric = parts(model, origin)
 		local ear = cf(side * 4.11, 4.02, -1.38) * angles(-0.28, -side * 0.3, -side * 0.09)
-		p.oval("Ear", ear, v(3.16, 3.48, 0.98), "ffcb88", plush)
-		p.oval("InnerEar", ear * cf(0, 0.06, 0.29), v(2.71, 3.01, 0.55), "c37251", plush)
-		p.oval("Velvet", ear * cf(0, 0.06, 0.38), v(2.46, 2.77, 0.49), "ed9474", plush)
+		local rim = fabric.oval("Ear", ear, v(3.16, 3.48, 0.98), "ffcb88", plush)
+		local inner = fabric.oval("InnerEar", ear * cf(0, 0.06, 0.29), v(2.71, 3.01, 0.55), "c37251", plush)
+		local velvet = fabric.oval("Velvet", ear * cf(0, 0.06, 0.38), v(2.46, 2.77, 0.49), "ed9474", plush)
 		local lamp = cf(side * 2.23, 2.23, 3.02) * angles(-0.22, 0, 0)
 		p.disc("Mount", lamp * facing, 0.32, 1.18, "955338", brass)
 		p.disc("Bezel", lamp * cf(0, 0, 0.14) * facing, 0.14, 1.05, "ffcf65", brass)
@@ -47,6 +57,7 @@ local function shell(parent: Instance, origin: CFrame)
 		local light = Instance.new("PointLight")
 		light.Range, light.Brightness, light.Color = 3.4, 1.65, Color3.fromHex("ff8221")
 		light.Parent = glass
+		ears[side] = { model = model, pivot = pivot, rim = rim, inner = inner, velvet = velvet, light = light }
 		p.part("EndCap", cf(side * 3.12, 1.17, 3.04), v(0.24, 0.66, 0.1), "b97844", brass)
 	end
 	p.disc("Socket", cf(0, 2.16, 3.17) * facing, 0.27, 0.71, "844444", brass)
@@ -59,6 +70,7 @@ local function shell(parent: Instance, origin: CFrame)
 		p.oval("Tail", cf(at), v(width, width, width), "f28188")
 		last = at
 	end
+	return ears
 end
 
 local function bucket(parent: Instance, at: CFrame, color: string)
@@ -75,13 +87,17 @@ local function bucket(parent: Instance, at: CFrame, color: string)
 end
 
 return function(parent: Instance, origin: CFrame)
-	local cart = Instance.new("Folder")
+	local cart = Instance.new("Model")
+	cart.WorldPivot = origin
 	cart.Name = "Cart"
 	cart.Parent = parent
-	shell(cart, origin)
+	local wheels = Instance.new("Folder")
+	wheels.Name = "Wheels"
+	wheels.Parent = parent
+	local ears = shell(cart, wheels, origin)
 	local left = origin * cf(-1.96, 2.75, 0.4)
 	local right = origin * cf(1.96, 2.75, 0.4)
 	bucket(cart, left, "ff9626")
 	bucket(cart, right, "53ecff")
-	return left, right
+	return left, right, { body = cart, ears = ears }
 end

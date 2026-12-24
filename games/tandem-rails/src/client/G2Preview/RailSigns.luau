@@ -17,14 +17,19 @@ function Signs.receptors(parent: Instance, origin: CFrame)
 	local p = parts(parent, origin * cf(0, 0.5, judgment))
 	p.part("ThresholdShadow", cf(0, -0.08, 0), v(thresholdWidth, 0.13, 0.62), "4f342c")
 	p.part("Judgment", cf(), v(thresholdWidth, 0.09, 0.23), "fff9db", neon)
-	for _, x in { -outer, 0, outer } do
+	local receivers = {}
+	for lane = -1, 1 do
+		local x = outer * lane
+		local edges: { Part } = {}
+		receivers[lane] = edges
 		for _, s in { -1, 1 } do
 			local left, right = v(x + s * halfBand, 0.05, 0), v(x - s * halfBand, 0.05, 0)
 			local tip = v(x, 0.05, s * 1.15)
-			p.line("Receiver", left, tip, 0.15, "fff7e6", neon)
-			p.line("Receiver", right, tip, 0.15, "fff7e6", neon)
+			table.insert(edges, p.line("Receiver", left, tip, 0.15, "fff7e6", neon))
+			table.insert(edges, p.line("Receiver", right, tip, 0.15, "fff7e6", neon))
 		end
 	end
+	return receivers
 end
 
 function Signs.band(parent: Instance, center: boolean, overlap: boolean)

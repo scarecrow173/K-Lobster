@@ -3,6 +3,8 @@ local RunService = game:GetService("RunService")
 local shared = game:GetService("ReplicatedStorage").Shared
 local R = require(shared.Rhythm)
 local Chart = require(shared.RhythmChart)
+local feedback = require(shared.G2Feedback)
+local handling = require(script.Parent.Handling)
 local scene = require(script.Parent.Stage)
 local hud = require(script.Parent.RideHud)
 
@@ -21,25 +23,37 @@ return function(
 	local owner = if controllers.Front == "human" then 1 elseif controllers.Rear == "human" then 2 else 0
 	local stage = scene(port, course, camera, round.notes, owner)
 	local overlay = hud(gui, controllers, round.stats, strike, dispatch)
+	local state = feedback(round, stage.markers)
+	local move
 	stage.draw(-R.countIn)
 	overlay.identify(stage.avatar(), owner)
 	local function loaded()
 		while not port.cancel and stage.avatar() == "Loading" do
 			RunService.RenderStepped:Wait()
 		end
+		if port.cancel then
+			return
+		end
+		move = handling(stage.origin, stage.coach, stage.occupants, stage.receivers)
 		overlay.identify(stage.avatar(), owner)
 	end
-	local function hit(side: number, note: Chart.Note)
-		overlay.feedback[side].Text = note.result or ""
-	end
 	local function draw(t: number, visual: number)
+		state.step(t)
 		stage.draw(visual)
-		overlay.draw(t)
+		move(t, visual, state)
+		overlay.draw(t, state)
 	end
 	local function finish(result: any)
 		result.layout = "SideBySide"
 		result.avatar = stage.avatar()
 		overlay.finish(result)
 	end
-	return { loaded = loaded, hit = hit, draw = draw, ready = overlay.ready, finish = finish }
+	return {
+		loaded = loaded,
+		control = state.control,
+		hit = state.hit,
+		draw = draw,
+		ready = overlay.ready,
+		finish = finish,
+	}
 end
