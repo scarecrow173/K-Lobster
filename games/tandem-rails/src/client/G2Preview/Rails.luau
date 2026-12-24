@@ -150,7 +150,7 @@ return function(scene: Instance, origin: CFrame, song: number)
 	parent.WorldPivot = origin
 	parent.Parent = scene
 	receptors(parent, origin)
-	local frame = project(Chart.make("G-2"), song)
+	local frame = project(Chart.make("G-2")).sample(song)
 	for _, strip in frame.bands do
 		local z = judgment - (strip.start + strip.stop) * speed / 2
 		band(parent, origin * cf(strip.lane * outer, 0.4, z), (strip.stop - strip.start) * speed, strip.lane == 0)

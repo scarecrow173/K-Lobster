@@ -1,53 +1,105 @@
 --!strict
--- Read the G-2 chart at a song-relative time. Only the renderer chooses a scale in studs.
+-- Compile the authored edges once. The preview and the ride sample the very same geometry.
 local Rhythm = require("./Rhythm")
 local Chart = require("./RhythmChart")
 
-export type Marker = { note: Chart.Note, lane: number, seconds: number }
-export type Band = { lane: number, start: number, stop: number }
-
+export type Marker = { note: Chart.Note, lane: number, glyph: string, seconds: number }
+export type Band = { note: Chart.Note, lane: number, first: number, last: number, start: number, stop: number }
 local directions: { [string]: number } = { L = -1, l = -1, ["<"] = -1, R = 1, r = 1, [">"] = 1 }
 local horizon = (1 - Rhythm.line) / Rhythm.scroll
 
-return function(notes: { Chart.Note }, song: number)
+local function seconds(slot: number, song: number): number
+	return (Rhythm.position(slot, song) - Rhythm.line) / Rhythm.scroll
+end
+
+local function symbol(note: Chart.Note, lane: number, previous: Marker?): string
+	local key = note.key
+	if key == "u" then
+		return "Release"
+	elseif key == "<" or key == ">" then
+		return "Switch"
+	elseif lane == 0 then
+		return "Diamond"
+	elseif key == "x" then
+		return "Button"
+	elseif previous and previous.note.key == "u" and previous.lane == lane and previous.note.slot + 1 == note.slot then
+		return "Repeat"
+	end
+	return "Direction"
+end
+
+return function(notes: { Chart.Note })
 	local markers: { Marker } = {}
 	local bands: { Band } = {}
-	local holds: { [number]: Band } = {}
-
-	local function seconds(slot: number): number
-		return (Rhythm.position(slot, song) - Rhythm.line) / Rhythm.scroll
-	end
-	local function segment(hold: Band, stop: number)
-		local first, last = math.max(0, hold.start), math.min(horizon, stop)
-		if last > first then
-			table.insert(bands, { lane = hold.lane, start = first, stop = last })
-		end
-	end
-
+	local previous: { [number]: Marker } = {}
+	local longest = 0
+	local holds: { [number]: Chart.Note } = {}
+	-- A release is in the lane reached by the LAST switch, even after the head has left the frame.
 	for _, note in notes do
-		local at = seconds(note.slot)
-		if at >= horizon then
-			break
-		end
 		local side = note.side
+		local prior = previous[side]
+		local lane = directions[note.key] or (if side == 2 then 0 elseif note.key == "u" then prior.lane else -1)
+		local marker = { note = note, lane = lane, glyph = symbol(note, lane, prior), seconds = 0 }
+		table.insert(markers, marker)
 		local hold = holds[side]
-		-- The release belongs to the last direction, even when its switch has scrolled past.
-		local lane = directions[note.key] or (if side == 2 then 0 elseif hold then hold.lane else -1)
-		if note.finish then
-			holds[side] = { lane = lane, start = at, stop = seconds(note.finish) }
-		elseif hold and (note.key == "<" or note.key == ">") then
-			segment(hold, at)
-			hold.lane, hold.start = lane, at
-		elseif hold and note.key == "u" then
-			segment(hold, at)
-			holds[side] = nil
+		if hold then
+			longest = math.max(longest, seconds(note.slot, prior.note.slot / 5))
+			table.insert(bands, {
+				note = hold,
+				lane = prior.lane,
+				first = prior.note.slot,
+				last = note.slot,
+				start = 0,
+				stop = 0,
+			})
+			if note.key == "u" then
+				holds[side] = nil
+			end
+		elseif note.finish then
+			holds[side] = note
 		end
-		if at >= 0 then
-			table.insert(markers, { note = note, lane = lane, seconds = at })
+		previous[side] = marker
+	end
+
+	-- Bands are ordered by end, not start (two hands may sustain at once).
+	local firstMarker, firstBand, lastTime = 1, 1, -math.huge
+	local frame: { markers: { Marker }, bands: { Band } } = { markers = {}, bands = {} }
+	-- Borrowed until the next sample. Seeking backwards also resets the two cursors.
+	local function sample(song: number)
+		if song < lastTime then
+			firstMarker, firstBand = 1, 1
 		end
+		lastTime = song
+		table.clear(frame.markers)
+		table.clear(frame.bands)
+		for i = firstMarker, #markers do
+			local m = markers[i]
+			local at = seconds(m.note.slot, song)
+			if at >= horizon then
+				break
+			elseif at < 0 then
+				firstMarker = i + 1
+			else
+				m.seconds = at
+				table.insert(frame.markers, m)
+			end
+		end
+		for i = firstBand, #bands do
+			local band = bands[i]
+			local stop = seconds(band.last, song)
+			if stop <= 0 then
+				firstBand = i + 1
+			elseif stop >= horizon + longest then
+				break
+			else
+				local start = seconds(band.first, song)
+				if start < horizon and band.note.result ~= "MISS" then
+					band.start, band.stop = math.max(0, start), math.min(horizon, stop)
+					table.insert(frame.bands, band)
+				end
+			end
+		end
+		return frame
 	end
-	for _, hold in holds do
-		segment(hold, hold.stop)
-	end
-	return { markers = markers, bands = bands }
+	return { sample = sample, markers = markers, bands = bands, horizon = horizon }
 end
