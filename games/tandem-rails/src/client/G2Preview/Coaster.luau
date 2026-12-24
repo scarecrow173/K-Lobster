@@ -165,7 +165,7 @@ return function(parent: Instance, edge: number, clock: Transport.Clock)
 		tiesPerSpan[slot] = if id == "Drop" then 4 elseif id == "Climb" then 2 else 3
 	end
 	local function draw(t: number, anchor: CFrame, reduced: boolean, burstAt: number?)
-		local beat, pitch = route.update(t, anchor, reduced, burstAt)
+		local beat = route.update(t, anchor, reduced, burstAt)
 		local warning, _, phase = route.course.warning(t)
 		local light = if warning
 			then dark:Lerp(
@@ -197,7 +197,6 @@ return function(parent: Instance, edge: number, clock: Transport.Clock)
 		flush()
 		beacons(route.ride.motion, route.at, reduced)
 		bridges(beat, route.at, reduced)
-		return pitch
 	end
 	return { draw = draw, at = route.at, course = route.course, ride = route.ride }
 end

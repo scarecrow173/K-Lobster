@@ -5,10 +5,20 @@ local brass, plush, glow = Enum.Material.Metal, Enum.Material.SmoothPlastic, Enu
 local facing = angles(0, math.pi / 2, 0)
 local upright = angles(0, 0, math.pi / 2)
 export type Ear = { model: Model, pivot: CFrame, rim: Part, inner: Part, velvet: Part, light: PointLight }
-export type Coach = { body: Model, ears: { [number]: Ear } }
+type Mount = { model: Model, pivot: CFrame }
+export type Coach = {
+	body: Model,
+	ears: { [number]: Ear },
+	wheels: { Mount },
+	radius: number,
+	tail: Mount,
+	bank: number,
+	lean: number,
+}
+local radius = 0.81
 
 local function shell(parent: Instance, wheels: Instance, origin: CFrame)
-	local axle = parts(wheels, origin)
+	local rotors: { Mount } = {}
 	local ears: { [number]: Ear } = {}
 	local p = parts(parent, origin)
 	local function layer(name: string, y: number, w: number, h: number, d: number, color: string)
@@ -35,9 +45,17 @@ local function shell(parent: Instance, wheels: Instance, origin: CFrame)
 		p.oval("Rivet", cf(side * 3.41, 2.24, 2.95), v(0.23, 0.23, 0.2), "955633", brass)
 		local x = side * 3.8
 		for _, z in { -2.76, 1.36 } do
-			axle.disc("Wheel", cf(x, 0.96, z), 1.12, 1.62, "362e35", brass)
-			axle.disc("Rim", cf(x + side * 0.54, 0.96, z), 0.24, 1.32, "c38450", brass)
-			axle.disc("Pin", cf(x + side * 0.67, 0.96, z), 0.13, 0.67, "fbdb8b", brass)
+			local model = Instance.new("Model")
+			local hub = cf(x, 0.96, z)
+			model.Name = "Axle"
+			model.WorldPivot = origin * hub
+			model.Parent = wheels
+			local axle = parts(model, origin * hub)
+			axle.disc("Wheel", cf(), 1.12, radius * 2, "362e35", brass)
+			axle.disc("Rim", cf(side * 0.54, 0, 0), 0.24, 1.32, "c38450", brass)
+			axle.disc("Pin", cf(side * 0.67, 0, 0), 0.13, 0.67, "fbdb8b", brass)
+			axle.disc("Crank", cf(side * 0.68, 0.48, 0), 0.12, 0.2, "ffe0a2", brass)
+			table.insert(rotors, { model = model, pivot = hub })
 		end
 		local model = Instance.new("Model")
 		model.Name = if side == -1 then "LeftEar" else "RightEar"
@@ -62,15 +80,21 @@ local function shell(parent: Instance, wheels: Instance, origin: CFrame)
 	end
 	p.disc("Socket", cf(0, 2.16, 3.17) * facing, 0.27, 0.71, "844444", brass)
 	local last = v(0, 2.16, 3.2)
+	local tail = Instance.new("Model")
+	local socket = cf(last)
+	tail.Name = "MouseTail"
+	tail.WorldPivot = origin * socket
+	tail.Parent = parent
+	local cord = parts(tail, origin)
 	for i = 1, 14 do
 		local t = i / 14
 		local at = v(0.66 * math.sin(t * math.pi * 1.5), 2.16 - 0.85 * t, 3.2 + t * 2.8)
 		local width = 0.47 - 0.14 * t
-		p.line("Tail", last, at, width, "f28188")
-		p.oval("Tail", cf(at), v(width, width, width), "f28188")
+		cord.line("Tail", last, at, width, "f28188")
+		cord.oval("Tail", cf(at), v(width, width, width), "f28188")
 		last = at
 	end
-	return ears
+	return ears, rotors, { model = tail, pivot = socket }
 end
 
 local function bucket(parent: Instance, at: CFrame, color: string)
@@ -94,10 +118,20 @@ return function(parent: Instance, origin: CFrame)
 	local wheels = Instance.new("Folder")
 	wheels.Name = "Wheels"
 	wheels.Parent = parent
-	local ears = shell(cart, wheels, origin)
+	local ears, rotors, tail = shell(cart, wheels, origin)
 	local left = origin * cf(-1.96, 2.75, 0.4)
 	local right = origin * cf(1.96, 2.75, 0.4)
 	bucket(cart, left, "ff9626")
 	bucket(cart, right, "53ecff")
-	return left, right, { body = cart, ears = ears }
+	return left,
+		right,
+		{
+			body = cart,
+			ears = ears,
+			wheels = rotors,
+			radius = radius,
+			tail = tail,
+			bank = math.rad(7),
+			lean = math.rad(3.2),
+		}
 end

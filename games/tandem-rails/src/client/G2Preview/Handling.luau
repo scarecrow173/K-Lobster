@@ -1,11 +1,12 @@
 --!strict
--- Two independent springs drive the suspended coach and the strike lamp.
+-- Keep rail loads separate from the two players' feedback springs.
 -- No transform from these effects is fed back into the camera or the rail clock.
 local storage = game:GetService("ReplicatedStorage")
 local GuiService = game:GetService("GuiService")
 local Spring = require(storage.Packages.FractalitySpring)
 local Feedback = require(storage.Shared.G2Feedback)
 local Cart = require(script.Parent.Cart)
+local Motion = require(storage.Shared.RhythmMotion)
 local parts = require(script.Parent.Parts)
 local cf, angles, v = CFrame.new, CFrame.Angles, Vector3.new
 local color = Color3.fromHex
@@ -52,12 +53,27 @@ return function(origin: CFrame, coach: Cart.Coach, riders: { Model }, receivers:
 	local strikeLamp = lamp(coach.body, origin)
 	local lean = Spring.new(0.8, 5, 0, 0)
 	local strike = Spring.new(0.65, 8, 0, 0)
+	local suspension = Spring.new(0.68, 2.1, 0, 0)
+	local tail = Spring.new(0.62, 1.7, 0, 0)
 	local positions = { origin:ToObjectSpace(riders[1]:GetPivot()), origin:ToObjectSpace(riders[2]:GetPivot()) }
 	local last: number? = nil
-	return function(t: number, visual: number, state: Feedback.State, pitch: number, turn: number)
+	return function(t: number, visual: number, state: Feedback.State, motion: Motion.State?, distance: number)
 		local dt = if last then math.max(0, visual - last) else 0
 		last = visual
-		local scale = if GuiService.ReducedMotionEnabled then 0.22 else 1
+		local reduced = GuiService.ReducedMotionEnabled
+		local scale = if reduced then 0.22 else 1
+		local m = if reduced then nil else motion
+		local turn, pitch = if m then m.turn else 0, if m then m.pitch else 0
+		local accel = if m then math.clamp(m.acceleration / 43, -1, 1) else 0
+		suspension:setGoal(if m then 0.22 * m.crest - 0.17 * m.load else 0)
+		tail:setGoal(turn)
+		local travel = suspension:step(dt)
+		local sway = tail:step(dt)
+		local lift = if reduced then 0 else travel
+		local angular = if reduced then 0 else -(distance / coach.radius) % (2 * math.pi)
+		for _, wheel in coach.wheels do
+			wheel.model:PivotTo(origin * wheel.pivot * angles(angular, 0, 0))
+		end
 		local front, rear = state.hands[1], state.hands[2]
 		local direction = if front.neutral then 0 else front.lane
 		local steer = if front.hold then 1 elseif front.event == "tap" then 0.75 * pulse(t, front.changedAt, 0.18) else 0
@@ -65,8 +81,14 @@ return function(origin: CFrame, coach: Cart.Coach, riders: { Model }, receivers:
 		lean:setGoal(steer * direction)
 		strike:setGoal(hit)
 		local tilt, bounce = lean:step(dt) * scale, strike:step(dt) * scale
-		local pose = origin * angles(pitch * 0.19 * scale, -0.045 * turn, -tilt * 0.062 - 0.075 * turn)
+		local pose = origin
+			* cf(0, lift, 0)
+			* angles(pitch * 0.17 + 0.026 * accel, -0.036 * turn, -tilt * coach.lean - coach.bank * turn)
 		coach.body:PivotTo(pose)
+		local flutter = if m then 0.12 * m.air * math.sin(visual * 17) else 0
+		coach.tail.model:PivotTo(
+			pose * coach.tail.pivot * angles(-lift * 0.8 + flutter, if m then -0.49 * sway else 0, 0)
+		)
 		for side, ear in coach.ears do
 			local active = math.max(0, side * tilt)
 			local echo = if front.hold and front.lane == side then pulse(t, front.echoedAt, 0.19) else 0
@@ -77,15 +99,21 @@ return function(origin: CFrame, coach: Cart.Coach, riders: { Model }, receivers:
 			if front.hold and front.lane == side then
 				glow = math.max(0.72, glow)
 			end
-			ear.model:PivotTo(pose * ear.pivot * angles(0, 0, -side * active * 0.25))
+			ear.model:PivotTo(
+				pose * ear.pivot * angles(-0.32 * lift + 0.45 * flutter, 0, -side * active * 0.25 + lift * 0.17 * side)
+			)
 			ear.rim.Material = if glow > 0 then neon else Enum.Material.SmoothPlastic
 			ear.rim.Color = color("ffcb88"):Lerp(orange, glow):Lerp(cyan, echo)
 			ear.inner.Color = color("c37251"):Lerp(cyan, echo)
 			ear.velvet.Color = color("ed9474"):Lerp(orange, glow)
 			ear.light.Brightness = 1.65 + 2.65 * glow
 		end
-		riders[1]:PivotTo(pose * positions[1] * angles(0, 0, -tilt * 0.04))
-		riders[2]:PivotTo(pose * cf(0, bounce * 0.16, 0) * positions[2] * angles(bounce * 0.07, 0, 0))
+		local weight = 0.058 * accel + 0.25 * lift
+		local seated = pose * cf(0, lift * 0.56, 0)
+		riders[1]:PivotTo(seated * positions[1] * angles(weight, 0, -tilt * 0.04 + 0.054 * turn))
+		riders[2]:PivotTo(
+			seated * cf(0, bounce * 0.16, 0) * positions[2] * angles(bounce * 0.07 + weight, 0, 0.054 * turn)
+		)
 		local energy = math.max(hit, if rear.hold then 0.72 else 0)
 		strikeLamp(energy, bounce, if rear.hold then pulse(t, rear.echoedAt, 0.18) else 0)
 		receiver(receivers[-1], front, -1, t, orange)

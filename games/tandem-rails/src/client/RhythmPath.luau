@@ -61,7 +61,7 @@ local function path(clock: Transport.Clock)
 			spring:setGoal(math.clamp(m.acceleration / 18, -2.2, 2.2))
 			ride.lag = spring:step(dt)
 		end
-		return beat, m.pitch
+		return beat
 	end
 	local function at(s: number): CFrame
 		if s <= 0 then

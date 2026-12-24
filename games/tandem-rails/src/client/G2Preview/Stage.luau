@@ -107,7 +107,7 @@ return function(
 	local occupants = riders(scene, left, right, seat, function()
 		return Players:CreateHumanoidModelFromUserIdAsync(Players.LocalPlayer.UserId)
 	end, function(kind, rider)
-		rail.fit(eye, rider, if port.preview then 0 else 0.012)
+		rail.fit(eye, rider, coach, if port.preview then 0 else 0.012)
 		avatar = kind
 	end)
 	local warm = grade.TintColor
@@ -120,7 +120,7 @@ return function(
 				-Rhythm.countIn
 			)
 		local reduced = GuiService.ReducedMotionEnabled
-		local pitch = rail.draw(song, distance, reduced, burstAt)
+		rail.draw(song, distance, reduced, burstAt)
 		if rail.ride then
 			frame()
 			scenery(rail.ride.motion, rail.at, reduced)
@@ -137,7 +137,7 @@ return function(
 				else warm
 			grade.TintColor = previousTint:Lerp(tint, math.clamp((song - section.seconds) / 0.65, 0, 1))
 		end
-		return pitch, if rail.ride and not reduced then rail.ride.motion.turn else 0
+		return if rail.ride then rail.ride.motion else nil, distance
 	end
 	return {
 		scene = scene,

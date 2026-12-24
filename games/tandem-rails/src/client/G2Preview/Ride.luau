@@ -43,8 +43,8 @@ return function(
 	local function draw(t: number, visual: number)
 		state.step(t)
 		local burstAt = if state.team.kind == "burst" then state.team.at else nil
-		local pitch, turn = stage.draw(visual, burstAt)
-		move(t, visual, state, pitch, turn)
+		local motion, distance = stage.draw(visual, burstAt)
+		move(t, visual, state, motion, distance)
 		cooperate(t, state)
 		overlay.draw(t, state)
 	end

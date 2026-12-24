@@ -3,15 +3,16 @@ local shared = game:GetService("ReplicatedStorage").Shared
 local Chart = require(shared.RhythmChart)
 local compile = require(shared.G2RailFrame)
 local signs = require(script.Parent.RailSigns)
+local Cart = require(script.Parent.Cart)
 local track = require(script.Parent.Track)
 local cf, v = CFrame.new, Vector3.new
 local Transport = require(shared.RhythmTransport)
 local Coaster = require(script.Parent.Coaster)
 local Course = require(shared.RhythmCourse)
 
--- On the straight, the smallest slope from the eye to a rider is the top
--- of their silhouette, including accessories in their actual seat.
-local function topSlope(eye: Vector3, rider: Model): number
+-- Upper bound for both banks. A corner at distance x from the axle can
+-- rise by at most |x| times the turn angle in radians.
+local function topSlope(eye: Vector3, rider: Model, bank: number): number
 	local slope = math.huge
 	for _, part in rider:GetDescendants() do
 		if not part:IsA("BasePart") or part.Transparency == 1 then
@@ -23,7 +24,7 @@ local function topSlope(eye: Vector3, rider: Model): number
 				for _, z in { -half.Z, half.Z } do
 					local offset = eye - part.CFrame * v(x, y, z)
 					if offset.Z > 0 then
-						slope = math.min(slope, offset.Y / offset.Z)
+						slope = math.min(slope, (offset.Y - math.abs(offset.X) * bank) / offset.Z)
 					end
 				end
 			end
@@ -126,10 +127,15 @@ return function(scene: Instance, origin: CFrame, notes: { Chart.Note }, clock: T
 	end
 
 	local surface = origin
-	local function fit(eye: Vector3, rider: Model, margin: number)
+	local function fit(eye: Vector3, rider: Model, coach: Cart.Coach, margin: number)
 		-- Reserve the full footprint of a head at the line, even during an empty count-in.
 		local nearest = origin * v(0, 0.34, signs.judgment + 2.9)
-		local depth = (eye.Y - nearest.Y) / math.max(0.01, topSlope(eye, rider) - 0.009 - margin)
+		local roll = if coaster then coach.bank + coach.lean else 0
+		local slope = topSlope(eye, rider, roll)
+		if coaster then
+			slope = math.min(slope, topSlope(eye, coach.body, roll))
+		end
+		local depth = (eye.Y - nearest.Y) / math.max(0.01, slope - 0.009 - margin)
 		local room = 158 + signs.judgment - chart.horizon * scale - 3
 		local shift = math.clamp(depth - (eye.Z - nearest.Z), 0, room)
 		surface = origin - v(0, 0, shift)
@@ -139,11 +145,10 @@ return function(scene: Instance, origin: CFrame, notes: { Chart.Note }, clock: T
 		return if coaster then coaster.at(offset) else surface * cf(0, 0, signs.judgment - offset * scale)
 	end
 	local function draw(song: number, distance: number, reduced: boolean, burstAt: number?)
-		local pitch = 0
 		if slide then
 			slide(distance)
 		elseif coaster then
-			pitch = coaster.draw(song, surface * cf(0, 0, signs.judgment), reduced, burstAt)
+			coaster.draw(song, surface * cf(0, 0, signs.judgment), reduced, burstAt)
 		end
 		local frame = chart.sample(song)
 		local beat = clock.at(song)
@@ -178,7 +183,6 @@ return function(scene: Instance, origin: CFrame, notes: { Chart.Note }, clock: T
 			place(heads[m], position * cf(x, 0.93, 0) * CFrame.Angles(tilt, 0, 0))
 		end
 		finish()
-		return pitch
 	end
 	return {
 		draw = draw,
