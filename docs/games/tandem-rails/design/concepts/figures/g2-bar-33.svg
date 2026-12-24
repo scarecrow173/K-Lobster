@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152 432" width="1152" height="432"
+     role="img" aria-labelledby="title desc" font-family="Yu Gothic, Meiryo, Noto Sans CJK JP, sans-serif"
+     font-size="18" font-weight="bold" text-anchor="middle">
+  <title id="title">G-2 練習譜面の33小節目。4拍目だけが指定同期</title>
+  <desc id="desc">方向担当は1拍目から左を保ち、2拍目で右へ切り替え、2拍裏で離す。3拍目に右で押し直し、4拍目で左へ切り替え、4拍裏で離す。打撃は1、1裏、2裏、3、4、4裏。4拍目の切替と打撃だけが同期対象。二人がそれぞれ15ミリ秒ずつ早い、遅い場合は同期するが、25ミリ秒ずつずれると同期しない。</desc>
+  <defs>
+    <path id="tap" d="M0 -15 23 0 0 15 -23 0Z" fill="#66ecfa" stroke="#dcfcff" stroke-width="2.5"/>
+    <g id="release" fill="none" stroke="#ffbd76" stroke-width="4">
+      <path d="M-9 -13H0V13H-9M9 -13V13"/>
+    </g>
+    <g id="switch" stroke="#fff0d7" stroke-width="3" fill="#ac520f">
+      <path d="M-19 0 -9 -13H9L19 0 9 13H-9Z"/>
+      <path d="M-7 0H7M1 -6 7 0 1 6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </defs>
+  <rect width="1152" height="432" rx="18" fill="#142637"/>
+  <text x="32" y="43" text-anchor="start" font-size="24" fill="#ffffff">G-2　33小節目　｜　同じ拍で打つ。4拍目だけ、二人で合わせる。</text>
+  <text x="1120" y="42" text-anchor="end" fill="#bfd0de" font-size="16">150 BPM　／　1目盛 200 ms</text>
+  <rect x="146" y="66" width="978" height="226" rx="12" fill="#20384b"/>
+  <rect x="880" y="66" width="96" height="226" rx="12" fill="#563b78"/>
+  <g stroke="#506375" stroke-width="1.5">
+    <path d="M208 106V280M448 106V280M688 106V280"/>
+    <path d="M328 106V280M568 106V280M808 106V280M1048 106V280" stroke-dasharray="4 6"/>
+  </g>
+  <g fill="#f2f7fa" font-size="19">
+    <text x="82" y="94">拍 →</text>
+    <text x="208" y="94">1</text><text x="448" y="94">2</text><text x="688" y="94">3</text>
+    <text x="928" y="94">4</text>
+    <g fill="#b1c5d6" font-size="16">
+      <text x="328" y="94">裏</text><text x="568" y="94">裏</text>
+      <text x="808" y="94">裏</text><text x="1048" y="94">裏</text>
+    </g>
+  </g>
+  <path d="M928 166V257" stroke="#dfb2ff" stroke-width="6"/>
+  <rect x="889" y="198" width="78" height="30" rx="15" fill="#edd4ff"/>
+  <text x="928" y="219" font-size="17" fill="#4d2373">LINK</text>
+  <g fill="#ffc17b">
+    <text x="82" y="148">P1　方向</text><text x="82" y="174" font-size="15">側面の帯</text>
+    <text x="208" y="132">左で開始</text><text x="448" y="132">右へ切替</text>
+    <text x="568" y="132">離す</text><text x="688" y="132">右で押し直す</text>
+    <text x="928" y="132">左へ切替</text><text x="1048" y="132">離す</text>
+    <path d="M208 166H568M688 166H1048" stroke="#ff9f42" stroke-width="11"/>
+    <path d="M188 166 217 151V181Z" stroke="#ffebce" stroke-width="2.5"/>
+    <circle cx="688" cy="166" r="13" fill="#20384b" stroke="#ffbf77" stroke-width="5"/>
+    <use href="#switch" transform="translate(448 166)"/>
+    <use href="#switch" transform="translate(928 166) rotate(180)"/>
+    <use href="#release" transform="translate(568 166)"/>
+    <use href="#release" transform="translate(1048 166)"/>
+  </g>
+  <g fill="#8deefa">
+    <text x="82" y="247">P2　打撃</text><text x="82" y="273" font-size="15">中央の単打</text>
+    <use href="#tap" x="208" y="257"/><use href="#tap" x="328" y="257"/>
+    <use href="#tap" x="568" y="257"/><use href="#tap" x="688" y="257"/>
+    <use href="#tap" x="928" y="257"/><use href="#tap" x="1048" y="257"/>
+  </g>
+  <g text-anchor="start">
+    <text x="32" y="330" font-size="18" fill="#e3cef9">4拍目の例　両者とも PERFECT。二人の打点差で、車体の反応が変わる。</text>
+    <rect x="28" y="350" width="538" height="58" rx="10" fill="#392c56"/>
+    <rect x="584" y="350" width="540" height="58" rx="10" fill="#20384b"/>
+    <text x="46" y="386" fill="#ffffff">−15 / ＋15 ms　差 30 ms<tspan fill="#e5bdff">　個別反応 ＋ 紫の共鳴波</tspan></text>
+    <text x="602" y="386" fill="#ffffff">−25 / ＋25 ms　差 50 ms<tspan fill="#bfdeed">　個別反応のみ</tspan></text>
+  </g>
+</svg>
