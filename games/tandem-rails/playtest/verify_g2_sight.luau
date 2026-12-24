@@ -3,7 +3,7 @@
 -- the play area. Query flags are enabled only on this disposable scene.
 local run = game:GetService("RunService")
 assert(run:IsStudio() and run:IsClient(), "Use Studio Play / Client")
-local preview = game:GetService("Players").LocalPlayer.PlayerScripts.TandemRailsClient.G2Preview
+local preview = game:GetService("Players").LocalPlayer.PlayerScripts.TandemRailsClient.RhythmRide
 local shared = game:GetService("ReplicatedStorage").Shared
 local Transport = require(shared.RhythmTransport)
 local horizon = require(shared.Rhythm).horizon

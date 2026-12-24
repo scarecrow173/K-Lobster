@@ -1,7 +1,7 @@
 --!strict
 local shared = game:GetService("ReplicatedStorage").Shared
 local Chart = require(shared.RhythmChart)
-local compile = require(shared.G2RailFrame)
+local compile = require(shared.RhythmRailFrame)
 local signs = require(script.Parent.RailSigns)
 local Cart = require(script.Parent.Cart)
 local track = require(script.Parent.Track)

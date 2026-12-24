@@ -178,7 +178,7 @@ end, function(trial, port)
 	task.spawn(function()
 		local ok, err = pcall(function()
 			if port.preview then
-				require(script.Parent.G2Preview)(port, world.folder, camera, dispatchAction)
+				require(script.Parent.RhythmRide.Preview)(port, world.folder, camera, dispatchAction)
 			else
 				require(script.Parent.RhythmTrial)(trial, port, world.folder, camera, dispatchAction)
 			end

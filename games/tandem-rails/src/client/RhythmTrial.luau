@@ -7,7 +7,7 @@ local run = game:GetService("RunService")
 local padControl = require(script.Parent.RhythmPad)
 local Effects = require(storage.Shared.RhythmEffects)
 local R = require(storage.Shared.Rhythm)
-local frameTimes = require(storage.Shared.G2FrameTimes)
+local frameTimes = require(storage.Shared.RhythmFrameTimes)
 local Audio = require(script.Parent.RhythmAudio)
 local Bus = require(storage.ActionBus)
 
@@ -54,7 +54,7 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 	gui.Parent = players.LocalPlayer:WaitForChild("PlayerGui")
 	local strike = if input:GetStringForKeyCode(Enum.KeyCode.ButtonA) == "ButtonCross" then "×" else "A"
 	if port.presentation == "3d" then
-		local Ride = require(script.Parent.G2Preview.Ride)
+		local Ride = require(script.Parent.RhythmRide)
 		view = Ride(gui, trial.controllers, round, strike, port, course, camera, dispatchAction)
 	else
 		view = FlatView(gui, trial.variant, trial.controllers, round, strike, port.readyPad ~= nil)

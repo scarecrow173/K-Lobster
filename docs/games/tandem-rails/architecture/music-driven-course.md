@@ -17,7 +17,7 @@
 | E　手応え | [即時音と拍同期の返答](../../../../games/tandem-rails/src/shared/RhythmEffects.luau)と4段階の判定 | 個人の打撃と協力成功を分ける。G-2 は保持中の相棒の成功も耳と中央ランプに返す |
 | F　編成 | [4小節ごとの集計](../../../../games/tandem-rails/src/shared/RhythmArrangement.luau)と[音量の制御](../../../../games/tandem-rails/src/client/RhythmStems.luau) | 基本・伴奏・装飾の3段階。全編成に固定した同じ譜面とも比較できる |
 | G　曲の接続 | [区間の連結](../../../../games/tandem-rails/src/shared/RhythmProgram.luau)と[場面専用の操作列](../../../../games/tandem-rails/src/shared/RhythmDetours.luau) | 32小節の寄り道を挿入して本線33小節目に戻る。曲、テンポ、調、譜面、打音が同じ境界で切り替わる |
-| H　経路の再現 | [進路選択](../../../../games/tandem-rails/src/client/RhythmHost.luau)・[背景配置](../../../../games/tandem-rails/src/client/G2Preview/Workshop.luau)・[再生照合](../../../../games/tandem-rails/playtest/compare_rhythm.py) | 選択または抽選した進路とシードを入力に対応付け、同じ試合を再構成する。G-2 では左右反転、二つの場面の背景と立体コースも試せる |
+| H　経路の再現 | [進路選択](../../../../games/tandem-rails/src/client/RhythmHost.luau)・[背景配置](../../../../games/tandem-rails/src/client/RhythmRide/Workshop.luau)・[再生照合](../../../../games/tandem-rails/playtest/compare_rhythm.py) | 選択または抽選した進路とシードを入力に対応付け、同じ試合を再構成する。G-2 では左右反転、二つの場面の背景と立体コースも試せる |
 
 ## 1回の走行で何が変わるか
 

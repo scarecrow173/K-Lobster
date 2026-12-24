@@ -3,7 +3,7 @@ local Transport = require("../src/shared/RhythmTransport")
 local Course = require("../src/shared/RhythmCourse")
 local Motion = require("../src/shared/RhythmMotion")
 local chart = require("../src/shared/RhythmChart")
-local Rail = require("../src/shared/G2RailFrame")
+local Rail = require("../src/shared/RhythmRailFrame")
 
 local function near(a: number, b: number)
 	assert(math.abs(a - b) < 1e-7, tostring(a) .. " vs " .. tostring(b))

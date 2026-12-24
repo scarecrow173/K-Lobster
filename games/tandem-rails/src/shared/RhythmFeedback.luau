@@ -2,7 +2,7 @@
 -- Presentation observes the accepted controls, judgments and awards. Nothing here sends input.
 local Rhythm = require("./Rhythm")
 local Chart = require("./RhythmChart")
-local Rail = require("./G2RailFrame")
+local Rail = require("./RhythmRailFrame")
 type Note = Chart.Note
 type Marker = Rail.Marker
 type Round = typeof(Chart.run("G-2", Rhythm))

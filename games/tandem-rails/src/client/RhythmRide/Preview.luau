@@ -5,8 +5,8 @@ local RunService = game:GetService("RunService")
 local shared = game:GetService("ReplicatedStorage").Shared
 local Chart = require(shared.RhythmChart)
 local Rhythm = require(shared.Rhythm)
-local stage = require(script.Stage)
-local overlay = require(script.Overlay)
+local stage = require(script.Parent.Stage)
+local overlay = require(script.Parent.Overlay)
 local song = Rhythm.time(33, 5)
 
 return function(port: any, course: Folder, camera: Camera, dispatch: (string) -> ())

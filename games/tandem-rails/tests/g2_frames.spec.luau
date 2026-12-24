@@ -1,7 +1,7 @@
 --!strict
 local R = require("../src/shared/Rhythm")
 local transport = require("../src/shared/RhythmTransport")
-local frames = require("../src/shared/G2FrameTimes")
+local frames = require("../src/shared/RhythmFrameTimes")
 
 return function(test: (string, () -> ()) -> ())
 	test("profile windows follow musical time across variable sections", function()

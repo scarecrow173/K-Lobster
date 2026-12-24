@@ -1,7 +1,7 @@
 --!strict
 local Rhythm = require("../src/shared/Rhythm")
 local Chart = require("../src/shared/RhythmChart")
-local compile = require("../src/shared/G2RailFrame")
+local compile = require("../src/shared/RhythmRailFrame")
 
 local function near(a: number, b: number): boolean
 	return math.abs(a - b) < 1e-7

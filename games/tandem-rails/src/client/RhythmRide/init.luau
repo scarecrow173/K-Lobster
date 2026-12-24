@@ -3,11 +3,11 @@ local RunService = game:GetService("RunService")
 local shared = game:GetService("ReplicatedStorage").Shared
 local R = require(shared.Rhythm)
 local Chart = require(shared.RhythmChart)
-local feedback = require(shared.G2Feedback)
-local handling = require(script.Parent.Handling)
-local resonance = require(script.Parent.Resonance)
-local scene = require(script.Parent.Stage)
-local hud = require(script.Parent.RideHud)
+local feedback = require(shared.RhythmFeedback)
+local handling = require(script.Handling)
+local resonance = require(script.Resonance)
+local scene = require(script.Stage)
+local hud = require(script.RideHud)
 
 return function(
 	gui: ScreenGui,

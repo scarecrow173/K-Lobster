@@ -352,7 +352,7 @@ class RhythmTest(unittest.TestCase):
             driver = adapter.session_transport(args, trial)
             driver.validate(trial)
             self.assertEqual(driver.payload(trial)["presentation"], expected)
-            self.assertIn("../src/client/G2Preview/Ride.luau", driver.game_sources)
+            self.assertIn("../src/client/RhythmRide/init.luau", driver.game_sources)
             self.assertTrue(all((FOLDER / source).is_file() for source in driver.game_sources))
         args, _, trial, adapter = setup("G-1", playtest.read(FOLDER / "rhythm-pads.json"), ["one"])
         trial["controllers"] = args.session_config.controllers

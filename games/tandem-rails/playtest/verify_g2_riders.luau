@@ -6,7 +6,7 @@ local player = game:GetService("Players").LocalPlayer
 local storage = game:GetService("ReplicatedStorage")
 local shared = storage.Shared
 assert(run:IsStudio() and run:IsClient(), "Use Studio Play / Client")
-local preview = player.PlayerScripts.TandemRailsClient.G2Preview
+local preview = player.PlayerScripts.TandemRailsClient.RhythmRide
 local chase = require(preview.Chase)
 local signs = require(preview.RailSigns)
 local r = require(shared.Rhythm)
@@ -20,7 +20,7 @@ local function check(seat: number)
 	local clock = round.clock
 	local route = require(preview.Parent.RhythmPath)(clock)
 	local rail = require(preview.Rails)(scene, origin, round.notes, clock)
-	local frame = require(shared.G2Feedback)(round, rail.markers, true)
+	local frame = require(shared.RhythmFeedback)(round, rail.markers, true)
 	local actors = Instance.new("Folder")
 	actors.Parent = scene
 	local left, right, cart = require(preview.Cart)(actors, origin)

@@ -156,7 +156,7 @@ class Exchange:
                 raise ValueError("use the shared Studio client for controls (CPU requires host studio-client)")
             self.game_sources = self.game_sources + [
                 "../" + file.relative_to(ROOT.parent).as_posix()
-                for pattern in ("client/Rhythm*.luau", "client/G2Preview/*.luau", "shared/G2*.luau")
+                for pattern in ("client/Rhythm*.luau", "client/RhythmRide/*.luau")
                 for file in sorted((ROOT.parent / "src").glob(pattern))
             ]
         if not self.studio and self.clients:

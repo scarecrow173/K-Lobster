@@ -6,7 +6,7 @@ local client = game:GetService("Players").LocalPlayer.PlayerScripts.TandemRailsC
 local shared = game:GetService("ReplicatedStorage").Shared
 local chart = require(shared.RhythmChart)
 local rhythm = require(shared.Rhythm)
-local rails = require(client.G2Preview.Rails)
+local rails = require(client.RhythmRide.Rails)
 local Transport = require(shared.RhythmTransport)
 local path = require(client.RhythmPath)
 
@@ -41,8 +41,8 @@ end
 local function checkProjection(choice: string?, seed: number?)
 	local clock = Transport("g2", choice, seed)
 	local route = path(clock)
-	local chase = require(client.G2Preview.Chase)
-	local signs = require(client.G2Preview.RailSigns)
+	local chase = require(client.RhythmRide.Chase)
+	local signs = require(client.RhythmRide.RailSigns)
 	local origin = CFrame.new()
 	local minimum = math.huge
 	local low, high = 180, 0
@@ -97,7 +97,7 @@ end
 local function checkLens()
 	local clock = Transport("g2")
 	local route = path(clock)
-	local chase = require(client.G2Preview.Chase)
+	local chase = require(client.RhythmRide.Chase)
 	local origin = CFrame.new()
 	local line = CFrame.new(0, 0, -17)
 	local minLag, maxLag = 0, 0

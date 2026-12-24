@@ -1,8 +1,8 @@
 --!strict
 local R = require("../src/shared/Rhythm")
 local Session = require("../src/shared/RhythmSession")
-local Feedback = require("../src/shared/G2Feedback")
-local Rail = require("../src/shared/G2RailFrame")
+local Feedback = require("../src/shared/RhythmFeedback")
+local Rail = require("../src/shared/RhythmRailFrame")
 local Bus = require("../../../packages/action-bus/src")
 local Journal = require("../../../packages/action-bus/src/InputJournal")
 
