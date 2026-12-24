@@ -28,7 +28,9 @@ flowchart LR
     Plan["PlaySession<br/>席・経験・記録"] --> Driver["rhythm_session.py<br/>8小節ごとの方針"]
     Driver -->|標準入出力| Lune["Lune<br/>rhythmDriver"]
     Driver -->|AgentBridge| Client["Studio<br/>RhythmHost / RhythmTrial"]
-    Menu["6 / 7・パッド2台"] --> Client
+    Menu["6 / 7・パッド2台<br/>9・パッド1〜2台"] --> Client
+    Client --> Flat["2D・G-1 / G-2"]
+    Client --> Ride["3D・G-2 走行"]
     Lune --> Core["RhythmSession<br/>ActionBus・判定・InputJournal"]
     Client --> Core
     Core -->|表示中の記号| Motor["RhythmMotor"]
@@ -36,6 +38,8 @@ flowchart LR
     Core -->|受理入力・結果| Plan
     Client --> Mixer["RhythmAudio<br/>打点に合わせて予約"]
 ```
+
+Studio の G-2 は試行の `presentation` で [3D走行](g2-graphics-plan.md) と2Dを切り替える。どちらも同じ記録と判定を使い、AI に渡す記号は共通。**8** は構図だけを確かめるための入口で、時計を起動しない。
 
 `AgentBridge` は公開観測と方針、手動のブリッジ試験用のボタンを運ぶ。セッション開始・中断・終了結果と入力記録の取得は、試行IDで区別した `RhythmSession` の BindableFunction が担当する。ホストは曲の終了まで他の開始要求を拒否する。終了後の操作記録と譜面全体は方針決定の観測には含めない。
 
