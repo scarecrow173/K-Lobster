@@ -14,7 +14,7 @@ uv run games/tandem-rails/audio/greybox/interactive/compile_music.py --studio $s
 
 [変換処理](compile_music.py) は各モノラルステムに [music.json](music.json) の左右の音量 `gainLR` を適用する。曲ごとに3本を加算し、試聴用の全編成と全サンプルを照合する。16 bit PCM の丸めによる差は最大2段階まで許容する。原音は変更しない。
 
-`--studio` を付けると、5曲のステレオステム15本と[効果音12本](../sfx.json)を Studio の実行ファイルに隣接する `content/sounds/k-lobster-greybox/` に配置する。内容に応じたファイル名を使い、異なる内容の既存ファイルは上書きしない。Cloud 同期は行わない。Studio の更新で実行ファイルの場所が変わったときも同じ手順を使う。
+`--studio` を付けると、5曲のステレオステム15本と[効果音16本](../sfx.json)を Studio の実行ファイルに隣接する `content/sounds/k-lobster-greybox/` に配置する。内容に応じたファイル名を使い、異なる内容の既存ファイルは上書きしない。Cloud 同期は行わない。Studio の更新で実行ファイルの場所が変わったときも同じ手順を使う。
 
 制作データを更新した場合だけ `--write` で [RhythmMusic](../../../src/shared/RhythmMusic.luau) を再生成し、変更された曲の境界と参照先をレビューする。実行中の Studio にも再配置してから Play を開始する。
 

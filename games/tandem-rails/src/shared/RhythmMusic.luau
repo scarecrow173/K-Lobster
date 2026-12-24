@@ -242,5 +242,31 @@ return {
 			["impact"] = 0.386,
 			["policy"] = "cue",
 		},
+		["wind"] = {
+			["asset"] = "rbxasset://sounds/k-lobster-greybox/2a8f84bf912ce49d.wav",
+			["duration"] = 7.75,
+			["impact"] = 0.0,
+			["policy"] = "loop",
+		},
+		["wheel"] = {
+			["asset"] = "rbxasset://sounds/k-lobster-greybox/102ded62476a42dc.wav",
+			["duration"] = 5.85,
+			["impact"] = 0.0,
+			["policy"] = "loop",
+		},
+		["flange"] = {
+			["asset"] = "rbxasset://sounds/k-lobster-greybox/7da614bdcbf9f9ec.wav",
+			["duration"] = 2.42,
+			["impact"] = 0.0,
+			["policy"] = "loop",
+		},
+		["joint"] = {
+			["asset"] = "rbxasset://sounds/k-lobster-greybox/e56be5f8fc856c73.wav",
+			["duration"] = 0.24,
+			["impact"] = 0.035,
+			["policy"] = "beat",
+			["grid"] = 1,
+			["minLeadBeats"] = 0,
+		},
 	},
 }

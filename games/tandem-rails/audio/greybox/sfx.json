@@ -74,6 +74,30 @@
       "policy": "cue",
       "durationMs": 946,
       "impactMs": 386
+    },
+    "wind": {
+      "file": "se/wind.wav",
+      "policy": "loop",
+      "durationMs": 7750,
+      "impactMs": null
+    },
+    "wheel": {
+      "file": "se/wheel.wav",
+      "policy": "loop",
+      "durationMs": 5850,
+      "impactMs": null
+    },
+    "flange": {
+      "file": "se/flange.wav",
+      "policy": "loop",
+      "durationMs": 2420,
+      "impactMs": null
+    },
+    "joint": {
+      "file": "se/joint.wav",
+      "policy": "beat",
+      "durationMs": 240,
+      "impactMs": 35
     }
   },
   "tracks": {
