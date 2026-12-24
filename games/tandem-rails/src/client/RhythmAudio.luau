@@ -2,6 +2,7 @@
 local Sound = game:GetService("SoundService")
 local Content = game:GetService("ContentProvider")
 local R = require(game:GetService("ReplicatedStorage").Shared.Rhythm)
+local Arrangement = require(game:GetService("ReplicatedStorage").Shared.RhythmArrangement)
 local Audio = {}
 export type Clip = {
 	asset: string,
@@ -16,7 +17,7 @@ type Voice = { player: AudioPlayer, free: number }
 
 Audio.probe = require(script.Parent.RhythmClips)
 
-function Audio.prepare(clips: { [string]: Clip }, music: any?)
+function Audio.prepare(clips: { [string]: Clip }, music: any?, arrangement: Arrangement.Arrangement?)
 	local bank = table.clone(clips)
 	local stems: { AudioPlayer } = {}
 	local running: { AudioPlayer } = {}
@@ -148,6 +149,21 @@ function Audio.prepare(clips: { [string]: Clip }, music: any?)
 		a.Volume = bank[key].gain * level
 		a.PlaybackSpeed = rate
 	end
+	local previousBody, previousSpark = -1, -1
+	local function arrange(t: number)
+		if not arrangement then
+			return
+		end
+		local body, spark = arrangement.gains(t)
+		if previousBody ~= body then
+			pools.body[1].player.Volume = bank.body.gain * body
+			previousBody = body
+		end
+		if previousSpark ~= spark then
+			pools.spark[1].player.Volume = bank.spark.gain * spark
+			previousSpark = spark
+		end
+	end
 	local spreads, drifts = {}, {}
 	local interruptions = 0
 	local missing, maximum, worstAt, longest, late = 0, 0, 0, 0, 0
@@ -186,6 +202,7 @@ function Audio.prepare(clips: { [string]: Clip }, music: any?)
 	end
 	return {
 		measure = measure,
+		arrange = arrange,
 		report = function()
 			table.sort(spreads)
 			table.sort(drifts)
@@ -204,6 +221,7 @@ function Audio.prepare(clips: { [string]: Clip }, music: any?)
 		end,
 		start = function()
 			assert(not zero, "rhythm clock already started")
+			arrange(0)
 			zero = Sound:GetMixerTime() + R.countIn + preroll + 1
 			for _, a in running do
 				a:Play(origin())

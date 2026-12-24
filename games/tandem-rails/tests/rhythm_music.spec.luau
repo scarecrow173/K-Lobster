@@ -11,6 +11,19 @@ local rebuild = " — review the source and run uv run " .. root .. "interactive
 return function(test: (string, () -> ()) -> ())
 	test("the G clock reaches the frame and key of every authored section without gaps", function()
 		local data = serde.decode("json", fs.readFile(root .. "interactive/music.json"))
+		for key, value in data.vertical do
+			assert(music.vertical[key] == value, "mix rule: " .. key .. rebuild)
+		end
+		for i, layer in data.layers do
+			assert(music.layers[i] == layer.id, "mix order" .. rebuild)
+		end
+		for key, value in data.junction do
+			if type(value) == "table" then
+				assert(table.concat(music.junction[key], ",") == table.concat(value, ","), key .. rebuild)
+			else
+				assert(music.junction[key] == value, key .. rebuild)
+			end
+		end
 		for song, source in data.tracks do
 			local clock = transport(song)
 			local track = clock.track
@@ -27,7 +40,13 @@ return function(test: (string, () -> ()) -> ())
 				local pos = song .. " bar " .. section.bar .. rebuild
 				local seconds = section.frame / data.sampleRate
 				local event = clock.section(seconds)
-				assert(event == track.sections[i] and event.id == section.id and event.key == section.key, pos)
+				assert(
+					event == track.sections[i]
+						and event.id == section.id
+						and event.key == section.key
+						and event.energy == section.energy,
+					pos
+				)
 				assert(math.abs(60 / event.period - section.bpm) < 1e-6, pos)
 				assert(math.abs(clock.time((section.bar - 1) * 4) - seconds) * data.sampleRate < 0.5, pos)
 				assert(math.round(nextFrame) == section.frame, pos)

@@ -99,7 +99,7 @@ return function(
 	camera: Camera,
 	line: BasePart,
 	controllers: { [string]: string },
-	stats: { points: number, links: number, burst: number, gauge: number },
+	stats: { points: number, links: number, burst: number, gauge: number, layers: number },
 	strike: string,
 	dispatch: (string) -> (),
 	clock: Transport.Clock,
@@ -117,6 +117,21 @@ return function(
 	local info =
 		label(track, string.format("G-2    /    %g BPM", 60 / clock.section(0).period), v(17, 44), 201, 16, gold)
 	local bar = label(track, "全 56 小節", v(17, 69), 201, 17, ivory)
+	local layers = {}
+	if clock.track then
+		for i = 1, 3 do
+			local indicator = Instance.new("Frame")
+			indicator.Name = "Layer" .. i
+			indicator.AnchorPoint = Vector2.new(0, 1)
+			indicator.BackgroundColor3 = Color3.fromHex(gold)
+			indicator.BorderSizePixel = 0
+			indicator.Size = xy(5, i * 4 + 3)
+			indicator.Position = xy(179 + 9 * i, 61)
+			round(indicator, 2)
+			indicator.Parent = track
+			layers[i] = indicator
+		end
+	end
 	local board = panel("Score", 1, 0, 215, 90)
 	local score = center(board, "0000000", 1, 215, 42, ivory)
 	score.Font = Enum.Font.GothamBlack
@@ -204,6 +219,10 @@ return function(
 		title.Visible = not small
 		track.Size = xy(if small then 182 else 228, if small then 70 else 103)
 		info.Position = xy(17, if small then 7 else 44)
+		info.TextSize = if small then 14 else 16
+		for i, indicator in layers do
+			indicator.Position = xy((if small then 141 else 179) + 9 * i, if small then 26 else 61)
+		end
 		bar.Position = xy(17, if small then 34 else 69)
 		back.Size = xy(if size.Y < 490 then 108 else 160, 41)
 		back.Text = if size.Y < 490 then "戻る" else "Backspace    戻る"
@@ -267,7 +286,14 @@ return function(
 		local beat = clock.at(t)
 		local section = clock.section(t)
 		local measure = math.clamp(math.floor(beat / 4) + 1, 1, 56)
-		info.Text = string.format("G-2  /  %g BPM   %s", 60 / section.period, section.key)
+		info.Text = string.format(
+			if title.Visible then "G-2  /  %g BPM   %s" else "%g BPM  %s",
+			60 / section.period,
+			section.key
+		)
+		for i, indicator in layers do
+			indicator.BackgroundTransparency = if stats.layers >= i then 0 else 0.77
+		end
 		local upcoming, left = course.warning(t)
 		if upcoming and left then
 			bar.Text = string.format("%s   あと %d 拍", approaches[upcoming], math.ceil(left))

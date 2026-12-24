@@ -65,6 +65,9 @@ local function new(
 	local clock = round.clock
 	assert(clock.track or not trial.mix, "a rhythm mix requires a song")
 	local arrangement = if clock.track then Arrangement(clock, round.bars, trial.mix or "adaptive") else nil
+	if arrangement then
+		round.stats.layers = arrangement.events[1].layers
+	end
 	local steer = trial.variant == "G-2" and not trial.legacyChord
 	if trial.legacyChord then
 		assert(trial.variant == "G-2" and trial.controllers.Front == "recorded", "chords are for old recordings only")
@@ -178,6 +181,7 @@ local function new(
 			score = round.stats.points,
 			links = round.stats.links,
 			energy = round.stats.gauge,
+			layers = if arrangement then round.stats.layers else nil,
 		}
 	end
 	local motors = {}
@@ -228,6 +232,7 @@ local function new(
 		end
 		if arrangement then
 			arrangement.advance(math.min(now, checked[1], checked[2]))
+			round.stats.layers = arrangement.events[#arrangement.events].layers
 		end
 	end
 	local function result()

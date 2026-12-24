@@ -73,7 +73,7 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 	if clock.track then
 		bank.beat = Audio.probe.beat
 	end
-	audio = Audio.prepare(bank, clock.track)
+	audio = Audio.prepare(bank, clock.track, session.arrangement)
 	if port.presentation == "3d" then
 		view.loaded()
 	end
@@ -211,6 +211,7 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 		end
 		session.step(t, offsets)
 		if effects then
+			audio.arrange(t)
 			effects.step(t)
 		end
 		view.draw(t, t + display / 1000, dropped + (if effects then effects.stats.busy else 0))

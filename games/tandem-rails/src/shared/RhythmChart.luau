@@ -172,7 +172,7 @@ function Chart.run(mode: string, rules: any, song: string?, onMiss: ((Note) -> (
 		maximum += 100
 	end
 	local awards: { [number]: string } = {}
-	local stats = { points = 0, gauge = 0, links = 0, burst = 0 }
+	local stats = { points = 0, gauge = 0, links = 0, burst = 0, layers = 0 }
 	local function credit(slot: number, value: number)
 		bars[math.floor(slot / 8) + 1].earned += value
 		stats.points += value

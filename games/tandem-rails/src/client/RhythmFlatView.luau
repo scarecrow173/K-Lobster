@@ -32,7 +32,8 @@ return function(
 	local clock = round.clock
 	local function tempo(t: number)
 		local section = clock.section(t)
-		return string.format("%g BPM %s", 60 / section.period, section.key)
+		local layers = if clock.track then "  MIX " .. round.stats.layers .. "/3" else ""
+		return string.format("%g BPM %s%s", 60 / section.period, section.key, layers)
 	end
 	local white = Color3.new(1, 1, 1)
 	local colors = { Color3.fromRGB(72, 231, 221), Color3.fromRGB(255, 173, 84) }
