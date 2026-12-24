@@ -4,10 +4,17 @@ local shared = game:GetService("ReplicatedStorage").Shared
 local R = require(shared.Rhythm)
 local Feedback = require(shared.G2Feedback)
 local ui = require(script.Parent.Panels)
+local signs = require(script.Parent.RailSigns)
 local label, round, ivory = ui.label, ui.round, ui.ivory
 local v, xy = Vector2.new, UDim2.fromOffset
 local orange, cyan, gold, violet = "ffb558", "72eeff", "ffdb94", "eab4ff"
 local colors = { orange, cyan }
+local grades: { [string]: Color3 } = {
+	PERFECT = Color3.fromHex("ffe371"),
+	GREAT = Color3.fromHex("71ffba"),
+	GOOD = Color3.fromHex("e2eaff"),
+	MISS = Color3.fromHex("ff94a4"),
+}
 local roles, names = { "Front", "Rear" }, { "方向", "打撃" }
 local events: { [string]: string } = { hold = "保持  ", switch = "切替  ", release = "解除  " }
 local awarded: { [string]: string } =
@@ -25,6 +32,37 @@ local function center(parent: Instance, text: string, y: number, w: number, size
 	local l = label(parent, text, v(0, y), w, size, tint)
 	l.TextXAlignment = Enum.TextXAlignment.Center
 	return l
+end
+
+-- Anchor to the fitted line so avatar height and screen insets cannot move the
+-- reading relative to its lane. Reuse one label per hand even on rapid eighths.
+local function verdict(gui: ScreenGui, camera: Camera, line: BasePart, role: string)
+	local word = Instance.new("TextLabel")
+	word.Name = role .. "Grade"
+	word.BackgroundTransparency = 1
+	word.AnchorPoint = v(0.5, 0.5)
+	word.TextScaled = true
+	word.Font = Enum.Font.GothamBlack
+	word.Visible = false
+	local outline = Instance.new("UIStroke")
+	outline.Color = Color3.fromHex("23152a")
+	outline.Parent = word
+	word.Parent = gui
+	return function(hand: Feedback.Hand, age: number)
+		local tint = grades[hand.grade]
+		word.Visible = tint ~= nil and age < 0.36
+		if not word.Visible then
+			return
+		end
+		-- WorldToViewportPoint shares the DeviceSafeInsets origin of this ScreenGui.
+		local point = camera:WorldToViewportPoint(line.CFrame * Vector3.new(hand.lane * signs.outer, -1.32, 0))
+		local height = math.clamp(gui.AbsoluteSize.Y * 0.032, 15, 40)
+		word.Position, word.Size = xy(point.X, point.Y), xy(6 * height, height)
+		outline.Thickness = math.clamp(height / 15, 1, 2)
+		word.Text, word.TextColor3 = hand.grade, tint
+		local fade = math.clamp((age - 0.26) / 0.10, 0, 1)
+		word.TextTransparency, outline.Transparency = fade, fade
+	end
 end
 
 local function meter(parent: Instance, tint: string)
@@ -47,6 +85,8 @@ end
 
 return function(
 	gui: ScreenGui,
+	camera: Camera,
+	line: BasePart,
 	controllers: { [string]: string },
 	stats: { points: number, links: number, burst: number, gauge: number },
 	strike: string,
@@ -64,6 +104,7 @@ return function(
 	local totals = center(board, "LINK  0     BURST  0", 54, 215, 17, violet)
 
 	local seats, feedback, players, meters, captions = {}, {}, {}, {}, {}
+	local verdicts = { verdict(gui, camera, line, roles[1]), verdict(gui, camera, line, roles[2]) }
 	for side = 1, 2 do
 		local card = panel(roles[side], side - 1, 1, 236, 108)
 		seats[side] = card
@@ -183,10 +224,11 @@ return function(
 	local function response(side: number, hand: Feedback.Hand, t: number)
 		local readout = feedback[side]
 		local age = t - hand.changedAt
+		verdicts[side](hand, age)
 		if age < 0.42 then
 			local prefix = events[hand.event] or ""
 			readout.Text = if hand.event == "broken" then "保持が途切れた" else prefix .. hand.grade
-			readout.TextColor3 = Color3.fromHex(if hand.grade == "MISS" then "ff94a4" else ivory)
+			readout.TextColor3 = grades[hand.grade]
 		else
 			local nextMarker = hand.nextMarker
 			readout.Text = if hand.hold
@@ -254,22 +296,24 @@ return function(
 			20,
 			violet
 		)
-		for side, role in roles do
-			local y = 154 + (side - 1) * 48
-			label(result, "P" .. side .. "   " .. names[side], v(38, y), 115, 20, colors[side])
-			label(
-				result,
-				string.format(
-					"HIT  %.1f%%      PERFECT  %d      MISS  %d",
-					data[role .. "Accuracy"] * 100,
-					data[role .. "Perfect"],
-					data[role .. "Miss"]
-				),
-				v(170, y),
-				478,
-				20,
-				ivory
-			)
+		local columns = { "Accuracy", "Perfect", "Great", "Good", "Miss" }
+		local rows = { 169, 205 }
+		for column, field in columns do
+			local titleText = if field == "Accuracy" then "HIT" else string.upper(field)
+			local x = 123 + (column - 1) * 105
+			local header = center(result, titleText, 141, 105, 16, ivory)
+			header.Position = xy(x, 141)
+			header.TextColor3 = grades[titleText] or Color3.fromHex(ivory)
+			for side, role in roles do
+				local y = rows[side]
+				local count = data[role .. field]
+				local value = if field == "Accuracy" then string.format("%.1f%%", count * 100) else tostring(count)
+				local cell = center(result, value, y, 105, 21, ivory)
+				cell.Position = xy(x, y)
+			end
+		end
+		for side, name in names do
+			label(result, "P" .. side .. "   " .. name, v(33, rows[side]), 100, 20, colors[side])
 		end
 		center(
 			result,

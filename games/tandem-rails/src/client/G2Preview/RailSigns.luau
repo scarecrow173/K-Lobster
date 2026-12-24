@@ -16,7 +16,7 @@ Signs.judgment, Signs.outer, Signs.edgeRail = judgment, outer, edgeRail
 function Signs.receptors(parent: Instance, origin: CFrame)
 	local p = parts(parent, origin * cf(0, 0.5, judgment))
 	p.part("ThresholdShadow", cf(0, -0.08, 0), v(thresholdWidth, 0.13, 0.62), "4f342c")
-	p.part("Judgment", cf(), v(thresholdWidth, 0.09, 0.23), "fff9db", neon)
+	local line = p.part("Judgment", cf(), v(thresholdWidth, 0.09, 0.23), "fff9db", neon)
 	local receivers = {}
 	for lane = -1, 1 do
 		local x = outer * lane
@@ -29,7 +29,7 @@ function Signs.receptors(parent: Instance, origin: CFrame)
 			table.insert(edges, p.line("Receiver", right, tip, 0.15, "fff7e6", neon))
 		end
 	end
-	return receivers
+	return receivers, line
 end
 
 function Signs.band(parent: Instance, center: boolean, overlap: boolean)

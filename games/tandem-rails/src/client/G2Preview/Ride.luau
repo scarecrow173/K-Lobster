@@ -23,7 +23,7 @@ return function(
 	gui.ResetOnSpawn = false
 	local owner = if controllers.Front == "human" then 1 elseif controllers.Rear == "human" then 2 else 0
 	local stage = scene(port, course, camera, round.notes, owner)
-	local overlay = hud(gui, controllers, round.stats, strike, dispatch)
+	local overlay = hud(gui, camera, stage.line, controllers, round.stats, strike, dispatch)
 	local partnerPulse = workspace:GetAttribute("G2PartnerPulse") ~= false
 	local state = feedback(round, stage.markers, partnerPulse)
 	local cooperate = resonance(stage.scene, stage.origin, stage.kitten)

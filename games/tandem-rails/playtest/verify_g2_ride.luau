@@ -108,6 +108,57 @@ local function press(action: string)
 	assert(bridge:Invoke("dispatch", action, true), "Rejected " .. action)
 	bridge:Invoke("dispatch", action, false)
 end
+-- The opening four notes alternate left, center, right, center. The deliberate
+-- offsets exercise each real verdict without injecting a fake HUD state.
+local function grades()
+	local run = {
+		variant = "G-2",
+		controllers = { Front = "recorded", Rear = "recorded" },
+		recording = {
+			{ seat = "Front", at = 3.15, action = "LDown" },
+			{ seat = "Front", at = 3.20, action = "ADown" },
+			{ seat = "Front", at = 3.28, action = "AUp" },
+			{ seat = "Front", at = 3.28, action = "LUp" },
+			{ seat = "Rear", at = 3.65, action = "ADown" },
+			{ seat = "Rear", at = 3.71, action = "AUp" },
+			{ seat = "Front", at = 3.96, action = "RDown" },
+			{ seat = "Front", at = 4.08, action = "ADown" },
+			{ seat = "Front", at = 4.18, action = "AUp" },
+			{ seat = "Front", at = 4.20, action = "RUp" },
+		},
+	}
+	assert(endpoint:Invoke("start", id, run), "Cannot start grade check")
+	local colors: { [Color3]: boolean } = {}
+	local function check(at: number, role: string, expected: string, lane: number)
+		waitFor(function()
+			local t = state().rhythm.elapsed
+			return t ~= nil and t >= at
+		end, expected)
+		local hud = gui.RhythmTrial
+		local word = hud[role .. "Grade"] :: TextLabel
+		assert(word.Visible and word.Text == expected and word.TextFits and word.TextTransparency < 0.5, expected)
+		assert(not colors[word.TextColor3], "Duplicate grade color for " .. expected)
+		colors[word.TextColor3] = true
+		local line = camera:WorldToViewportPoint(workspace.G2Ride.Cues.Judgment.Position)
+		local top = word.AbsolutePosition - hud.AbsolutePosition
+		local bottom = top + word.AbsoluteSize
+		assert(top.Y > line.Y and bottom.Y <= hud.AbsoluteSize.Y, expected .. " should sit below the line")
+		assert(top.X >= 0 and bottom.X <= hud.AbsoluteSize.X, expected .. " off screen")
+		if lane == 0 then
+			assert(math.abs((top.X + bottom.X) / 2 - line.X) < 2, expected .. " off center")
+		else
+			assert(if lane < 0 then bottom.X < line.X else top.X > line.X, expected .. " on wrong lane")
+		end
+	end
+	check(0.08, "Front", "PERFECT", -1)
+	check(0.54, "Rear", "GREAT", 0)
+	check(0.96, "Front", "GOOD", 1)
+	check(1.39, "Rear", "MISS", 0)
+	assert(not gui.RhythmTrial.FrontGrade.Visible, "Stale P1 grade")
+	assert(endpoint:Invoke("cancel", id), "Cannot cancel grade check")
+	restored()
+end
+
 local function verify()
 	loadFailure()
 	assert(endpoint:Invoke("arm", id, trial), "Could not arm")
@@ -123,7 +174,8 @@ local function verify()
 	ready()
 	assert(endpoint:Invoke("cancel", id), "Cannot cancel at pad wait")
 	restored()
-	for _, start in { "StartG2Ride", "StartG2Ride", "StartG1" } do
+	grades()
+	for _, start in { "StartG2Ride", "StartG1" } do
 		press(start)
 		waitFor(function()
 			return state().rhythm.elapsed ~= nil
@@ -140,7 +192,7 @@ local function verify()
 		press("StopRhythm")
 		restored()
 	end
-	return "PASS preload failure, cancel while loading, ready layout, G-2 twice, G-1, course restoration"
+	return "PASS preload failure, cancel while loading, ready layout, four lane grades, G-2 twice, G-1, course restoration"
 end
 
 local ok, result = pcall(verify)

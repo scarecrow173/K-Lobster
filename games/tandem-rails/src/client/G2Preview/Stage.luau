@@ -104,6 +104,7 @@ return function(port: any, course: Folder, camera: Camera, notes: { Chart.Note }
 		kitten = kitten,
 		coach = coach,
 		occupants = occupants,
+		line = rail.line,
 		receivers = rail.receivers,
 		markers = rail.markers,
 		avatar = function()
