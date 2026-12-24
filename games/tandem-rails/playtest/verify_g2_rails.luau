@@ -10,8 +10,7 @@ local rails = require(client.G2Preview.Rails)
 local Transport = require(shared.RhythmTransport)
 local path = require(client.RhythmPath)
 
--- Check the actual chase transform near the crest with both an unobstructed
--- cart and the deepest allowed receptor adjustment for a tall rider.
+-- Check the vertical profile through the crest at both limits of the rider fit.
 local function checkSight()
 	local clock = Transport("g2")
 	local route = path(clock)
@@ -35,6 +34,62 @@ local function checkSight()
 	end
 	assert(minimum > 0, "Eighths changed depth order")
 	return minimum
+end
+
+-- Project all three moving lanes, including the bank of the camera. A
+-- centerline-only test misses depth reversals on the outside of a bend.
+local function checkProjection()
+	local clock = Transport("g2")
+	local route = path(clock)
+	local chase = require(client.G2Preview.Chase)
+	local signs = require(client.G2Preview.RailSigns)
+	local origin = CFrame.new()
+	local minimum = math.huge
+	local low, high = 180, 0
+	local stopped, stoppedField
+	local frames = {}
+	local history = {}
+	for _, reduced in { false, true } do
+		for _, z in { signs.judgment, -59 } do
+			for i = -8 * 8, clock.beats * 8 do
+				local beat = i / 8
+				local line = CFrame.new(0, 0, z)
+				route.update(clock.time(beat), line, reduced)
+				assert(route.at(0) == line, "judgment frame drifted")
+				local camera, field = chase(origin, route.ride, 1.1, reduced)
+				if reduced then
+					stopped, stoppedField = stopped or camera, stoppedField or field
+					assert(camera == stopped and field == stoppedField, "reduced motion moved the camera")
+				end
+				low, high = math.min(low, field), math.max(high, field)
+				local scale = 0.5 / math.tan(math.rad(field / 2))
+				local last = math.ceil(rhythm.horizon * 8)
+				for j = 0, last do
+					frames[j] = camera:ToObjectSpace(route.at(math.min(j / 8, rhythm.horizon)))
+				end
+				for _, x in { -signs.outer, 0, signs.outer } do
+					local prior = 1
+					for j = 0, last do
+						local p = frames[j] * Vector3.new(x, 0.93, 0)
+						local y = 0.5 + scale * p.Y / p.Z
+						assert(
+							p.Z < 0 and math.abs(scale * p.X / p.Z / 1.1) < 0.4 and y > 0.09 and y < 0.68,
+							"cue outside safe area"
+						)
+						if y >= prior then
+							error("cue depth reversal at beat " .. beat .. " lane " .. x .. " offset " .. j / 8)
+						end
+						if j >= 4 and j < last then
+							minimum = math.min(minimum, history[j - 4] - y)
+						end
+						history[j], prior = y, y
+					end
+				end
+			end
+		end
+	end
+	assert(minimum > 0.002 and low <= 44 and high >= 60, "insufficient separation or missing lens travel")
+	return { minGapPct = minimum * 100, narrow = low, wide = high }
 end
 
 local function verify(song: string?)
@@ -103,12 +158,14 @@ local function verify(song: string?)
 				local p = model:GetPivot().Position
 				local hold = model:FindFirstChild("Hold")
 				local side = if near(p.X, line.X) then 2 else 1
+				-- A curved strip meets the receptor at its near end, not at its midpoint.
 				if hold and hold:IsA("BasePart") then
 					local edge = hold.CFrame * Vector3.new(0, 0, hold.Size.Z / 2)
 					assert(hold.Size.Z > 0 and edge.Z <= line.Z + 0.002, "Hold overran line")
 					if near(edge.Z, line.Z) then
+						side = if near(edge.X, line.X) then 2 else 1
 						assert(not bands[side], "More than one band on a receptor")
-						bands[side] = hold.Position.X
+						bands[side] = edge.X
 					end
 				elseif near(p.Z, line.Z) then
 					if model:FindFirstChild("Sync") or model:FindFirstChild("Burst") then
@@ -191,5 +248,9 @@ local function verify(song: string?)
 	assert(ok, tostring(result))
 	return result
 end
-return game:GetService("HttpService")
-	:JSONEncode({ fixed = verify(nil), paws = verify("g2"), minAngleRad = checkSight() })
+return game:GetService("HttpService"):JSONEncode({
+	fixed = verify(nil),
+	paws = verify("g2"),
+	minAngleRad = checkSight(),
+	projection = checkProjection(),
+})

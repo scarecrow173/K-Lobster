@@ -7,7 +7,7 @@ local Chart = require("./RhythmChart")
 export type Marker = { note: Chart.Note, lane: number, glyph: string, beats: number }
 export type Band = { note: Chart.Note, lane: number, first: number, last: number, start: number, stop: number }
 local directions: { [string]: number } = { L = -1, l = -1, ["<"] = -1, R = 1, r = 1, [">"] = 1 }
-local horizon = (1 - Rhythm.line) / (Rhythm.scroll * Rhythm.beat)
+local horizon = Rhythm.horizon
 
 local function beats(slot: number, current: number): number
 	local delta = slot / 2 - current

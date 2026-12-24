@@ -2,6 +2,8 @@
 -- Song-relative seconds. Keep absolute mixer time out of judgment math.
 local Rhythm = { beat = 0.4, bar = 1.6, duration = 89.6, lead = 0.05, countIn = 3.2, line = 0.2, scroll = 0.46 }
 
+Rhythm.horizon = (1 - Rhythm.line) / (Rhythm.scroll * Rhythm.beat)
+
 function Rhythm.time(bar: number, eighth: number): number
 	assert(bar % 1 == 0 and eighth % 1 == 0 and eighth >= 0 and eighth < 8, "invalid bar or eighth index")
 	return ((bar - 1) * 8 + eighth) / 5

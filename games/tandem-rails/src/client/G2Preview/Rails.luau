@@ -154,7 +154,9 @@ return function(scene: Instance, origin: CFrame, notes: { Chart.Note }, clock: T
 				if stop - start < 0.0001 then
 					continue
 				end
-				local a, b = at(start).Position, at(stop).Position
+				local from, to = at(start), at(stop)
+				local offset = v(strip.lane * signs.outer, 0.4, 0)
+				local a, b = from * offset, to * offset
 				local length = (b - a).Magnitude
 				for _, part in piece.strips do
 					local size = part.Size
@@ -162,18 +164,18 @@ return function(scene: Instance, origin: CFrame, notes: { Chart.Note }, clock: T
 						part.Size = v(size.X, size.Y, length)
 					end
 				end
-				place(piece, CFrame.lookAt((a + b) * 0.5, b) + v(strip.lane * signs.outer, 0.4, 0))
+				place(piece, CFrame.lookAt((a + b) * 0.5, b, from.UpVector + to.UpVector))
 			end
 		end
 		for _, m in frame.markers do
 			local position = at(m.beats)
 			local x = m.lane * signs.outer
 			if bridges[m] then
-				place(bridges[m], position + v(x / 2, 0.66, 0))
+				place(bridges[m], position * cf(x / 2, 0.66, 0))
 			end
 			-- Lower the far diamonds so the intervening eighths stay distinct.
 			local tilt = if m.lane == 0 then 0.12 * math.clamp(1 - m.beats / 2.5, 0, 1) else 0.13
-			place(heads[m], (position + v(x, 0.93, 0)) * CFrame.Angles(tilt, 0, 0))
+			place(heads[m], position * cf(x, 0.93, 0) * CFrame.Angles(tilt, 0, 0))
 		end
 		finish()
 		return pitch
@@ -183,6 +185,8 @@ return function(scene: Instance, origin: CFrame, notes: { Chart.Note }, clock: T
 		fit = fit,
 		close = close,
 		course = course,
+		ride = if coaster then coaster.ride else nil,
+		at = at,
 		line = line,
 		receivers = receivers,
 		markers = chart.markers,
