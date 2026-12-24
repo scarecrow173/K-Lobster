@@ -103,7 +103,21 @@ def check_audio(name, track):
 def main():
     harmony = json.loads((ROOT / "harmony.json").read_text(encoding="utf-8"))
     tracks = DATA["tracks"]
+    vertical = DATA["vertical"]
+    assert [row["id"] for row in DATA["layers"]] == ["core", "body", "spark"]
+    initial = vertical["initialLayers"]
+    assert type(initial) is int and 1 <= initial <= len(DATA["layers"])
+    assert 0 <= vertical["lowerBelow"] < vertical["raiseAt"] <= 1
+    window = vertical["intervalBars"]
+    assert type(window) is int and window > 0
+    assert JUNCTION["fallback"] == "continue" and set(JUNCTION["fromTracks"]) == {"g1", "g2", "common"}
+    assert set(JUNCTION["scenes"]) == {"boss", "cupboard"}
+    assert (JUNCTION["insertBeforeBar"] - 1) % window == 0
     for name, track in tracks.items():
+        assert track["bars"] % window == 0, name
+        for section in track["sections"]:
+            assert 1 <= section["energy"] <= 4, (name, section["id"])
+            assert 0 < vertical["fadeMs"] < 60_000 / section["bpm"], name
         assert len(harmony[name]) == track["bars"] and all(len(row) == 2 for row in harmony[name])
         check_score(name, track)
         check_audio(name, track)

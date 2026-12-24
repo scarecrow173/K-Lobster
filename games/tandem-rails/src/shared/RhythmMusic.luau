@@ -6,14 +6,14 @@ return {
 			["title"] = "糸巻きリレー",
 			["beats"] = 224,
 			["sections"] = {
-				{ ["beat"] = 0, ["seconds"] = 0.0, ["period"] = 0.4, ["key"] = "C", ["id"] = "Dispatch" },
-				{ ["beat"] = 32, ["seconds"] = 12.8, ["period"] = 0.48, ["key"] = "C", ["id"] = "Climb" },
-				{ ["beat"] = 64, ["seconds"] = 28.16, ["period"] = 0.32, ["key"] = "C", ["id"] = "Drop" },
-				{ ["beat"] = 96, ["seconds"] = 38.4, ["period"] = 0.4, ["key"] = "D", ["id"] = "Junction" },
-				{ ["beat"] = 112, ["seconds"] = 44.8, ["period"] = 0.4, ["key"] = "D", ["id"] = "Lock" },
-				{ ["beat"] = 128, ["seconds"] = 51.2, ["period"] = 0.4, ["key"] = "D", ["id"] = "Resume" },
-				{ ["beat"] = 160, ["seconds"] = 64.0, ["period"] = 0.4, ["key"] = "Eb", ["id"] = "Sprint" },
-				{ ["beat"] = 192, ["seconds"] = 76.8, ["period"] = 0.4, ["key"] = "C", ["id"] = "Finish" },
+				{ ["beat"] = 0, ["seconds"] = 0.0, ["period"] = 0.4, ["key"] = "C", ["id"] = "Dispatch", ["energy"] = 2 },
+				{ ["beat"] = 32, ["seconds"] = 12.8, ["period"] = 0.48, ["key"] = "C", ["id"] = "Climb", ["energy"] = 1 },
+				{ ["beat"] = 64, ["seconds"] = 28.16, ["period"] = 0.32, ["key"] = "C", ["id"] = "Drop", ["energy"] = 4 },
+				{ ["beat"] = 96, ["seconds"] = 38.4, ["period"] = 0.4, ["key"] = "D", ["id"] = "Junction", ["energy"] = 2 },
+				{ ["beat"] = 112, ["seconds"] = 44.8, ["period"] = 0.4, ["key"] = "D", ["id"] = "Lock", ["energy"] = 2 },
+				{ ["beat"] = 128, ["seconds"] = 51.2, ["period"] = 0.4, ["key"] = "D", ["id"] = "Resume", ["energy"] = 2 },
+				{ ["beat"] = 160, ["seconds"] = 64.0, ["period"] = 0.4, ["key"] = "Eb", ["id"] = "Sprint", ["energy"] = 3 },
+				{ ["beat"] = 192, ["seconds"] = 76.8, ["period"] = 0.4, ["key"] = "C", ["id"] = "Finish", ["energy"] = 4 },
 			},
 			["stems"] = {
 				["core"] = {
@@ -41,14 +41,14 @@ return {
 			["title"] = "猫の足音",
 			["beats"] = 224,
 			["sections"] = {
-				{ ["beat"] = 0, ["seconds"] = 0.0, ["period"] = 0.4, ["key"] = "D", ["id"] = "Dispatch" },
-				{ ["beat"] = 32, ["seconds"] = 12.8, ["period"] = 0.48, ["key"] = "E", ["id"] = "Climb" },
-				{ ["beat"] = 64, ["seconds"] = 28.16, ["period"] = 0.32, ["key"] = "E", ["id"] = "Drop" },
-				{ ["beat"] = 96, ["seconds"] = 38.4, ["period"] = 0.4, ["key"] = "D", ["id"] = "Junction" },
-				{ ["beat"] = 112, ["seconds"] = 44.8, ["period"] = 0.4, ["key"] = "D", ["id"] = "Lock" },
-				{ ["beat"] = 128, ["seconds"] = 51.2, ["period"] = 0.4, ["key"] = "D", ["id"] = "Resume" },
-				{ ["beat"] = 160, ["seconds"] = 64.0, ["period"] = 0.4, ["key"] = "F", ["id"] = "Sprint" },
-				{ ["beat"] = 192, ["seconds"] = 76.8, ["period"] = 0.4, ["key"] = "F", ["id"] = "Finish" },
+				{ ["beat"] = 0, ["seconds"] = 0.0, ["period"] = 0.4, ["key"] = "D", ["id"] = "Dispatch", ["energy"] = 2 },
+				{ ["beat"] = 32, ["seconds"] = 12.8, ["period"] = 0.48, ["key"] = "E", ["id"] = "Climb", ["energy"] = 1 },
+				{ ["beat"] = 64, ["seconds"] = 28.16, ["period"] = 0.32, ["key"] = "E", ["id"] = "Drop", ["energy"] = 4 },
+				{ ["beat"] = 96, ["seconds"] = 38.4, ["period"] = 0.4, ["key"] = "D", ["id"] = "Junction", ["energy"] = 2 },
+				{ ["beat"] = 112, ["seconds"] = 44.8, ["period"] = 0.4, ["key"] = "D", ["id"] = "Lock", ["energy"] = 2 },
+				{ ["beat"] = 128, ["seconds"] = 51.2, ["period"] = 0.4, ["key"] = "D", ["id"] = "Resume", ["energy"] = 2 },
+				{ ["beat"] = 160, ["seconds"] = 64.0, ["period"] = 0.4, ["key"] = "F", ["id"] = "Sprint", ["energy"] = 3 },
+				{ ["beat"] = 192, ["seconds"] = 76.8, ["period"] = 0.4, ["key"] = "F", ["id"] = "Finish", ["energy"] = 4 },
 			},
 			["stems"] = {
 				["core"] = {
@@ -76,14 +76,14 @@ return {
 			["title"] = "工作台の冒険",
 			["beats"] = 224,
 			["sections"] = {
-				{ ["beat"] = 0, ["seconds"] = 0.0, ["period"] = 0.4, ["key"] = "B", ["id"] = "Dispatch" },
-				{ ["beat"] = 32, ["seconds"] = 12.8, ["period"] = 0.48, ["key"] = "B", ["id"] = "Climb" },
-				{ ["beat"] = 64, ["seconds"] = 28.16, ["period"] = 0.32, ["key"] = "B", ["id"] = "Drop" },
-				{ ["beat"] = 96, ["seconds"] = 38.4, ["period"] = 0.4, ["key"] = "D", ["id"] = "Junction" },
-				{ ["beat"] = 112, ["seconds"] = 44.8, ["period"] = 0.4, ["key"] = "D", ["id"] = "Lock" },
-				{ ["beat"] = 128, ["seconds"] = 51.2, ["period"] = 0.4, ["key"] = "D", ["id"] = "Resume" },
-				{ ["beat"] = 160, ["seconds"] = 64.0, ["period"] = 0.4, ["key"] = "E", ["id"] = "Sprint" },
-				{ ["beat"] = 192, ["seconds"] = 76.8, ["period"] = 0.4, ["key"] = "B", ["id"] = "Finish" },
+				{ ["beat"] = 0, ["seconds"] = 0.0, ["period"] = 0.4, ["key"] = "B", ["id"] = "Dispatch", ["energy"] = 2 },
+				{ ["beat"] = 32, ["seconds"] = 12.8, ["period"] = 0.48, ["key"] = "B", ["id"] = "Climb", ["energy"] = 1 },
+				{ ["beat"] = 64, ["seconds"] = 28.16, ["period"] = 0.32, ["key"] = "B", ["id"] = "Drop", ["energy"] = 4 },
+				{ ["beat"] = 96, ["seconds"] = 38.4, ["period"] = 0.4, ["key"] = "D", ["id"] = "Junction", ["energy"] = 2 },
+				{ ["beat"] = 112, ["seconds"] = 44.8, ["period"] = 0.4, ["key"] = "D", ["id"] = "Lock", ["energy"] = 2 },
+				{ ["beat"] = 128, ["seconds"] = 51.2, ["period"] = 0.4, ["key"] = "D", ["id"] = "Resume", ["energy"] = 2 },
+				{ ["beat"] = 160, ["seconds"] = 64.0, ["period"] = 0.4, ["key"] = "E", ["id"] = "Sprint", ["energy"] = 3 },
+				{ ["beat"] = 192, ["seconds"] = 76.8, ["period"] = 0.4, ["key"] = "B", ["id"] = "Finish", ["energy"] = 4 },
 			},
 			["stems"] = {
 				["core"] = {
@@ -111,11 +111,11 @@ return {
 			["title"] = "黒ひげの大追跡",
 			["beats"] = 128,
 			["sections"] = {
-				{ ["beat"] = 0, ["seconds"] = 0.0, ["period"] = 0.4, ["key"] = "Dm", ["id"] = "Entrance" },
-				{ ["beat"] = 16, ["seconds"] = 6.4, ["period"] = 0.32, ["key"] = "Dm", ["id"] = "Pounce" },
-				{ ["beat"] = 64, ["seconds"] = 21.76, ["period"] = 0.32, ["key"] = "Gm", ["id"] = "Claws" },
-				{ ["beat"] = 96, ["seconds"] = 32.0, ["period"] = 0.4, ["key"] = "D", ["id"] = "Escape" },
-				{ ["beat"] = 112, ["seconds"] = 38.4, ["period"] = 0.4, ["key"] = "Bm", ["id"] = "Return" },
+				{ ["beat"] = 0, ["seconds"] = 0.0, ["period"] = 0.4, ["key"] = "Dm", ["id"] = "Entrance", ["energy"] = 3 },
+				{ ["beat"] = 16, ["seconds"] = 6.4, ["period"] = 0.32, ["key"] = "Dm", ["id"] = "Pounce", ["energy"] = 4 },
+				{ ["beat"] = 64, ["seconds"] = 21.76, ["period"] = 0.32, ["key"] = "Gm", ["id"] = "Claws", ["energy"] = 4 },
+				{ ["beat"] = 96, ["seconds"] = 32.0, ["period"] = 0.4, ["key"] = "D", ["id"] = "Escape", ["energy"] = 3 },
+				{ ["beat"] = 112, ["seconds"] = 38.4, ["period"] = 0.4, ["key"] = "Bm", ["id"] = "Return", ["energy"] = 2 },
 			},
 			["stems"] = {
 				["core"] = {
@@ -139,10 +139,10 @@ return {
 			["title"] = "ティーカップの抜け道",
 			["beats"] = 128,
 			["sections"] = {
-				{ ["beat"] = 0, ["seconds"] = 0.0, ["period"] = 0.4, ["key"] = "D", ["id"] = "Entrance" },
-				{ ["beat"] = 32, ["seconds"] = 12.8, ["period"] = 0.48, ["key"] = "Eb", ["id"] = "Tea cups" },
-				{ ["beat"] = 64, ["seconds"] = 28.16, ["period"] = 0.48, ["key"] = "E", ["id"] = "Porcelain" },
-				{ ["beat"] = 96, ["seconds"] = 43.52, ["period"] = 0.4, ["key"] = "D", ["id"] = "Return" },
+				{ ["beat"] = 0, ["seconds"] = 0.0, ["period"] = 0.4, ["key"] = "D", ["id"] = "Entrance", ["energy"] = 2 },
+				{ ["beat"] = 32, ["seconds"] = 12.8, ["period"] = 0.48, ["key"] = "Eb", ["id"] = "Tea cups", ["energy"] = 1 },
+				{ ["beat"] = 64, ["seconds"] = 28.16, ["period"] = 0.48, ["key"] = "E", ["id"] = "Porcelain", ["energy"] = 1 },
+				{ ["beat"] = 96, ["seconds"] = 43.52, ["period"] = 0.4, ["key"] = "D", ["id"] = "Return", ["energy"] = 2 },
 			},
 			["stems"] = {
 				["core"] = {
@@ -268,5 +268,14 @@ return {
 			["grid"] = 1,
 			["minLeadBeats"] = 0,
 		},
+	},
+	["layers"] = { "core", "body", "spark" },
+	["vertical"] = { ["intervalBars"] = 4, ["raiseAt"] = 0.85, ["lowerBelow"] = 0.6, ["fadeMs"] = 40, ["initialLayers"] = 1 },
+	["junction"] = {
+		["fromTracks"] = { "g1", "g2", "common" },
+		["lockAtBar"] = 29,
+		["insertBeforeBar"] = 33,
+		["scenes"] = { "boss", "cupboard" },
+		["fallback"] = "continue",
 	},
 }
