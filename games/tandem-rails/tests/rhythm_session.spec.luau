@@ -100,13 +100,11 @@ return function(test: (string, () -> ()) -> ())
 		tap("L", R.time(48, 0))
 		tap("A", R.time(48, 6))
 		assert(table.concat(hits) == "Lx" and session.result().FrontPerfect == 2, "independent controls")
+		local live = { variant = "G-2", legacyChord = true, controllers = { Front = "human", Rear = "cpu" } }
+		local ok, problem = pcall(Session, Bus, Journal, live)
 		assert(
-			not pcall(
-				Session,
-				Bus,
-				Journal,
-				{ variant = "G-2", legacyChord = true, controllers = { Front = "human", Rear = "cpu" } }
-			)
+			not ok and string.find(tostring(problem), "chords are for old recordings only", 1, true),
+			"legacy chords must be rejected for live players"
 		)
 	end)
 	test("directional holds tolerate neutral and overlapping switch edges within the timing window", function()
@@ -121,13 +119,12 @@ return function(test: (string, () -> ()) -> ())
 		session.send(1, "L", false, t + 1.2)
 		local result = session.result()
 		assert(result.FrontPerfect == 4 and #result.acceptedInputs == 6, "two switches, one lift, no synthetic button")
-		identical(
-			result,
-			play(
-				{ variant = "G-2", controllers = { Front = "recorded", Rear = "recorded" }, recording = result.acceptedInputs },
-				5
-			)
-		)
+		local replay = {
+			variant = "G-2",
+			controllers = { Front = "recorded", Rear = "recorded" },
+			recording = result.acceptedInputs,
+		}
+		identical(result, play(replay, 5))
 	end)
 	test("old G-2 records still require the separate button strike", function()
 		local t = R.countIn
@@ -139,8 +136,12 @@ return function(test: (string, () -> ()) -> ())
 			{ seat = "Front", action = "AUp", at = t + 0.835 },
 			{ seat = "Front", action = "RUp", at = t + 0.86 },
 		}
-		local trial =
-			{ variant = "G-2", controllers = { Front = "recorded", Rear = "recorded" }, recording = rows, legacyChord = true }
+		local trial = {
+			variant = "G-2",
+			controllers = { Front = "recorded", Rear = "recorded" },
+			recording = rows,
+			legacyChord = true,
+		}
 		assert(play(trial, 10).FrontPerfect == 1, "historical chord")
 		trial.legacyChord = false
 		assert(play(trial, 10).FrontPerfect == 2, "both arrows now count")
