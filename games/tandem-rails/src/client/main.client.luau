@@ -66,6 +66,7 @@ table.sort(actionNames)
 -- Composition controls are local to Studio. Do not offer them as game moves.
 if RunService:IsStudio() then
 	schema.StartG2Ride = "button"
+	schema.CycleRhythmRoute = "button"
 	schema.PreviewG2 = "button"
 	schema.StopRhythm = "button"
 end
@@ -213,6 +214,10 @@ for name in schema do
 		if rhythm.active() then
 			return
 		end
+		if name == "CycleRhythmRoute" then
+			hud:setRhythmRoute(rhythm.cycle())
+			return
+		end
 		if name == "StartG2Ride" then
 			rhythm.menu("G-2", source, "3d", UserInputService:GetGamepadConnected(Enum.UserInputType.Gamepad2))
 			return
@@ -266,7 +271,14 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		return
 	end
 	if RunService:IsStudio() and not gameProcessed then
-		if input.KeyCode == Enum.KeyCode.Eight and not rhythm.active() then
+		if
+			snapshot.status == "Choosing"
+			and not rhythm.active()
+			and (input.KeyCode == Enum.KeyCode.Zero or input.KeyCode == Enum.KeyCode.ButtonR1)
+		then
+			dispatchAction("CycleRhythmRoute")
+			return
+		elseif input.KeyCode == Enum.KeyCode.Eight and not rhythm.active() then
 			dispatchAction("PreviewG2")
 			return
 		elseif input.KeyCode == Enum.KeyCode.Nine and not rhythm.active() then

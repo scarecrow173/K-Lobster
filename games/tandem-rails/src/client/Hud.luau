@@ -108,6 +108,27 @@ local roleChoices = {
 	{ name = "Watch", action = "Watch", text = "観戦 V", x = 0.65 },
 }
 
+local routeNames: { [string]: string } = {
+	standard = "標準",
+	boss = "黒ひげの大追跡",
+	cupboard = "食器棚",
+	shuffle = "おまかせ",
+	continue = "本線のみ",
+}
+function Hud.setRhythmRoute(self: any, choice: string)
+	local time = ""
+	if choice ~= "shuffle" then
+		local transport = require(ReplicatedStorage.Shared.RhythmTransport)
+		local plan = transport("g2", if choice == "standard" then nil else choice)
+		local seconds = math.round(plan.duration)
+		time = string.format("   %d:%02d", math.floor(seconds / 60), seconds % 60)
+	end
+	self.routeButton.Text = "0 / R1    " .. routeNames[choice] .. time .. "    ›"
+	self.rhythmGuide.Text = if choice == "standard"
+		then "6・7　固定練習（パッド2台）　 9　猫の足音（1台＋CPU ／ 2台）"
+		else "6・7　楽曲あり（パッド2台）　 9　G-2（1台＋CPU ／ 2台）"
+end
+
 function Hud.new(dispatch: Dispatch)
 	local self: any = setmetatable({}, Hud)
 	self.dispatch = dispatch
@@ -205,9 +226,22 @@ function Hud.new(dispatch: Dispatch)
 		self.modeButtons.StartG2.BackgroundColor3 = Color3.fromRGB(16, 76, 85)
 		self.modeButtons.StartG2Ride.BackgroundColor3 = Color3.fromRGB(157, 75, 27)
 		self.modeButtons.PreviewG2.BackgroundColor3 = Color3.fromRGB(84, 54, 100)
+		self.routeButton = button(
+			self.gui,
+			"RhythmRoute",
+			UDim2.fromScale(0.09, 0.957),
+			UDim2.fromScale(0.29, 0.04),
+			468,
+			42,
+			function()
+				self.dispatch("CycleRhythmRoute")
+			end
+		)
+		self.routeButton.BackgroundColor3 = Color3.fromRGB(120, 54, 36)
+		self.routeButton.Visible = false
 		self.rhythmGuide =
-			label(self.gui, "RhythmGuide", UDim2.fromScale(0.09, 0.957), UDim2.fromScale(0.82, 0.04), 1320, 32, 15)
-		self.rhythmGuide.Text = "6・7　パッド2台　　 9　パッド1台＋CPU ／ 2台で協力"
+			label(self.gui, "RhythmGuide", UDim2.fromScale(0.39, 0.957), UDim2.fromScale(0.52, 0.04), 840, 42, 16)
+		Hud.setRhythmRoute(self, "standard")
 		self.rhythmGuide.Visible = false
 	end
 	self.roleButtons = {}
@@ -527,6 +561,7 @@ local function updateUtilityButtons(self: any, snapshot: any, choosing: boolean)
 	end
 	if self.rhythmGuide then
 		self.rhythmGuide.Visible = choosing
+		self.routeButton.Visible = choosing
 	end
 	self.nextOpponentButton.Visible = canConfigure
 	if choosing then

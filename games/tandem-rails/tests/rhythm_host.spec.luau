@@ -14,6 +14,44 @@ return function(test: (string, () -> ()) -> ())
 		assert(host.menu("G-2", "human") and song == nil, "G-2 comparison must stay fixed")
 		assert(host.menu("G-1", "human") and song == nil, "G-1 comparison must stay fixed")
 	end)
+	test("the Studio menu locks the route before loading and never changes a CLI trial", function()
+		local trial, port
+		local ready = false
+		local host = Host(function()
+			return ready
+		end, function(options, state)
+			trial, port = options, state
+		end)
+		assert(host.cycle() == "standard", "advanced outside menu")
+		ready = true
+		for _, choice in { "boss", "cupboard", "shuffle", "continue", "standard" } do
+			assert(host.cycle() == choice and host.view().selectedRoute == choice, "bad route cycle")
+			assert(host.menu("G-2", "human", "3d", false), "launch blocked")
+			assert(
+				trial.song == "g2"
+					and (trial.route or "standard") == choice
+					and (trial.seed ~= nil) == (choice == "shuffle"),
+				"wrong route"
+			)
+			assert(
+				host.cycle() == choice and port.readyPad == 1 and trial.controllers.Rear == "cpu",
+				"changed armed ride"
+			)
+			port.active = false
+			assert(host.menu("G-1", "human"), "independent launch blocked")
+			assert(
+				(trial.route or "standard") == choice and trial.song == (if choice == "standard" then nil else "g1"),
+				"wrong G-1 song"
+			)
+			port.active = false
+			assert(
+				host.invoke("start", "test", { variant = "G-1", controllers = { Front = "cpu", Rear = "cpu" } }),
+				"CLI blocked"
+			)
+			assert(not trial.route and not trial.song, "menu overrode CLI")
+			port.active = false
+		end
+	end)
 	test("the Studio framing preview never joins an armed, recorded or manual song", function()
 		local port: any
 		local available = false

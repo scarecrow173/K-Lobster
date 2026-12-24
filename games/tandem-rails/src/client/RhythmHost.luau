@@ -1,8 +1,16 @@
 --!strict
 -- One shared view. The Studio test runner owns only sessions it started.
 local allowed = { human = true, agent = true, cpu = true, ["fixed-policy"] = true, recorded = true }
+local routes = { "standard", "boss", "cupboard", "shuffle", "continue" }
 local function new(available: () -> boolean, start: (any, any) -> ())
 	local port: any = {}
+	local selected = 1
+	local function cycle()
+		if not port.active and available() then
+			selected = selected % #routes + 1
+		end
+		return routes[selected]
+	end
 	local function launch(trial: any, id: string?, readyPad: number?, preview: boolean?)
 		if port.active or not available() or (trial.variant ~= "G-1" and trial.variant ~= "G-2") then
 			return false
@@ -32,9 +40,14 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 		local controller = if source == "agent" then "external" else "human"
 		local waitForPad = presentation == "3d" and controller == "human"
 		local rear = if waitForPad and not secondPad then "cpu" else controller
+		-- Retain the original two-pad exercises on the standard menu.
+		local route = if routes[selected] == "standard" then nil else routes[selected]
+		local song = if presentation == "3d" or route then (if mode == "G-2" then "g2" else "g1") else nil
 		return launch({
 			variant = mode,
-			song = if presentation == "3d" then "g2" else nil,
+			song = song,
+			route = route,
+			seed = if route == "shuffle" then math.random(1, 2147483646) else nil,
 			presentation = presentation or "2d",
 			controllers = { Front = controller, Rear = rear },
 		}, nil, if waitForPad then 1 else nil)
@@ -137,7 +150,10 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 		if port.active and port.view then
 			return port.view()
 		end
-		return { status = if port.active then (if port.result then "Finishing" else "Loading") else "Idle" }
+		return {
+			status = if port.active then (if port.result then "Finishing" else "Loading") else "Idle",
+			selectedRoute = if not port.active then routes[selected] else nil,
+		}
 	end
 	return {
 		active = function(): boolean
@@ -153,6 +169,7 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 		end,
 		preview = preview,
 		menu = menu,
+		cycle = cycle,
 		invoke = invoke,
 		dispatch = dispatch,
 		view = view,
