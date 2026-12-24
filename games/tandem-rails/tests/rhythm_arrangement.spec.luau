@@ -43,6 +43,72 @@ return function(test: (string, () -> ()) -> ())
 		mix.advance(start)
 		assert(mix.events[2].earned == 0, "early hit leaked into first four bars")
 	end)
+	test("pad calibration does not move the mix when the previous phrase has settled", function()
+		local live = Session(Bus, Journal, {
+			variant = "G-1",
+			song = "g1",
+			controllers = { Front = "human", Rear = "human" },
+		})
+		local clock = live.round.clock
+		local boundary = clock.time(16)
+		for _, note in live.round.notes do
+			if note.slot >= 32 then
+				break
+			end
+			-- send receives the calibrated timestamp, just as it does from RhythmTrial.
+			local at = clock.slot(note.slot)
+			live.send(note.side, "A", true, at)
+			live.send(note.side, "A", false, at + 0.03)
+		end
+		local offsets = { 50, 0 }
+		live.step(boundary - 0.001, offsets)
+		assert(live.view(boundary).layers == 1, "premature mix")
+		live.step(boundary, offsets)
+		assert(live.view(boundary).layers == 2, "pad correction delayed the downbeat")
+		live.step(boundary + 0.020, offsets)
+		local mix = assert(live.arrangement, "song has no arrangement")
+		local gain = mix.gains(boundary + 0.020)
+		assert(math.abs(gain - 0.5) < 1e-6, "pad correction skipped the fade")
+	end)
+	test("a calibrated final eighth can still score before the mix commits", function()
+		local live = Session(Bus, Journal, {
+			variant = "G-1",
+			song = "g1",
+			controllers = { Front = "human", Rear = "human" },
+		})
+		local clock = live.round.clock
+		local boundary = clock.time(80)
+		-- Bars 17–20 end at 187.5 BPM. Leave the last eighth for the
+		-- second player, whose pad timestamp is corrected by 100 ms.
+		for _, note in live.round.notes do
+			if note.slot >= 128 and note.slot < 159 then
+				local at = clock.slot(note.slot)
+				live.send(note.side, "A", true, at)
+				live.send(note.side, "A", false, at + 0.03)
+			end
+		end
+		local offsets = { 0, 100 }
+		live.step(boundary, offsets)
+		local mix = assert(live.arrangement, "song has no arrangement")
+		assert(#mix.events == 5, "committed before P2's window closed")
+		local at = clock.slot(159) + 0.08
+		assert(live.send(2, "A", true, at), "late hit not accepted")
+		live.step(boundary + 0.02, offsets)
+		local row = mix.events[6]
+		assert(row.at == boundary and row.layers == 2, "missed phrase or moved the journal time")
+		local gain = mix.gains(boundary + 0.04)
+		assert(math.abs(gain - 0.5) < 1e-6, "late result clipped the fade")
+		live.send(2, "A", false, at + 0.03)
+		local result = live.result()
+		local copy = Session(Bus, Journal, {
+			variant = "G-1",
+			song = "g1",
+			controllers = { Front = "recorded", Rear = "recorded" },
+			recording = result.acceptedInputs,
+		}).result()
+		local replay = copy.arrangement[6]
+		assert(row.earned == replay.earned and row.at == replay.at and row.layers == replay.layers, "replay drift")
+	end)
 	test("the full and adaptive mixes share every scoring rule including holds and burst", function()
 		for _, mode in { "G-1", "G-2" } do
 			local song = if mode == "G-2" then "g2" else "g1"

@@ -190,6 +190,7 @@ local function new(
 	local motors = {}
 	local focus: { [string]: string } = {}
 	local cursor = 1
+	local unresolved = 1
 	local recording = trial.recording or {}
 	for side, role in roles do
 		local controller = trial.controllers[role]
@@ -234,7 +235,13 @@ local function new(
 			advance(side, timestamp(localTime) - R.countIn)
 		end
 		if arrangement then
-			arrangement.advance(math.min(now, checked[1], checked[2]))
+			-- A pad offset changes the judgment window, not the downbeat.
+			-- Notes are ordered, and every hold has a release in the same bar.
+			while round.notes[unresolved] and round.notes[unresolved].result do
+				unresolved += 1
+			end
+			local pendingNote = round.notes[unresolved]
+			arrangement.advance(now, if pendingNote then pendingNote.slot else nil)
 			round.stats.layers = arrangement.events[#arrangement.events].layers
 		end
 	end

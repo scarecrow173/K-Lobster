@@ -27,11 +27,16 @@ local function new(clock: Transport.Clock, bars: { Bar }, mode: string)
 	local layers = if mode == "full" then maximum else config.initialLayers
 	local events: { Event } = { { bar = 1, at = 0, layers = layers, earned = 0, possible = 0 } }
 	local done = 0
-	local function advance(through: number)
+	local waiting, fadeStart = false, 0
+	local function advance(through: number, firstUnjudgedSlot: number?)
 		while done + size < #bars do
 			local last = done + size
 			local at = clock.time(last * 4)
 			if through + 1e-9 < at then
+				break
+			end
+			if firstUnjudgedSlot and firstUnjudgedSlot < last * 8 then
+				waiting = true
 				break
 			end
 			local earned, possible = 0, 0
@@ -42,6 +47,10 @@ local function new(clock: Transport.Clock, bars: { Bar }, mode: string)
 			if mode == "adaptive" then
 				layers = choose(layers, earned, possible)
 			end
+			-- A late pad may leave the last eighth open past the downbeat.
+			-- Finish its fade in real time but journal the musical boundary.
+			fadeStart = if waiting then through else at
+			waiting = false
 			table.insert(events, { bar = last + 1, at = at, layers = layers, earned = earned, possible = possible })
 			done = last
 		end
@@ -53,7 +62,8 @@ local function new(clock: Transport.Clock, bars: { Bar }, mode: string)
 		end
 		local event = events[index]
 		local from = events[math.max(1, index - 1)].layers
-		local u = math.clamp((t - event.at) / fade, 0, 1)
+		local start = if index == #events then fadeStart else event.at
+		local u = math.clamp((t - start) / fade, 0, 1)
 		local level = from + (event.layers - from) * u
 		return math.clamp(level - 1, 0, 1), math.clamp(level - 2, 0, 1)
 	end
