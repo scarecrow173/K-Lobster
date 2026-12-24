@@ -3,6 +3,7 @@
 local R = require("./Rhythm")
 local Chart = require("./RhythmChart")
 local Motor = require("./RhythmMotor")
+local Arrangement = require("./RhythmArrangement")
 local summarize = require("./RhythmMetrics")
 local roles = { "Front", "Rear" }
 local sources: { [string]: string } = {
@@ -17,6 +18,7 @@ type Row = { seat: string, at: number, action: string }
 type Trial = {
 	variant: string,
 	song: string?,
+	mix: string?,
 	legacyChord: boolean?,
 	controllers: { [string]: string },
 	recording: { Row }?,
@@ -61,6 +63,8 @@ local function new(
 )
 	local round = Chart.run(trial.variant, R, trial.song, onMiss)
 	local clock = round.clock
+	assert(clock.track or not trial.mix, "a rhythm mix requires a song")
+	local arrangement = if clock.track then Arrangement(clock, round.bars, trial.mix or "adaptive") else nil
 	local steer = trial.variant == "G-2" and not trial.legacyChord
 	if trial.legacyChord then
 		assert(trial.variant == "G-2" and trial.controllers.Front == "recorded", "chords are for old recordings only")
@@ -222,6 +226,9 @@ local function new(
 			local localTime = now - (if offsets and trial.controllers[role] == "human" then offsets[side] / 1000 else 0)
 			advance(side, timestamp(localTime) - R.countIn)
 		end
+		if arrangement then
+			arrangement.advance(math.min(now, checked[1], checked[2]))
+		end
 	end
 	local function result()
 		step(clock.duration + 1)
@@ -232,6 +239,10 @@ local function new(
 			return a.elapsed < b.elapsed or (a.elapsed == b.elapsed and a.sequence < b.sequence)
 		end)
 		local out = summarize(round, trial.variant, entries)
+		if arrangement then
+			out.mix = arrangement.mode
+			out.arrangement = arrangement.events
+		end
 		if steer then
 			out.steering = "dpad"
 		end
@@ -241,6 +252,14 @@ local function new(
 		end
 		return out
 	end
-	return { round = round, focus = focus, step = step, send = send, view = view, result = result }
+	return {
+		round = round,
+		arrangement = arrangement,
+		focus = focus,
+		step = step,
+		send = send,
+		view = view,
+		result = result,
+	}
 end
 return new

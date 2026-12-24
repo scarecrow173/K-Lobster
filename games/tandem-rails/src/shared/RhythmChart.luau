@@ -129,8 +129,16 @@ function Chart.make(mode: string, song: string?): { Note }
 	end
 	return notes
 end
-function Chart.charge(kind: string): number
-	return if kind == "sync" then 15 elseif kind == "relay" then 10 else 5
+-- The reference score and the two seats use the same gauge and bonus rules.
+local function bonus(kind: string, gauge: number): (number, number)
+	if kind == "burst" then
+		if gauge < 100 then
+			return 0, gauge
+		end
+		return 300, 0
+	end
+	local charge = if kind == "sync" then 15 elseif kind == "relay" then 10 else 5
+	return 100, math.min(100, gauge + charge)
 end
 
 -- Separate judging from the quantized audio response.
@@ -147,8 +155,28 @@ function Chart.run(mode: string, rules: any, song: string?, onMiss: ((Note) -> (
 			table.insert(groups[id], n)
 		end
 	end
+	-- Credit the authored bar, including early hits and holds paid on release.
+	local bars: { { earned: number, possible: number } } = {}
+	local maximum, gauge = 0, 0
+	for bar = 1, clock.beats / 4 do
+		local group = groups[bar - 1]
+		local extra = 0
+		if group then
+			extra, gauge = bonus(group[1].link :: string, gauge)
+		end
+		bars[bar] = { earned = 0, possible = extra }
+		maximum += extra
+	end
+	for _, n in notes do
+		bars[math.floor(n.slot / 8) + 1].possible += 100
+		maximum += 100
+	end
 	local awards: { [number]: string } = {}
 	local stats = { points = 0, gauge = 0, links = 0, burst = 0 }
+	local function credit(slot: number, value: number)
+		bars[math.floor(slot / 8) + 1].earned += value
+		stats.points += value
+	end
 	local function miss(note: Note)
 		note.result = "MISS"
 		note.points = 0
@@ -160,7 +188,7 @@ function Chart.run(mode: string, rules: any, song: string?, onMiss: ((Note) -> (
 		local h = holds[side]
 		if h then
 			if ok then
-				stats.points += h.points or 0
+				credit(h.slot, h.points or 0)
 			else
 				miss(h)
 			end
@@ -219,23 +247,22 @@ function Chart.run(mode: string, rules: any, song: string?, onMiss: ((Note) -> (
 				return nil
 			end
 		end
-		local kind = group[1].link
+		local kind = group[1].link :: string
 		if kind == "sync" and not rules.sync(group[1].stamp, group[2].stamp, clock.slot(group[1].slot)) then
 			return nil
 		end
 		groups[id] = nil
+		local points, gaugeAfter = bonus(kind, stats.gauge)
+		if points == 0 then
+			return nil
+		end
+		stats.gauge = gaugeAfter
 		if kind == "burst" then
-			if stats.gauge < 100 then
-				return nil
-			end
-			stats.gauge = 0
 			stats.burst += 1
-			stats.points += 300
 		else
 			stats.links += 1
-			stats.points += 100
-			stats.gauge = math.min(100, stats.gauge + Chart.charge(kind :: string))
 		end
+		credit(group[1].slot, points)
 		awards[id] = kind
 		return kind
 	end
@@ -285,7 +312,7 @@ function Chart.run(mode: string, rules: any, song: string?, onMiss: ((Note) -> (
 		if best.finish then
 			holds[side] = best
 		else
-			stats.points += points
+			credit(best.slot, points)
 		end
 		return best, checkGroup(math.floor(best.slot / 8))
 	end
@@ -297,6 +324,8 @@ function Chart.run(mode: string, rules: any, song: string?, onMiss: ((Note) -> (
 		notes = notes,
 		stats = stats,
 		awards = awards,
+		bars = bars,
+		maximum = maximum,
 		direction = direction,
 		input = input,
 		advance = advance,

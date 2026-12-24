@@ -85,9 +85,7 @@ local function summarize(round: ReturnType, mode: string, entries: { Entry })
 	end
 	local syncCount, syncDelta = 0, 0
 	out.syncMissing, out.syncGradeMiss, out.syncSpreadMiss = 0, 0, 0
-	local maximum = 100 * #round.notes
-	local gauge = 0
-	for bar = 0, 55 do
+	for bar = 0, #round.bars - 1 do
 		local group = opportunities[bar]
 		if not group then
 			continue
@@ -111,22 +109,13 @@ local function summarize(round: ReturnType, mode: string, entries: { Entry })
 				out.syncMissing += 1
 			end
 		end
-		if kind == "burst" then
-			if gauge >= 100 then
-				maximum += 300
-				gauge = 0
-			end
-		else
-			maximum += 100
-			gauge = math.min(100, gauge + Chart.charge(kind))
-		end
 	end
 	out.syncPairs = syncCount
 	if syncCount > 0 then
 		out.syncMeanAbsMs = math.round(syncDelta / syncCount * 100) / 100
 	end
-	out.maxScore = maximum
-	out.scoreRate = stats.points / maximum
+	out.maxScore = round.maximum
+	out.scoreRate = stats.points / round.maximum
 	out.personalPoints = totalPoints
 	return out
 end

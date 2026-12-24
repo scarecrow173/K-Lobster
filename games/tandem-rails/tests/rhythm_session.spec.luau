@@ -13,7 +13,14 @@ local function play(trial: any, hz: number)
 end
 local function identical(a: any, b: any)
 	for key, value in a do
-		if key ~= "acceptedInputs" then
+		if key == "arrangement" then
+			assert(#value == #b[key], "different arrangement length")
+			for i, event in value do
+				for field, expected in event do
+					assert(b[key][i][field] == expected, "different mix decision: " .. i .. " / " .. field)
+				end
+			end
+		elseif key ~= "acceptedInputs" then
 			assert(value == b[key], "changed metric: " .. key)
 		end
 	end
