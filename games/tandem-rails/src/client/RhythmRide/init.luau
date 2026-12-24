@@ -27,9 +27,9 @@ return function(
 	local stage = scene(port, course, camera, round.notes, owner, layout, round.clock)
 	local overlay =
 		hud(gui, camera, stage.line, controllers, round.stats, strike, dispatch, round.clock, stage.course, layout)
-	local partnerPulse = workspace:GetAttribute("G2PartnerPulse") ~= false
+	local partnerPulse = not layout.split and workspace:GetAttribute("G2PartnerPulse") ~= false
 	local state = feedback(round, stage.markers, partnerPulse)
-	local cooperate = resonance(stage.scene, stage.origin, stage.kitten, round.clock)
+	local cooperate = resonance(stage.scene, stage.origin, stage.kitten, layout)
 	local move
 	stage.draw(-R.countIn)
 	overlay.identify(stage.avatar(), owner)
@@ -40,7 +40,7 @@ return function(
 		if port.cancel then
 			return
 		end
-		move = handling(stage.origin, stage.coach, stage.occupants, stage.receivers)
+		move = handling(stage.coaches, stage.occupants, stage.receivers)
 		overlay.identify(stage.avatar(), owner)
 	end
 	local function draw(t: number, visual: number)
@@ -54,7 +54,9 @@ return function(
 	local function finish(result: any)
 		result.layout = layout.name
 		result.avatar = stage.avatar()
-		result.display.partnerPulse = partnerPulse
+		if not layout.split then
+			result.display.partnerPulse = partnerPulse
+		end
 		overlay.finish(result)
 	end
 	return {

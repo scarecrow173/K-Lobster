@@ -3,6 +3,12 @@
 -- station on the course, even when one track takes the outside of a bend.
 local Layout = {}
 
+-- Single-player hits flex the ear and lift the body and its passenger.
+-- The camera fit reserves the same stroke, including slight spring overshoot.
+Layout.bodyLift = 0.115
+Layout.riderLift = 0.16
+Layout.earAngle = 0.25
+
 -- Cart enamel, glowing notes and readable UI text use the same two hues.
 Layout.paint = {
 	{ shell = "cc253b", top = "f54b51", glow = "ff3248", text = "ff8a90", velvet = "f38885" },
@@ -20,6 +26,7 @@ function Layout.forMode(mode: string)
 		mode = mode,
 		name = if split then "TwinCarts" else "SideBySide",
 		split = split,
+		minAspect = if split then 1.25 else 1.1,
 		axle = axle,
 		laneX = laneX,
 		edge = edge,

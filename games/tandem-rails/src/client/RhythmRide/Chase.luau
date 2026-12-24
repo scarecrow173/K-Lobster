@@ -1,12 +1,13 @@
 --!strict
 -- Frame the white line first. A small look-ahead is enough to move the
 -- vanishing point without making the player chase a moving receptor.
+local Layout = require(script.Parent.Layout)
 local Path = require(script.Parent.Parent.RhythmPath)
 local signs = require(script.Parent.RailSigns)
 local v = Vector3.new
 local focus = v(0, 0.5, signs.judgment)
 
-return function(origin: CFrame, ride: Path.Ride, aspect: number, reduced: boolean)
+return function(origin: CFrame, ride: Path.Ride, aspect: number, reduced: boolean, layout: Layout.CrossSection)
 	local m = ride.motion
 	local lift = if reduced then 0 else m.climb
 	local dive = if reduced then 0 else m.dive
@@ -31,5 +32,5 @@ return function(origin: CFrame, ride: Path.Ride, aspect: number, reduced: boolea
 	local sight = CFrame.lookAt(eye, target)
 	local rise = math.atan((0.087 + 0.025 * lift - 0.036 * dive + (if reduced then 0.053 else 0)) * half)
 	local camera = origin * sight * CFrame.Angles(rise, 0, 0) * CFrame.Angles(0, 0, -math.rad(3.6) * turn)
-	return camera, math.deg(2 * math.atan(half * math.max(1, 1.1 / aspect))), origin * CFrame.new(target)
+	return camera, math.deg(2 * math.atan(half * math.max(1, layout.minAspect / aspect))), origin * CFrame.new(target)
 end

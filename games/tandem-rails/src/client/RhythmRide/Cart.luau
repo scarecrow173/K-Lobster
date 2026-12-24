@@ -1,4 +1,5 @@
 --!strict
+local Layout = require(script.Parent.Layout)
 local parts = require(script.Parent.Parts)
 local cf, v, angles = CFrame.new, Vector3.new, CFrame.Angles
 local brass, plush, glow = Enum.Material.Metal, Enum.Material.SmoothPlastic, Enum.Material.Neon
@@ -8,6 +9,8 @@ export type Ear = { model: Model, pivot: CFrame, rim: Part, inner: Part, velvet:
 type Mount = { model: Model, pivot: CFrame }
 export type Coach = {
 	body: Model,
+	origin: CFrame,
+	paint: Layout.Paint?,
 	ears: { [number]: Ear },
 	wheels: { Mount },
 	radius: number,
@@ -17,11 +20,16 @@ export type Coach = {
 }
 local radius = 0.81
 
-local function shell(parent: Instance, wheels: Instance, origin: CFrame)
+local function shell(parent: Instance, wheels: Instance, origin: CFrame, axleX: number, paint: Layout.Paint?)
+	-- Move the cheeks and wheel wells inward for a single bucket. Keep the
+	-- wheel diameter, seat height and avatar scale the same on both chassis.
+	local inset = 3.8 - axleX
+	local narrowing = inset * 2
 	local rotors: { Mount } = {}
 	local ears: { [number]: Ear } = {}
 	local p = parts(parent, origin)
 	local function layer(name: string, y: number, w: number, h: number, d: number, color: string)
+		w -= narrowing
 		local z, r = -0.62, 0.94
 		p.part(name, cf(0, y, z), v(w - 2 * r, h, d), color)
 		for _, side in { -1, 1 } do
@@ -33,17 +41,22 @@ local function shell(parent: Instance, wheels: Instance, origin: CFrame)
 		end
 	end
 	layer("Bumper", 1.21, 8.73, 0.68, 7.28, "422b35")
-	layer("Coach", 2.06, 8.44, 1.18, 7.04, "db8b47")
+	layer("Coach", 2.06, 8.44, 1.18, 7.04, if paint then paint.shell else "db8b47")
 	layer("Moulding", 2.65, 8.61, 0.18, 7.19, "ffdc93")
 	layer("Cockpit", 2.73, 7.86, 0.08, 6.53, "533032")
-	p.oval("Cowl", cf(0, 2.64, -3.51), v(8.34, 1.51, 2.01), "ffbc61")
-	p.oval("Boot", cf(0, 2.37, 2.53), v(7.86, 1.57, 1.35), "ffbe6a")
-	p.oval("Rim", cf(0, 2.77, 2.46), v(7.7, 0.98, 1.18), "ffda91")
+	p.oval("Cowl", cf(0, 2.64, -3.51), v(8.34 - narrowing, 1.51, 2.01), if paint then paint.top else "ffbc61")
+	p.oval("Boot", cf(0, 2.37, 2.53), v(7.86 - narrowing, 1.57, 1.35), if paint then paint.top else "ffbe6a")
+	p.oval("Rim", cf(0, 2.77, 2.46), v(7.7 - narrowing, 0.98, 1.18), "ffda91")
 	for _, side in { -1, 1 } do
-		p.oval("Wing", cf(side * 3.79, 2.74, -0.24), v(0.84, 1.27, 5.42), "ffbd69")
-		p.line("Trim", v(side * 3.76, 3.1, 1.85), v(side * 3.76, 3.14, -2.79), 0.17, "ffe4ad")
-		p.oval("Rivet", cf(side * 3.41, 2.24, 2.95), v(0.23, 0.23, 0.2), "955633", brass)
-		local x = side * 3.8
+		p.oval(
+			"Wing",
+			cf(side * (3.79 - inset), 2.74, -0.24),
+			v(0.84, 1.27, 5.42),
+			if paint then paint.top else "ffbd69"
+		)
+		p.line("Trim", v(side * (3.76 - inset), 3.1, 1.85), v(side * (3.76 - inset), 3.14, -2.79), 0.17, "ffe4ad")
+		p.oval("Rivet", cf(side * (3.41 - inset), 2.24, 2.95), v(0.23, 0.23, 0.2), "955633", brass)
+		local x = side * axleX
 		for _, z in { -2.76, 1.36 } do
 			local model = Instance.new("Model")
 			local hub = cf(x, 0.96, z)
@@ -59,15 +72,21 @@ local function shell(parent: Instance, wheels: Instance, origin: CFrame)
 		end
 		local model = Instance.new("Model")
 		model.Name = if side == -1 then "LeftEar" else "RightEar"
-		local pivot = cf(side * 3.62, 2.91, -1.38)
+		local pivot = cf(side * (3.62 - inset), 2.91, -1.38)
 		model.WorldPivot = origin * pivot
 		model.Parent = parent
 		local fabric = parts(model, origin)
-		local ear = cf(side * 4.11, 4.02, -1.38) * angles(-0.28, -side * 0.3, -side * 0.09)
+		local ear = cf(side * (4.11 - inset), 4.02, -1.38) * angles(-0.28, -side * 0.3, -side * 0.09)
 		local rim = fabric.oval("Ear", ear, v(3.16, 3.48, 0.98), "ffcb88", plush)
 		local inner = fabric.oval("InnerEar", ear * cf(0, 0.06, 0.29), v(2.71, 3.01, 0.55), "c37251", plush)
-		local velvet = fabric.oval("Velvet", ear * cf(0, 0.06, 0.38), v(2.46, 2.77, 0.49), "ed9474", plush)
-		local lamp = cf(side * 2.23, 2.23, 3.02) * angles(-0.22, 0, 0)
+		local velvet = fabric.oval(
+			"Velvet",
+			ear * cf(0, 0.06, 0.38),
+			v(2.46, 2.77, 0.49),
+			if paint then paint.velvet else "ed9474",
+			plush
+		)
+		local lamp = cf(side * (2.23 - inset * 0.52), 2.23, 3.02) * angles(-0.22, 0, 0)
 		p.disc("Mount", lamp * facing, 0.32, 1.18, "955338", brass)
 		p.disc("Bezel", lamp * cf(0, 0, 0.14) * facing, 0.14, 1.05, "ffcf65", brass)
 		local glass = p.oval("Lamp", lamp * cf(0, 0, 0.2), v(0.85, 0.85, 0.46), "ffb536", glow)
@@ -76,7 +95,7 @@ local function shell(parent: Instance, wheels: Instance, origin: CFrame)
 		light.Range, light.Brightness, light.Color = 3.4, 1.65, Color3.fromHex("ff8221")
 		light.Parent = glass
 		ears[side] = { model = model, pivot = pivot, rim = rim, inner = inner, velvet = velvet, light = light }
-		p.part("EndCap", cf(side * 3.12, 1.17, 3.04), v(0.24, 0.66, 0.1), "b97844", brass)
+		p.part("EndCap", cf(side * (3.12 - inset), 1.17, 3.04), v(0.24, 0.66, 0.1), "b97844", brass)
 	end
 	p.disc("Socket", cf(0, 2.16, 3.17) * facing, 0.27, 0.71, "844444", brass)
 	local last = v(0, 2.16, 3.2)
@@ -110,28 +129,40 @@ local function bucket(parent: Instance, at: CFrame, color: string)
 	end
 end
 
-return function(parent: Instance, origin: CFrame)
+local function chassis(parent: Instance, origin: CFrame, axle: number, side: number?): Coach
 	local cart = Instance.new("Model")
+	local paint = if side then Layout.paint[side] else nil
+	local suffix = if side then tostring(side) else ""
 	cart.WorldPivot = origin
-	cart.Name = "Cart"
+	cart.Name = "Cart" .. suffix
 	cart.Parent = parent
 	local wheels = Instance.new("Folder")
-	wheels.Name = "Wheels"
+	wheels.Name = "Wheels" .. suffix
 	wheels.Parent = parent
-	local ears, rotors, tail = shell(cart, wheels, origin)
-	local left = origin * cf(-1.96, 2.75, 0.4)
-	local right = origin * cf(1.96, 2.75, 0.4)
-	bucket(cart, left, "ff9626")
-	bucket(cart, right, "53ecff")
-	return left,
-		right,
-		{
-			body = cart,
-			ears = ears,
-			wheels = rotors,
-			radius = radius,
-			tail = tail,
-			bank = math.rad(7),
-			lean = math.rad(3.2),
-		}
+	local ears, rotors, tail = shell(cart, wheels, origin, axle, paint)
+	return {
+		body = cart,
+		origin = origin,
+		paint = paint,
+		ears = ears,
+		wheels = rotors,
+		radius = radius,
+		tail = tail,
+		bank = math.rad(7),
+		lean = if side then 0 else math.rad(3.2),
+	}
+end
+
+return function(parent: Instance, origin: CFrame, layout: Layout.CrossSection)
+	local coaches: { Coach } = {}
+	for i, x in layout.beds do
+		table.insert(coaches, chassis(parent, origin * cf(x, 0, 0), layout.axle, if layout.split then i else nil))
+	end
+	local left, right = coaches[1], coaches[#coaches]
+	local offset = if layout.split then 0 else 1.96
+	local first = left.origin * cf(-offset, 2.75, 0.4)
+	local second = right.origin * cf(offset, 2.75, 0.4)
+	bucket(left.body, first, if layout.split then Layout.paint[1].text else "ff9626")
+	bucket(right.body, second, if layout.split then Layout.paint[2].text else "53ecff")
+	return first, second, coaches
 end

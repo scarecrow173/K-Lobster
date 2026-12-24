@@ -75,7 +75,7 @@ return function(
 		scenery, kitten = workbench(scene, origin)
 	end
 	rail = rails(scene, origin, notes, music, layout)
-	local left, right, coach = cart(scene, origin)
+	local left, right, coaches = cart(scene, origin, layout)
 	course.Parent = nil
 	scene.Parent = workspace
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
@@ -103,9 +103,10 @@ return function(
 		local aspect = size.X / math.max(size.Y, 1)
 		if rail.ride then
 			camera.CFrame, camera.FieldOfView, camera.Focus =
-				chase(origin, rail.ride, aspect, GuiService.ReducedMotionEnabled)
+				chase(origin, rail.ride, aspect, GuiService.ReducedMotionEnabled, layout)
 		else
-			camera.FieldOfView = math.deg(2 * math.atan(math.tan(math.rad(22)) * math.max(1, 1.1 / aspect)))
+			camera.FieldOfView =
+				math.deg(2 * math.atan(math.tan(math.rad(22)) * math.max(1, layout.minAspect / aspect)))
 		end
 	end
 	resize = camera:GetPropertyChangedSignal("ViewportSize"):Connect(frame)
@@ -113,8 +114,8 @@ return function(
 	local avatar = "Loading"
 	local occupants = riders(scene, left, right, seat, function()
 		return Players:CreateHumanoidModelFromUserIdAsync(Players.LocalPlayer.UserId)
-	end, function(kind, rider)
-		rail.fit(eye, rider, coach, if port.preview then 0 else 0.012)
+	end, function(kind, models)
+		rail.fit(eye, models, coaches, if port.preview then 0 else 0.012)
 		avatar = kind
 	end)
 	local warm = grade.TintColor
@@ -155,7 +156,7 @@ return function(
 		course = rail.course,
 		origin = origin,
 		kitten = kitten,
-		coach = coach,
+		coaches = coaches,
 		occupants = occupants,
 		line = rail.line,
 		receivers = rail.receivers,

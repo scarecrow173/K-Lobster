@@ -78,14 +78,14 @@ return function(
 	right: CFrame,
 	seat: number,
 	load: () -> Model,
-	changed: (string, Model) -> ()
+	changed: (string, { Model }) -> ()
 )
 	local first, second = toy(parent, false), toy(parent, true)
 	first:PivotTo(left)
 	second:PivotTo(right)
 	local occupants = { first, second }
 	if seat == 0 then
-		changed("Toys", first)
+		changed("Toys", occupants)
 		return occupants
 	end
 	local standIn = if seat == 1 then first else second
@@ -98,7 +98,7 @@ return function(
 	local function fallback()
 		if loading and parent.Parent then
 			loading = false
-			changed("StandIn", standIn)
+			changed("StandIn", occupants)
 		end
 	end
 	task.delay(10, fallback)
@@ -133,7 +133,7 @@ return function(
 			loading = false
 			standIn:Destroy()
 			occupants[seat] = avatar :: Model
-			changed(rig, avatar :: Model)
+			changed(rig, occupants)
 		end
 	end)
 	return occupants

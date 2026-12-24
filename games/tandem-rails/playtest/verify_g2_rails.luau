@@ -57,7 +57,7 @@ local function checkProjection(choice: string?, seed: number?)
 				local line = CFrame.new(0, 0, z)
 				route.update(clock.time(beat), line, reduced)
 				assert(route.at(0) == line, "judgment frame drifted")
-				local camera, field = chase(origin, route.ride, 1.1, reduced)
+				local camera, field = chase(origin, route.ride, 1.1, reduced, layout)
 				if reduced then
 					stopped, stoppedField = stopped or camera, stoppedField or field
 					assert(camera == stopped and field == stoppedField, "reduced motion moved the camera")
@@ -106,7 +106,7 @@ local function checkLens()
 	for i = 0, 41 * 60 do
 		route.update(i / 60, line, false)
 		local rig = route.ride
-		local _, _, target = chase(origin, rig, 1.7, false)
+		local _, _, target = chase(origin, rig, 1.7, false, layout)
 		if math.abs(rig.ahead.X) > 0.25 then
 			assert(target.X * rig.ahead.X > 0 and math.abs(target.X) < 2.2, "camera turned away from future rail")
 			aimedLeft = aimedLeft or target.X < 0
@@ -118,9 +118,9 @@ local function checkLens()
 	assert(aimedLeft and aimedRight and minLag < -0.5 and maxLag > 1.25, "missing anticipation or camera inertia")
 	route.update(0, line, false)
 	assert(route.ride.lag == 0, "inertia leaked through a seek")
-	local _, normal = chase(origin, route.ride, 1.7, false)
+	local _, normal = chase(origin, route.ride, 1.7, false, layout)
 	route.update(0, line, false, -0.18)
-	local _, wide = chase(origin, route.ride, 1.7, false)
+	local _, wide = chase(origin, route.ride, 1.7, false, layout)
 	assert(wide > normal and route.at(0) == line, "burst must only change presentation")
 	return { pullBack = maxLag, approach = minLag, burstFov = wide }
 end

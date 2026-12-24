@@ -13,7 +13,7 @@ local Course = require(shared.RhythmCourse)
 
 -- Upper bound for both banks. A corner at distance x from the axle can
 -- rise by at most |x| times the turn angle in radians.
-local function topSlope(eye: Vector3, rider: Model, bank: number): number
+local function topSlope(eye: Vector3, rider: Model, pivotX: number, bank: number): number
 	local slope = math.huge
 	for _, part in rider:GetDescendants() do
 		if not part:IsA("BasePart") or part.Transparency == 1 then
@@ -25,7 +25,7 @@ local function topSlope(eye: Vector3, rider: Model, bank: number): number
 				for _, z in { -half.Z, half.Z } do
 					local offset = eye - part.CFrame * v(x, y, z)
 					if offset.Z > 0 then
-						slope = math.min(slope, (offset.Y - math.abs(offset.X) * bank) / offset.Z)
+						slope = math.min(slope, (offset.Y - math.abs(eye.X - offset.X - pivotX) * bank) / offset.Z)
 					end
 				end
 			end
@@ -136,13 +136,26 @@ return function(
 	end
 
 	local surface = origin
-	local function fit(eye: Vector3, rider: Model, coach: Cart.Coach, margin: number)
+	local function fit(eye: Vector3, occupants: { Model }, coaches: { Cart.Coach }, margin: number)
 		-- Reserve the full footprint of a head at the line, even during an empty count-in.
 		local nearest = origin * v(0, 0.34, signs.judgment + 2.9)
-		local roll = if coaster then coach.bank + coach.lean else 0
-		local slope = topSlope(eye, rider, roll)
-		if coaster then
-			slope = math.min(slope, topSlope(eye, coach.body, roll))
+		local slope = math.huge
+		for side, rider in occupants do
+			local coach = coaches[if layout.split then side else 1]
+			local roll = if coaster then coach.bank + coach.lean else 0
+			local pivot = coach.origin.X
+			-- Measure the highest struck pose without moving the live models.
+			local clearance = eye
+			if layout.split then
+				local rim = coach.ears[1].rim
+				local flex = rim.Size.X * 0.5 * math.sin(Layout.earAngle)
+				local travel = (Layout.bodyLift + math.max(Layout.riderLift, flex)) * 1.1
+				clearance -= v(0, travel, 0)
+			end
+			slope = math.min(slope, topSlope(clearance, rider, pivot, roll))
+			if coaster and (side == 1 or layout.split) then
+				slope = math.min(slope, topSlope(clearance, coach.body, pivot, roll))
+			end
 		end
 		local depth = (eye.Y - nearest.Y) / math.max(0.01, slope - 0.009 - margin)
 		local room = 158 + signs.judgment - chart.horizon * scale - 3

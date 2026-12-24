@@ -2,7 +2,7 @@
 -- Short, world-space strokes. The note field and camera never move with an award.
 local storage = game:GetService("ReplicatedStorage")
 local GuiService = game:GetService("GuiService")
-local Transport = require(storage.Shared.RhythmTransport)
+local Layout = require(script.Parent.Layout)
 local Feedback = require(storage.Shared.RhythmFeedback)
 local Spring = require(storage.Packages.FractalitySpring)
 local parts = require(script.Parent.Parts)
@@ -10,7 +10,7 @@ local cf, v, angles = CFrame.new, Vector3.new, CFrame.Angles
 local neon = Enum.Material.Neon
 
 -- The entire crescent stays on the cart side of the line, even on the next eighth.
-local function wave(parent: Instance, origin: CFrame, side: number)
+local function wave(parent: Instance, origin: CFrame, side: number, rim: number)
 	local arc = Instance.new("Model")
 	arc.Name = "Wave"
 	arc.WorldPivot = origin
@@ -43,19 +43,26 @@ local function wave(parent: Instance, origin: CFrame, side: number)
 		end
 		shown = u < 1
 		local distance = if reduced then 1.2 else 6 * (1 - (1 - u) ^ 2)
-		arc:PivotTo(origin * cf(side * (4.83 + distance), 2.96, 0.51))
+		arc:PivotTo(origin * cf(side * (rim + distance), 2.96, 0.51))
 		for _, stroke in lines do
 			stroke.Transparency = u * u
 		end
 	end
 end
 
-local function handoff(parent: Instance, origin: CFrame)
+local function handoff(parent: Instance, origin: CFrame, layout: Layout.CrossSection)
+	local span = if layout.split then 2 * (layout.laneX - layout.axle) else 5.4
 	local p = parts(parent, origin)
 	local lights: { Part } = {}
 	for i = 1, 5 do
-		local d = 0.69 - i * 0.092
-		local dot = p.oval("Relay", cf(), v(d, d, d), if i == 1 then "fffad4" else "e396ff", neon)
+		local d = (0.69 - i * 0.092) * (if layout.split then 1.54 else 1)
+		local dot = p.oval(
+			"Relay",
+			cf(),
+			v(d, d, d),
+			if i == 1 then "fffad4" elseif layout.split then "ffb325" else "e396ff",
+			neon
+		)
 		dot.Transparency = 1
 		table.insert(lights, dot)
 	end
@@ -72,16 +79,44 @@ local function handoff(parent: Instance, origin: CFrame)
 			else
 				local sign = if from == 1 then 1 else -1
 				local phase = if reduced then 1 else t
-				dot.CFrame = origin * cf(sign * (phase - 0.5) * 5.4, 2.91 + 1.05 * math.sin(phase * math.pi), 3.68)
+				local arc = math.sin(phase * math.pi)
+				dot.CFrame = origin
+					* cf(
+						sign * (phase - 0.5) * span,
+						if layout.split then 3.35 + 2.2 * arc else 2.91 + 1.05 * arc,
+						3.68
+					)
 				dot.Transparency = math.max(0, (age - 0.75) * 4)
 			end
 		end
 	end
 end
 
+-- The connector across a pair of notes is a prompt. Only an awarded
+-- pair can join the cars here, safely behind the judgment line.
+local function join(parent: Instance, origin: CFrame, reach: number)
+	local p = parts(parent, origin * cf(0, 3.22, 2.24))
+	local bar = p.part("Duet", cf(), v(2 * reach, 0.22, 0.28), "db6bff", neon)
+	local core = p.oval("Flare", cf(), v(1, 1, 1), "fff1cc", neon)
+	local halo = p.oval("Halo", cf(), v(1, 1, 1), "cb5cff", neon)
+	local shown = false
+	bar.Transparency, core.Transparency, halo.Transparency = 1, 1, 1
+	return function(age: number, reduced: boolean)
+		local u = math.clamp(age / 0.42, 0, 1)
+		if u == 1 and not shown then
+			return
+		end
+		shown = u < 1
+		local r = if reduced then 1 else 1 - (1 - u) ^ 4
+		bar.Transparency, core.Transparency, halo.Transparency = u, u * u, 0.58 + 0.42 * u
+		core.Size = v(1 + r * 2, 1 + r * 0.5, 1)
+		halo.Size = v(2 + r * 4, 1 + r * 2.5, 1.8)
+	end
+end
+
 -- Stagger the reflected streaks at the track edges. Wheel sparks stay short
 -- and fan back towards the camera so they cannot be read as lane markers.
-local function burst(parent: Instance, origin: CFrame, cat: (CFrame) -> ())
+local function burst(parent: Instance, origin: CFrame, cat: (CFrame) -> (), rim: number)
 	local p = parts(parent, origin)
 	local recoil = Spring.new(0.72, 3.2, 0, 0)
 	local streaks = {}
@@ -95,7 +130,7 @@ local function burst(parent: Instance, origin: CFrame, cat: (CFrame) -> ())
 			table.insert(streaks, { part = part, x = x, y = 0.5 + i % 5 * 1.62, phase = i * 0.618 })
 		end
 		for i = 1, 9 do
-			local offset = v(side * 4.22, 0.52, 1.39)
+			local offset = v(side * (rim + 0.42), 0.52, 1.39)
 			local delta = v(side * (1.4 + i % 4 * 0.96), 0.34 + i % 5 * 0.33, 1.85 + i % 3)
 			local part = p.line(
 				"Spark",
@@ -145,13 +180,16 @@ local function burst(parent: Instance, origin: CFrame, cat: (CFrame) -> ())
 	end
 end
 
-return function(scene: Instance, origin: CFrame, kitten: (CFrame) -> (), clock: Transport.Clock)
+return function(scene: Instance, origin: CFrame, kitten: (CFrame) -> (), layout: Layout.CrossSection)
 	local folder = Instance.new("Folder")
 	folder.Name = "TeamEffects"
 	folder.Parent = scene
-	local left, right = wave(folder, origin, -1), wave(folder, origin, 1)
-	local pass = handoff(folder, origin)
-	local rush = burst(folder, origin, kitten)
+	local outside = if layout.split then layout.edge else layout.axle
+	local rim = outside + 1.03
+	local left, right = wave(folder, origin, -1, rim), wave(folder, origin, 1, rim)
+	local pass = handoff(folder, origin, layout)
+	local duet = if layout.split then join(folder, origin, layout.laneX - layout.axle) else nil
+	local rush = burst(folder, origin, kitten, outside)
 	local last: number? = nil
 	return function(t: number, state: Feedback.State)
 		local dt = if last then math.max(0, t - last) else 0
@@ -160,7 +198,13 @@ return function(scene: Instance, origin: CFrame, kitten: (CFrame) -> (), clock: 
 		local age = t - state.team.at
 		left(age, reduced)
 		right(age, reduced)
-		pass(clock.at(t) - clock.at(state.relay.at), state.relay.from, reduced)
+		if duet then
+			local linked = state.team.kind == "sync" or state.team.kind == "burst"
+			duet(if linked then age else math.huge, reduced)
+		end
+		local relay = state.relay
+		local fraction = if relay.arrival > relay.at then (t - relay.at) / (relay.arrival - relay.at) else 1
+		pass(fraction, relay.from, reduced)
 		rush(if state.team.kind == "burst" then age else math.huge, dt, reduced)
 	end
 end

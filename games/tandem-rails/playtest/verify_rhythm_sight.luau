@@ -7,11 +7,13 @@ local preview = game:GetService("Players").LocalPlayer.PlayerScripts.TandemRails
 local shared = game:GetService("ReplicatedStorage").Shared
 local Transport = require(shared.RhythmTransport)
 local horizon = require(shared.Rhythm).horizon
-local layout = require(preview.Layout).forMode("G-2")
+local Layout = require(preview.Layout)
 local chase = require(preview.Chase)
 local base = CFrame.new(0, 2600, 0)
-local function verify(choice: string?, seed: number?)
-	local clock = Transport("g2", choice, seed)
+local function verify(mode: string, choice: string?, seed: number?)
+	local layout = Layout.forMode(mode)
+	local song = if layout.split then "g1" else "g2"
+	local clock = Transport(song, choice, seed)
 	local scene = Instance.new("Folder")
 	scene.Name = "SightlineTest"
 	scene.Parent = workspace
@@ -20,7 +22,7 @@ local function verify(choice: string?, seed: number?)
 		local rail = require(preview.Rails)(
 			scene,
 			base,
-			require(shared.RhythmChart).make("G-2", "g2", choice, seed),
+			require(shared.RhythmChart).make(mode, song, choice, seed),
 			clock,
 			layout
 		)
@@ -62,7 +64,7 @@ local function verify(choice: string?, seed: number?)
 			elseif beat == 26 or beat == 90 then
 				assert(visible == 4, "missing gate approach")
 			end
-			local eye = chase(base, rail.ride, 1.7, reduced).Position
+			local eye = chase(base, rail.ride, 1.7, reduced, layout).Position
 			for i = 0, math.ceil(horizon * 2) do
 				local plane = rail.at(math.min(i / 2, horizon))
 				for _, x in { -layout.laneX, 0, layout.laneX } do
@@ -114,9 +116,13 @@ local function verify(choice: string?, seed: number?)
 	assert(ok, tostring(result))
 	return result
 end
-local results = { main = verify(nil, nil) }
-for _, choice in { "boss", "cupboard" } do
-	results[choice] = verify(choice, nil)
-	results[choice .. "Mirror"] = verify(choice, 1)
+local results = {}
+for _, mode in { "G-1", "G-2" } do
+	local views = { main = verify(mode, nil, nil) }
+	for _, choice in { "boss", "cupboard" } do
+		views[choice] = verify(mode, choice, nil)
+		views[choice .. "Mirror"] = verify(mode, choice, 1)
+	end
+	results[mode] = views
 end
 return game:GetService("HttpService"):JSONEncode(results)
