@@ -16,8 +16,7 @@ from play_session import SessionConfig
 from play_studio_agent import load_adapter
 
 FOLDER = Path("games/tandem-rails/playtest")
-FIXED = dict(runtime="lune", clock="fixed", observers=["input-recording", "metrics"],
-             seats={"Front": {"controller": "fixed-policy"}, "Rear": {"controller": "cpu"}})
+FIXED = playtest.read(FOLDER / "rhythm-fixed.json")
 AGENT = dict(runtime="lune", clock="paused", observers=["input-recording", "metrics"],
              seats={"Front": {"controller": "agent"}, "Rear": {"controller": "agent"}},
              agent={"brain": "local", "decision": "direct"})

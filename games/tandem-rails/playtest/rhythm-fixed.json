@@ -1,0 +1,9 @@
+{
+  "runtime": "lune",
+  "clock": "fixed",
+  "seats": {
+    "Front": {"controller": "fixed-policy"},
+    "Rear": {"controller": "cpu"}
+  },
+  "observers": ["input-recording", "metrics"]
+}
