@@ -6,7 +6,9 @@
 
 これは [Greybox](../../../lifecycle.md) 段階の実装案。最初に参考画像と並べて構図を判断できる一画面を作り、その画面で今の曲を通して遊べるようにする。比較用の2D表示を残し、G-2の操作、譜面、判定、音の予約、AIの観測は固定する。
 
-**①・②の確認結果**　[Studio で並列と縦列を比較](../playtest/reports/g2-framing.md)し、二人の肩と車両の耳を同時に見られる並列を採用した。[レールを広げた画面](../playtest/figures/g2-wide-rails.jpg)は[Studio の 8](../playtest/guides/rhythm.md) で再現できる。現在、曲を通して遊べるのは2D表示。
+**①・②の確認結果**　[Studio で並列と縦列を比較](../playtest/reports/g2-framing.md)し、二人の肩と車両の耳を同時に見られる並列を採用した。[レールを広げた画面](../playtest/figures/g2-wide-rails.jpg)は[Studio の 8](../playtest/guides/rhythm.md) で再現できる。
+
+**③・④の試遊結果**　Studio の **9** で、同じ構図のまま予備拍から結果まで走れる。人間とAIが一曲を終え、自分の成功、相棒の一打、同期はある程度伝わった。打点の精度が読み取りにくかったため、白線の下に個人判定を追加した。変更後の人による再評価と、短い長押しの切替・解除の読み取りは未確認。[試遊の記録と変更後の画面](../playtest/reports/g2-ride.md)に残す。⑤の起伏や旋回、⑥の役割交換は次の検討範囲。
 
 ![二人が乗るネズミ型車両の後ろから、木のジオラマと巨大な猫を見上げる。方向はレールの側面、打撃は中央、協力指定は紫の接続で示す。](../design/concepts/figures/g2-gameplay.png)
 
@@ -73,7 +75,7 @@
 
 ①で [RhythmTrial](../../../../games/tandem-rails/src/client/RhythmTrial.luau) の時計・パッド受付・音の予約から、[上下二段の描画と結果表示](../../../../games/tandem-rails/src/client/RhythmFlatView.luau)を分離した。②の[3Dプレビュー](../../../../games/tandem-rails/src/client/G2Preview/init.luau)は通常コースを一時的に外し、[実譜面から求めた一瞬](../../../../games/tandem-rails/src/shared/G2RailFrame.luau)を表示する。このとき演奏や採点は開始しない。
 
-以下は③以降で演奏につなぐ構成。[RhythmSession](../../../../games/tandem-rails/src/shared/RhythmSession.luau) は両表示で共有し、`Front` をP1・方向、`Rear` をP2・打撃に対応させる。席名は車両内の位置を指定しない。
+③で[全曲を走る表示](../../../../games/tandem-rails/src/client/G2Preview/Ride.luau)を接続し、④で[個人と協力の反応](../../../../games/tandem-rails/src/shared/G2Feedback.luau)を加えた。[RhythmSession](../../../../games/tandem-rails/src/shared/RhythmSession.luau) は両表示で共有し、`Front` をP1・方向、`Rear` をP2・打撃に対応させる。席名は車両内の位置を指定しない。
 
 ```mermaid
 flowchart LR
@@ -81,10 +83,11 @@ flowchart LR
     trial --> session["RhythmSession<br/>判定・記録"]
     session -->|公開中の記号| motor["AI・固定操作"]
     motor -->|操作| session
-    session -->|ノーツ・判定・成立報酬| show["表示用の状態"]
-    trial -->|表示補正済みの曲時間| show
-    show --> flat["既存の2D表示"]
-    show --> rail["G-2の3D表示<br/>レール・車両・カメラ・HUD"]
+    session -->|ノーツ・判定| flat["既存の2D表示"]
+    session -->|受理入力・判定・成立報酬| state["G2Feedback<br/>個人と協力の反応"]
+    trial -->|曲時間・表示補正| flat
+    trial -->|曲時間・表示補正| rail["G-2の3D表示<br/>レール・車両・カメラ・HUD"]
+    state --> rail
 ```
 
 ### 表示の切替と後始末
@@ -104,7 +107,8 @@ flowchart LR
 ### 成功演出を二重に出さない
 
 - 入力直後は押した場所に反応を返す。長押しの開始、継続、完遂を分ける。開始後の方向外れや時間切れは成功通知だけでは拾えないので、判定後のノーツ状態も参照する。両者の状態が同一フレームで変わっても片方を上書きしない。
-- `note.link` は予告に使う。協力成功は `round.awards` の新しい成立を組ごとに一度だけ表示する。同期の理由分類には[既存の集計](../../../../games/tandem-rails/src/shared/RhythmMetrics.luau)を使う。画面側で許容差を再判定しない。個人反応を次の量子化された返答音まで待たせない。
+- `note.link` は予告に使う。協力成功は `round.awards` の新しい成立を組ごとに一度だけ表示する。[判定](../../../../games/tandem-rails/src/shared/Rhythm.luau)の `sync` が未入力・精度不足・打点差を区別する。画面と[集計](../../../../games/tandem-rails/src/shared/RhythmMetrics.luau)はこの判定を共有する。個人反応を次の量子化された返答音まで待たせない。
+- [個人の判定](../../../../games/tandem-rails/src/client/G2Preview/RideHud.luau)は白線の下に投影し、P1とP2で一つずつ表示する。上中央は二人の結果に使う。相棒の入力を保持側にも光で返す効果だけを、[同じ記録で切り替えて比べられる](../playtest/guides/rhythm.md#同じ入力で表示を比べる)。
 - 描画専用の譜面情報を [AIのモーター](../../../../games/tandem-rails/src/shared/RhythmMotor.luau) に渡さない。AIは従来の公開記号、位置、協力対象フラグを読む。画素認識の追加はこの計画の対象外。
 
 ## 5　搭乗者とジオラマ

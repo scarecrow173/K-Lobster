@@ -10,6 +10,7 @@
 
 ## 動かして確かめる
 
+- Studio の **9** で G-2 を一曲走り、[人間とAIの試遊結果](playtest/reports/g2-ride.md)で個人判定と同期の違いを見る。
 - [G-2 の並列シートと広げた3レーン](playtest/reports/g2-framing.md)を確認し、Studio の **8** で自分のアバターを乗せる。
 - [リズムモードの試遊と評価](playtest/guides/rhythm.md) で、G-1 と G-2 を同じ条件で比較する。
 - [観戦と操作](playtest/guides/observation.md) で Studio での参加、観戦、記録再生の手順を確認する。
