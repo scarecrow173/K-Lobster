@@ -2,6 +2,8 @@
 -- A toy room seen from a moving rail. Props sit beside a particular bar,
 -- never beside the camera. The window and the cat give a distant horizon.
 local Motion = require(game:GetService("ReplicatedStorage").Shared.RhythmMotion)
+local Transport = require(game:GetService("ReplicatedStorage").Shared.RhythmTransport)
+local props = require(script.Parent.DetourProps)
 local parts = require(script.Parent.Parts)
 local kitten = require(script.Parent.Kitten)
 local toys = require(script.Parent.Toys)
@@ -76,14 +78,18 @@ local function room(parent: Instance)
 	return model
 end
 
-local function shelf(parent: Instance, index: number)
-	local deck = group(parent, "PassingToys")
+local function shelf(parent: Instance, index: number, scene: string?, side: number)
+	local deck = group(parent, if scene then "PassingScene" else "PassingToys")
 	local p = parts(deck, cf())
 	p.part("Platform", cf(0, -1.25, 0), v(35, 2.5, 38), "dd9859", wood)
 	p.part("Lip", cf(0, -3.65, 0), v(33.5, 2.3, 36), "934a34", wood)
 	for _, s in { -1, 1 } do
 		p.part("Leg", cf(12 * s, -259, 0), v(6, 512, 8), "a96438", wood)
 		p.line("Brace", v(14 * s, -4, 0), v(0, -26, 0), 2.6, "854431", wood)
+	end
+	if scene then
+		props.shelf(deck, scene, index, side)
+		return deck
 	end
 	local choice = index % 5
 	if choice == 1 then
@@ -102,18 +108,45 @@ local function shelf(parent: Instance, index: number)
 		toys.spool(deck, cf(6, 7.3, 10), "bf4343")
 	else
 		toys.plant(deck, cf())
-		toys.plant(deck, cf(10, 0, -8), true)
+		-- Put the second pot on the outside edge on both banks. Its leaves
+		-- extend past the platform and must never reach the note corridor.
+		toys.plant(deck, cf(10 * side, 0, -8), true)
 	end
 	return deck
 end
 
-return function(parent: Instance, origin: CFrame)
+return function(parent: Instance, origin: CFrame, clock: Transport.Clock)
 	local bench = room(parent)
 	local flags = group(parent, "Flags")
 	toys.pennants(flags, cf())
-	local shelves = {}
+	local layout = clock.track.layout
+	local detour = clock.track.legs[2]
+	local entry = if detour then detour.beat else math.huge
+	local exit = if detour then clock.track.legs[3].beat else math.huge
+	local chase = detour and detour.song == "boss"
+	local dresser = if detour and detour.song == "cupboard" then group(parent, "Dresser") else nil
+	if dresser then
+		props.dresser(dresser)
+	end
+	local shelves, visitors, active = {}, {}, {}
+	local park = origin * cf(0, -320, 500)
 	for i = 1, 10 do
-		shelves[i] = shelf(parent, i)
+		local side = if i % 2 == 1 then -1 else 1
+		local index = i + layout.decoration
+		shelves[i] = shelf(parent, index, nil, side)
+		active[i] = shelves[i]
+		if detour then
+			visitors[i] = shelf(parent, index, detour.song, side)
+			visitors[i]:PivotTo(park)
+		end
+	end
+	local function place(index: number, beat: number, pose: CFrame)
+		local deck = if beat >= entry and beat < exit then visitors[index] else shelves[index]
+		if deck ~= active[index] then
+			active[index]:PivotTo(park)
+			active[index] = deck
+		end
+		deck:PivotTo(pose)
 	end
 	local cat = kitten(parent, origin)
 	local rest = cat:GetPivot()
@@ -131,11 +164,18 @@ return function(parent: Instance, origin: CFrame)
 		cat:PivotTo(rest * recoil)
 	end
 	local still = false
+	local lastScene = false
 	local function draw(ride: Motion.State, at: (number) -> CFrame, reduced: boolean)
-		if reduced and still then
+		local beat = ride.beat
+		local visiting = beat >= entry and beat < exit
+		if reduced and still and lastScene == visiting then
 			return
 		end
-		still = reduced
+		still, lastScene = reduced, visiting
+		local u = if reduced
+			then (if visiting then 1 else 0)
+			else math.clamp(math.min((beat - entry + 12) / 12, (exit + 4 - beat) / 12), 0, 1)
+		local weight = u * u * (3 - 2 * u)
 		local grade = if reduced then 0 else ride.pitch
 		local height = if reduced then 65 else math.max(0, ride.height + 76)
 		local heading = if reduced then 0 else ride.yaw
@@ -146,19 +186,26 @@ return function(parent: Instance, origin: CFrame)
 		bench:PivotTo(ground)
 		local distant = origin * angles(-grade * 0.56, heading * 0.18, 0)
 		flags:PivotTo(distant * cf(-24, -9 - height * 0.1, -76))
-		rest = distant * cf(97, 12 - height * 0.19, -235)
+		local leap = if chase and not reduced then weight * math.max(0, math.cos(beat * math.pi / 4)) ^ 4 else 0
+		if dresser then
+			dresser:PivotTo(distant * cf(0, -420 * (1 - weight) - height * 0.12, -374))
+		end
+		local back = if dresser then weight * 229 else 0
+		local advance = if chase then weight * 36 + leap * 15 else 0
+		rest = distant
+			* cf(97 + back - advance * 0.29, 12 - height * (0.19 - weight * 0.12) + leap * 6, -235 + advance)
+			* angles(0, 0, leap * 0.07)
 		perch:PivotTo(cf(rest.Position) * cf(0, -100, -15))
 		cat:PivotTo(rest * recoil)
 		if reduced then
 			-- Keep the shelves off the moving track, including when the player
 			-- changes the motion preference halfway through a turn.
-			for i, deck in shelves do
-				local side = if i % 2 == 0 then -1 else 1
-				deck:PivotTo(origin * cf(side * 63, -25, -28 - i * 24))
+			for i = 1, #shelves do
+				local side = if i % 2 == 1 then -1 else 1
+				place(i, beat, origin * cf(side * 63, -25, -28 - i * 24))
 			end
 			return
 		end
-		local beat = ride.beat
 		local start = math.floor((beat + 2) / 2)
 		for n = start, start + #shelves - 1 do
 			local offset = n * 2 - beat
@@ -168,7 +215,7 @@ return function(parent: Instance, origin: CFrame)
 			local level = CFrame.lookAt(track.Position, track.Position + forward)
 			local y = -14 - math.min(80, height * 0.18) - math.max(0, offset - 9) * 11 + 7 * math.sin(n * 0.74)
 			local x = side * (40 + 5 * math.sin(n * 7.5) + math.max(0, offset - 3))
-			shelves[n % #shelves + 1]:PivotTo(level * cf(x, y, 0) * angles(0, side * 0.14, 0))
+			place(n % #shelves + 1, n * 2, level * cf(x, y, 0) * angles(0, -side * 0.14, 0))
 		end
 	end
 	return draw, react

@@ -66,7 +66,12 @@ return function(
 	end
 
 	scene.Name = if port.preview then "G2Preview" else "G2Ride"
-	local scenery, kitten = (if music.track then workshop else workbench)(scene, origin)
+	local scenery, kitten
+	if music.track then
+		scenery, kitten = workshop(scene, origin, music)
+	else
+		scenery, kitten = workbench(scene, origin)
+	end
 	rail = rails(scene, origin, notes, music)
 	local left, right, coach = cart(scene, origin)
 	course.Parent = nil
@@ -113,6 +118,15 @@ return function(
 	local warm = grade.TintColor
 	local sky = Color3.fromHex("e2f2ff")
 	local dawn = Color3.fromHex("ffeddb")
+	local red, blue = Color3.fromHex("ffd8c2"), Color3.fromHex("d3edff")
+	local function color(section: Transport.Section)
+		if section.song == "boss" then
+			return if section.id == "Escape" or section.id == "Return" then dawn else red
+		elseif section.song == "cupboard" then
+			return if section.id == "Porcelain" then sky else blue
+		end
+		return if section.key == "E" then sky elseif section.key == "F" then dawn else warm
+	end
 	local function draw(song: number, burstAt: number?)
 		local distance = if port.preview
 			then 0
@@ -129,13 +143,8 @@ return function(
 		end
 		if music.track then
 			local section = music.section(song)
-			local tint = if section.key == "E" then sky elseif section.key == "F" then dawn else warm
-			local previousSection = music.section(section.seconds - 0.01)
-			local previousTint = if previousSection.key == "E"
-				then sky
-				elseif previousSection.key == "F" then dawn
-				else warm
-			grade.TintColor = previousTint:Lerp(tint, math.clamp((song - section.seconds) / 0.65, 0, 1))
+			local before = music.section(section.seconds - 0.01)
+			grade.TintColor = color(before):Lerp(color(section), math.clamp((song - section.seconds) / 0.65, 0, 1))
 		end
 		return if rail.ride then rail.ride.motion else nil, distance
 	end

@@ -38,8 +38,8 @@ end
 
 -- Project all three moving lanes, including the bank of the camera. A
 -- centerline-only test misses depth reversals on the outside of a bend.
-local function checkProjection()
-	local clock = Transport("g2")
+local function checkProjection(choice: string?, seed: number?)
+	local clock = Transport("g2", choice, seed)
 	local route = path(clock)
 	local chase = require(client.G2Preview.Chase)
 	local signs = require(client.G2Preview.RailSigns)
@@ -124,9 +124,9 @@ local function checkLens()
 	return { pullBack = maxLag, approach = minLag, burstFov = wide }
 end
 
-local function verify(song: string?)
-	local clock = Transport(song)
-	local notes = chart.make("G-2", song)
+local function verify(song: string?, choice: string?)
+	local clock = Transport(song, choice)
+	local notes = chart.make("G-2", song, choice)
 	local folder = Instance.new("Folder")
 	local rail = rails(folder, CFrame.new(), notes, clock)
 	local cues = folder.Cues
@@ -176,6 +176,14 @@ local function verify(song: string?)
 					end
 				end
 				local expected = if t >= 12.8 and t < 28.16 then 2 elseif t >= 28.16 and t < 38.4 then 4 else 3
+				if choice and slot >= 256 and slot < 512 then
+					local localBeat = slot / 2 - 128
+					if choice == "boss" and localBeat >= 16 and localBeat < 96 then
+						expected = 4
+					elseif choice == "cupboard" and localBeat >= 32 and localBeat < 64 then
+						expected = 2
+					end
+				end
 				assert(ties == expected, "Sleeper density at slot " .. slot)
 			end
 			local live = 0
@@ -284,6 +292,12 @@ return game:GetService("HttpService"):JSONEncode({
 	fixed = verify(nil),
 	paws = verify("g2"),
 	minAngleRad = checkSight(),
-	projection = checkProjection(),
+	projection = checkProjection(nil, nil),
+	boss = verify("g2", "boss"),
+	cupboard = verify("g2", "cupboard"),
+	chase = checkProjection("boss", nil),
+	tea = checkProjection("cupboard", nil),
+	chaseMirror = checkProjection("boss", 1),
+	teaMirror = checkProjection("cupboard", 1),
 	lens = checkLens(),
 })
