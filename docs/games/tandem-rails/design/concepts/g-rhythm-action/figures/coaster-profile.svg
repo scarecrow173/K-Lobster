@@ -1,0 +1,18 @@
+<svg viewBox="0 0 800 230" role="img" aria-label="上り、頂上、急降下、谷底、次の旋回" font-family="system-ui, sans-serif" xmlns="http://www.w3.org/2000/svg">
+<rect width="800" height="230" rx="12" fill="#f0e9db"/>
+<path d="M80 167 V210" stroke="#bba181" stroke-width="7"/>
+<path d="M160 85 V210" stroke="#bba181" stroke-width="7"/>
+<path d="M240 38 V210" stroke="#bba181" stroke-width="7"/>
+<path d="M300 45 V210" stroke="#bba181" stroke-width="7"/>
+<path d="M370 155 V210" stroke="#bba181" stroke-width="7"/>
+<path d="M440 190 V210" stroke="#bba181" stroke-width="7"/>
+<path d="M530 126 V210" stroke="#bba181" stroke-width="7"/>
+<path d="M620 90 V210" stroke="#bba181" stroke-width="7"/>
+<path d="M710 119 V210" stroke="#bba181" stroke-width="7"/>
+<path d="M20 190 C100 190 150 35 270 35 S330 190 440 190 S540 65 620 90 S730 145 780 100" fill="none" stroke="#96734e" stroke-width="15"/>
+<path d="M20 190 C100 190 150 35 270 35 S330 190 440 190 S540 65 620 90 S730 145 780 100" fill="none" stroke="#e3c8a3" stroke-width="5"/>
+<text x="110" y="45" fill="#423b32" font-size="16" text-anchor="middle">上昇 / BUILD</text>
+<text x="270" y="23" fill="#423b32" font-size="16" text-anchor="middle">頂上</text>
+<text x="370" y="75" fill="#423b32" font-size="16" text-anchor="middle">急降下 / DROP</text>
+<text x="620" y="65" fill="#423b32" font-size="16" text-anchor="middle">次の旋回</text>
+</svg>

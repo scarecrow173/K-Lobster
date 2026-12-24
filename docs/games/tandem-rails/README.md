@@ -11,6 +11,7 @@
 
 ## 動かして確かめる
 
+- [速度演出と立体コース](architecture/speed-and-3d-course.md) で、上りから次の旋回を見せる構図、カメラ、走行音と検証順を確認する。
 - Studio の **9** で G-2 を一曲走り、[人間とAIの試遊結果](playtest/reports/g2-ride.md)で個人判定と同期の違いを見る。
 - [G-2 の並列シートと広げた3レーン](playtest/reports/g2-framing.md)を確認し、Studio の **8** で自分のアバターを乗せる。
 - [リズムモードの試遊と評価](playtest/guides/rhythm.md) で、G-1 と G-2 を同じ条件で比較する。

@@ -1,0 +1,22 @@
+<svg viewBox="0 0 800 230" role="img" aria-label="遠景は遅く、近景は速く流れる" font-family="system-ui, sans-serif" xmlns="http://www.w3.org/2000/svg">
+<rect width="800" height="230" rx="12" fill="#f0e9db"/>
+<path d="M385 45 L110 220 M415 45 L690 220" stroke="#8a7359" stroke-width="5"/>
+<path d="M355 65 H445" stroke="#a78a68" stroke-width="4"/>
+<path d="M320 90 H480" stroke="#a78a68" stroke-width="4"/>
+<path d="M270 125 H530" stroke="#a78a68" stroke-width="4"/>
+<path d="M200 170 H600" stroke="#a78a68" stroke-width="4"/>
+<path d="M130 210 H670" stroke="#a78a68" stroke-width="4"/>
+<rect x="330" y="50" width="20" height="25" fill="#a6a17b"/>
+<path d="M340.0 62.5 l-8 12.5" stroke="#fff" stroke-width="3"/>
+<rect x="450" y="50" width="20" height="25" fill="#a6a17b"/>
+<path d="M460.0 62.5 l8 12.5" stroke="#fff" stroke-width="3"/>
+<rect x="230" y="90" width="45" height="65" fill="#a6a17b"/>
+<path d="M252.5 122.5 l-35 32.5" stroke="#fff" stroke-width="3"/>
+<rect x="525" y="90" width="45" height="65" fill="#a6a17b"/>
+<path d="M547.5 122.5 l35 32.5" stroke="#fff" stroke-width="3"/>
+<rect x="30" y="115" width="90" height="100" fill="#a6a17b"/>
+<path d="M75.0 165.0 l-25 50.0" stroke="#fff" stroke-width="3"/>
+<rect x="680" y="115" width="90" height="100" fill="#a6a17b"/>
+<path d="M725.0 165.0 l25 50.0" stroke="#fff" stroke-width="3"/>
+<text x="400" y="22" fill="#423b32" font-size="16" text-anchor="middle">遠景は遅く、近景は速く流れる</text>
+</svg>

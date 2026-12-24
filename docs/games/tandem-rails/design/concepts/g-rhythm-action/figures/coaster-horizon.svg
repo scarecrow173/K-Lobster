@@ -1,0 +1,12 @@
+<svg viewBox="0 0 800 230" role="img" aria-label="通過済み、表示前に確定する範囲とその先の候補準備" font-family="system-ui, sans-serif" xmlns="http://www.w3.org/2000/svg">
+<rect width="800" height="230" rx="12" fill="#f0e9db"/>
+<rect x="20" y="65" width="110" height="55" rx="5" fill="#d1ccc2"/>
+<text x="75.0" y="97" fill="#423b32" font-size="16" text-anchor="middle">通過済</text>
+<rect x="135" y="65" width="365" height="55" rx="5" fill="#a9c8b6"/>
+<text x="317.5" y="97" fill="#423b32" font-size="16" text-anchor="middle">確定済み</text>
+<rect x="505" y="65" width="275" height="55" rx="5" fill="#e5cc9b"/>
+<text x="642.5" y="97" fill="#423b32" font-size="16" text-anchor="middle">候補・準備</text>
+<path d="M135 135 V150 H500 V135 M135 175 V190 H780 V175" stroke="#536b60" fill="none" stroke-width="2"/>
+<text x="317" y="170" fill="#423b32" font-size="16" text-anchor="middle">Commit Horizon（表示前に確定）</text>
+<text x="457" y="212" fill="#423b32" font-size="16" text-anchor="middle">Lookahead（候補計画・準備）</text>
+</svg>
