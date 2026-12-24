@@ -93,10 +93,16 @@ local function plant(parent: Instance, at: CFrame)
 	end
 end
 
-return function(parent: Instance, origin: CFrame)
+return function(parent: Instance, origin: CFrame, valley: boolean)
 	local p = parts(parent, origin)
 	for i = -7, 7 do
-		p.part("Table", cf(22 * i, -15, -72), v(21.93, 2.43, 251), if i % 2 == 0 then "ad693b" else "bc7644", wood)
+		p.part(
+			"Table",
+			cf(22 * i, if valley and math.abs(i) <= 1 then -45 else -15, -72),
+			v(21.93, 2.43, 251),
+			if i % 2 == 0 then "ad693b" else "bc7644",
+			wood
+		)
 	end
 	for i = 0, 4 do
 		p.part("Frame", cf(-106, 19, 4 - 57 * i), v(6, 80, 5), "a36037", wood)

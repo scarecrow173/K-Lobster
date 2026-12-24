@@ -5,7 +5,9 @@ local compile = require(shared.G2RailFrame)
 local signs = require(script.Parent.RailSigns)
 local track = require(script.Parent.Track)
 local cf, v = CFrame.new, Vector3.new
-local speed = 55
+local Transport = require(shared.RhythmTransport)
+local Coaster = require(script.Parent.Coaster)
+local Course = require(shared.RhythmCourse)
 
 -- On the straight, the smallest slope from the eye to a rider is the top
 -- of their silhouette, including accessories in their actual seat.
@@ -41,7 +43,7 @@ local function pool(cues: Model, horizon: number)
 		local group = groups[key] or {}
 		groups[key] = group
 		for _, piece in group do
-			if (first - piece.through) / 5 > horizon then
+			if (first - piece.through) / 2 > horizon then
 				piece.through = last
 				return piece
 			end
@@ -78,14 +80,17 @@ local function pool(cues: Model, horizon: number)
 	return reserve, place, finish, close
 end
 
-return function(scene: Instance, origin: CFrame, notes: { Chart.Note })
-	local slide = track(scene, origin, signs.edgeRail)
+return function(scene: Instance, origin: CFrame, notes: { Chart.Note }, clock: Transport.Clock)
+	local coaster = if clock.track then Coaster(scene, signs.edgeRail, clock) else nil
+	local slide = if coaster then nil else track(scene, origin, signs.edgeRail)
+	local course = if coaster then coaster.course else Course(clock)
+	local scale = course.studsPerBeat
 	local cues = Instance.new("Model")
 	cues.Name = "Cues"
 	cues.WorldPivot = origin
 	cues.Parent = scene
 	local receivers, line = signs.receptors(cues, origin)
-	local chart = compile(notes)
+	local chart = compile(notes, clock)
 	local reserve, place, finish, close = pool(cues, chart.horizon)
 	local heads, bands, bridges = {}, {}, {}
 	for _, m in chart.markers do
@@ -102,17 +107,22 @@ return function(scene: Instance, origin: CFrame, notes: { Chart.Note })
 	for _, b in chart.bands do
 		local middle, overlap = b.lane == 0, b.note.link == "overlap"
 		local key = (if middle then "Strike" else "Steer") .. (if overlap then "Overlap" else "Hold")
-		local piece = reserve(key, b.first, b.last, function(model)
-			signs.band(model, middle, overlap)
-		end)
-		if #piece.strips == 0 then
-			for _, part in piece.model:GetChildren() do
-				if part:IsA("BasePart") then
-					table.insert(piece.strips, part)
+		-- Split at each eighth so a long hold follows the crest.
+		local slices = {}
+		for slot = b.first, b.last - 1 do
+			local piece = reserve(key, slot, slot + 1, function(model)
+				signs.band(model, middle, overlap)
+			end)
+			if #piece.strips == 0 then
+				for _, part in piece.model:GetChildren() do
+					if part:IsA("BasePart") then
+						table.insert(piece.strips, part)
+					end
 				end
 			end
+			slices[slot] = piece
 		end
-		bands[b] = piece
+		bands[b] = slices
 	end
 
 	local surface = origin
@@ -120,43 +130,58 @@ return function(scene: Instance, origin: CFrame, notes: { Chart.Note })
 		-- Reserve the full footprint of a head at the line, even during an empty count-in.
 		local nearest = origin * v(0, 0.34, signs.judgment + 2.9)
 		local depth = (eye.Y - nearest.Y) / math.max(0.01, topSlope(eye, rider) - 0.009 - margin)
-		local room = 158 + signs.judgment - chart.horizon * speed - 3
+		local room = 158 + signs.judgment - chart.horizon * scale - 3
 		local shift = math.clamp(depth - (eye.Z - nearest.Z), 0, room)
 		surface = origin - v(0, 0, shift)
 		cues:PivotTo(surface)
 	end
-	local function draw(song: number, distance: number)
-		slide(distance)
+	local function at(offset: number)
+		return if coaster then coaster.at(offset) else surface * cf(0, 0, signs.judgment - offset * scale)
+	end
+	local function draw(song: number, distance: number, reduced: boolean)
+		local pitch = 0
+		if slide then
+			slide(distance)
+		elseif coaster then
+			pitch = coaster.draw(song, surface * cf(0, 0, signs.judgment), reduced)
+		end
 		local frame = chart.sample(song)
+		local beat = clock.at(song)
 		for _, strip in frame.bands do
-			local z = signs.judgment - (strip.start + strip.stop) * speed / 2
-			local piece = bands[strip]
-			local length = math.max(0.001, (strip.stop - strip.start) * speed)
-			for _, part in piece.strips do
-				local size = part.Size
-				if math.abs(size.Z - length) > 0.001 then
-					part.Size = v(size.X, size.Y, length)
+			for slot, piece in bands[strip] do
+				local start = math.max(strip.start, slot / 2 - beat)
+				local stop = math.min(strip.stop, (slot + 1) / 2 - beat)
+				if stop - start < 0.0001 then
+					continue
 				end
+				local length = (stop - start) * scale
+				for _, part in piece.strips do
+					local size = part.Size
+					if math.abs(size.Z - length) > 0.001 then
+						part.Size = v(size.X, size.Y, length)
+					end
+				end
+				place(piece, at((start + stop) / 2) * cf(strip.lane * signs.outer, 0.4, 0))
 			end
-			place(piece, surface * cf(strip.lane * signs.outer, 0.4, z))
 		end
 		for _, m in frame.markers do
-			local z = signs.judgment - m.seconds * speed
+			local position = at(m.beats)
 			local x = m.lane * signs.outer
 			if bridges[m] then
-				place(bridges[m], surface * cf(x / 2, 0.66, z))
+				place(bridges[m], position * cf(x / 2, 0.66, 0))
 			end
 			-- Lower the far diamonds so the intervening eighths stay distinct.
-			local tilt = if m.lane == 0 then 0.12 * math.clamp(1 - m.seconds, 0, 1) else 0.13
-			place(heads[m], surface * cf(x, 0.93, z) * CFrame.Angles(tilt, 0, 0))
+			local tilt = if m.lane == 0 then 0.12 * math.clamp(1 - m.beats / 2.5, 0, 1) else 0.13
+			place(heads[m], position * cf(x, 0.93, 0) * CFrame.Angles(tilt, 0, 0))
 		end
 		finish()
+		return pitch
 	end
 	return {
 		draw = draw,
 		fit = fit,
 		close = close,
-		speed = speed,
+		course = course,
 		line = line,
 		receivers = receivers,
 		markers = chart.markers,

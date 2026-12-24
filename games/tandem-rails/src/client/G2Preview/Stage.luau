@@ -1,11 +1,12 @@
 --!strict
--- Shared straight track. The caller owns the clock and the GUI.
+-- Shared track for preview and gameplay. The caller owns the clock and the GUI.
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local StarterGui = game:GetService("StarterGui")
 local shared = game:GetService("ReplicatedStorage").Shared
 local Rhythm = require(shared.Rhythm)
+local Transport = require(shared.RhythmTransport)
 local Chart = require(shared.RhythmChart)
 local rails = require(script.Parent.Rails)
 local workbench = require(script.Parent.Workbench)
@@ -13,7 +14,15 @@ local cart = require(script.Parent.Cart)
 local riders = require(script.Parent.Riders)
 local origin = CFrame.new(0, 320, 0)
 
-return function(port: any, course: Folder, camera: Camera, notes: { Chart.Note }, seat: number)
+return function(
+	port: any,
+	course: Folder,
+	camera: Camera,
+	notes: { Chart.Note },
+	seat: number,
+	transport: Transport.Clock?
+)
+	local music = transport or Transport(nil)
 	local original = course.Parent
 	local position, focus, fov = camera.CFrame, camera.Focus, camera.FieldOfView
 	local clock, brightness = Lighting.ClockTime, Lighting.Brightness
@@ -53,8 +62,8 @@ return function(port: any, course: Folder, camera: Camera, notes: { Chart.Note }
 	end
 
 	scene.Name = if port.preview then "G2Preview" else "G2Ride"
-	local scenery, kitten = workbench(scene, origin)
-	rail = rails(scene, origin, notes)
+	local scenery, kitten = workbench(scene, origin, music.track ~= nil)
+	rail = rails(scene, origin, notes, music)
 	local left, right, coach = cart(scene, origin)
 	course.Parent = nil
 	scene.Parent = workspace
@@ -89,14 +98,33 @@ return function(port: any, course: Folder, camera: Camera, notes: { Chart.Note }
 		rail.fit(eye, rider, if port.preview then 0 else 0.012)
 		avatar = kind
 	end)
+	local warm = grade.TintColor
+	local sky = Color3.fromHex("e2f2ff")
+	local dawn = Color3.fromHex("ffeddb")
 	local function draw(song: number)
 		local distance = if port.preview
 			then 0
-			else math.clamp(song + Rhythm.countIn, 0, Rhythm.countIn + Rhythm.duration) * rail.speed
-		rail.draw(song, distance)
-		if not GuiService.ReducedMotionEnabled then
+			else rail.course.distance(math.clamp(song, -Rhythm.countIn, music.duration)) - rail.course.distance(
+				-Rhythm.countIn
+			)
+		local reduced = GuiService.ReducedMotionEnabled
+		local pitch = rail.draw(song, distance, reduced)
+		if not reduced then
 			scenery(distance)
 		end
+		if music.track then
+			local follow = if reduced then 0 else pitch * 0.10
+			camera.CFrame = CFrame.lookAt(eye, eye + Vector3.new(0, -0.37 + follow, -1))
+			local section = music.section(song)
+			local tint = if section.key == "E" then sky elseif section.key == "F" then dawn else warm
+			local previousSection = music.section(section.seconds - 0.01)
+			local previousTint = if previousSection.key == "E"
+				then sky
+				elseif previousSection.key == "F" then dawn
+				else warm
+			grade.TintColor = previousTint:Lerp(tint, math.clamp((song - section.seconds) / 0.65, 0, 1))
+		end
+		return pitch
 	end
 	return {
 		scene = scene,

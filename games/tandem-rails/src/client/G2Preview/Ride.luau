@@ -22,7 +22,7 @@ return function(
 	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	gui.ResetOnSpawn = false
 	local owner = if controllers.Front == "human" then 1 elseif controllers.Rear == "human" then 2 else 0
-	local stage = scene(port, course, camera, round.notes, owner)
+	local stage = scene(port, course, camera, round.notes, owner, round.clock)
 	local overlay = hud(gui, camera, stage.line, controllers, round.stats, strike, dispatch)
 	local partnerPulse = workspace:GetAttribute("G2PartnerPulse") ~= false
 	local state = feedback(round, stage.markers, partnerPulse)
@@ -42,8 +42,8 @@ return function(
 	end
 	local function draw(t: number, visual: number)
 		state.step(t)
-		stage.draw(visual)
-		move(t, visual, state)
+		local pitch = stage.draw(visual)
+		move(t, visual, state, pitch)
 		cooperate(t, state)
 		overlay.draw(t, state)
 	end
