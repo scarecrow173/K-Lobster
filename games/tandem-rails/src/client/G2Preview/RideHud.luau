@@ -58,15 +58,15 @@ local function verdict(gui: ScreenGui, camera: Camera, line: BasePart, role: str
 	word.Parent = gui
 	return function(hand: Feedback.Hand, age: number)
 		local tint = grades[hand.grade]
-		word.Visible = tint ~= nil and age < 0.53
+		word.Visible = tint ~= nil and age < 0.46
 		if not word.Visible then
 			return
 		end
 		-- WorldToViewportPoint shares the DeviceSafeInsets origin of this ScreenGui.
 		local point = camera:WorldToViewportPoint(line.CFrame * Vector3.new(hand.lane * signs.outer, 0, 0))
 		local right = camera:WorldToViewportPoint(line.CFrame * Vector3.new(signs.outer, 0, 0))
-		local center = camera:WorldToViewportPoint(line.Position)
-		local spacing = math.abs(right.X - center.X)
+		local midpoint = camera:WorldToViewportPoint(line.Position)
+		local spacing = math.abs(right.X - midpoint.X)
 		local height = math.clamp(gui.AbsoluteSize.Y * 0.041, 18, 46)
 		local accent = if hand.grade == "PERFECT" then 1.12 elseif hand.grade == "GREAT" then 1.04 else 1
 		local bump = if GuiService.ReducedMotionEnabled then 0 else 0.09 * math.clamp(1 - age / 0.12, 0, 1)
@@ -75,7 +75,7 @@ local function verdict(gui: ScreenGui, camera: Camera, line: BasePart, role: str
 		word.Size = xy(math.min(5.1 * height, 0.90 * spacing), height)
 		outline.Thickness = if hand.grade == "PERFECT" then 2.6 else 1.4
 		word.Text, word.TextColor3, outline.Color = hand.grade, tint, tint
-		local fade = math.clamp((age - 0.4) / 0.13, 0, 1)
+		local fade = math.clamp((age - 0.36) / 0.10, 0, 1)
 		word.TextTransparency, outline.Transparency = fade, fade
 		word.BackgroundTransparency = 0.1 + 0.9 * fade
 	end

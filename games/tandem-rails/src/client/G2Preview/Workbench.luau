@@ -96,13 +96,20 @@ end
 return function(parent: Instance, origin: CFrame, valley: boolean)
 	local p = parts(parent, origin)
 	for i = -7, 7 do
-		p.part(
-			"Table",
-			cf(22 * i, if valley and math.abs(i) <= 1 then -45 else -15, -72),
-			v(21.93, 2.43, 251),
-			if i % 2 == 0 then "ad693b" else "bc7644",
-			wood
-		)
+		if valley and math.abs(i) <= 1 then
+			continue
+		end
+		p.part("Table", cf(22 * i, -15, -72), v(21.93, 2.43, 251), if i % 2 == 0 then "ad693b" else "bc7644", wood)
+	end
+	if valley then
+		-- The rails cross an open drawer. Keep a solid wooden well under
+		-- the descent and leave a lip on either side for the passing toys.
+		p.part("DrawerFloor", cf(0, -40, -156), v(68, 2.5, 454), "7d4933", wood)
+		for _, side in { -1, 1 } do
+			p.part("DrawerWall", cf(side * 24.5, -27, -82), v(16.94, 26, 296), "8d5035", wood)
+			p.part("Ledge", cf(side * 24.5, -15, -72), v(16.94, 2.43, 251), "bc7644", wood)
+			p.part("Lipping", cf(side * 16.36, -13.72, -72), v(0.68, 0.42, 251), "e6a75c", wood)
+		end
 	end
 	for i = 0, 4 do
 		p.part("Frame", cf(-106, 19, 4 - 57 * i), v(6, 80, 5), "a36037", wood)
@@ -145,7 +152,7 @@ return function(parent: Instance, origin: CFrame, valley: boolean)
 	plant(parent, origin * cf(46, -13.8, -44))
 	plant(parent, origin * cf(-42, -13.8, -10))
 	pennants(parent, origin)
-	local cat = kitten(parent, origin)
+	local cat = kitten(parent, if valley then origin * cf(0, 4.3, -10) else origin)
 	return function(distance: number)
 		for _, layer in layers do
 			local z = (layer.z + distance - 32) % 144 - 112

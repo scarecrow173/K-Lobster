@@ -154,25 +154,26 @@ return function(scene: Instance, origin: CFrame, notes: { Chart.Note }, clock: T
 				if stop - start < 0.0001 then
 					continue
 				end
-				local length = (stop - start) * scale
+				local a, b = at(start).Position, at(stop).Position
+				local length = (b - a).Magnitude
 				for _, part in piece.strips do
 					local size = part.Size
 					if math.abs(size.Z - length) > 0.001 then
 						part.Size = v(size.X, size.Y, length)
 					end
 				end
-				place(piece, at((start + stop) / 2) * cf(strip.lane * signs.outer, 0.4, 0))
+				place(piece, CFrame.lookAt((a + b) * 0.5, b) + v(strip.lane * signs.outer, 0.4, 0))
 			end
 		end
 		for _, m in frame.markers do
 			local position = at(m.beats)
 			local x = m.lane * signs.outer
 			if bridges[m] then
-				place(bridges[m], position * cf(x / 2, 0.66, 0))
+				place(bridges[m], position + v(x / 2, 0.66, 0))
 			end
 			-- Lower the far diamonds so the intervening eighths stay distinct.
 			local tilt = if m.lane == 0 then 0.12 * math.clamp(1 - m.beats / 2.5, 0, 1) else 0.13
-			place(heads[m], position * cf(x, 0.93, 0) * CFrame.Angles(tilt, 0, 0))
+			place(heads[m], (position + v(x, 0.93, 0)) * CFrame.Angles(tilt, 0, 0))
 		end
 		finish()
 		return pitch

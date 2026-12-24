@@ -103,7 +103,7 @@ local function ready()
 end
 
 local id = "verify-ride"
-local trial = { variant = "G-2", controllers = { Front = "human", Rear = "cpu" } }
+local trial = { variant = "G-2", song = "g2", controllers = { Front = "human", Rear = "cpu" } }
 local function press(action: string)
 	assert(bridge:Invoke("dispatch", action, true), "Rejected " .. action)
 	bridge:Invoke("dispatch", action, false)
@@ -113,6 +113,7 @@ end
 local function grades()
 	local run = {
 		variant = "G-2",
+		song = "g2",
 		controllers = { Front = "recorded", Rear = "recorded" },
 		recording = {
 			{ seat = "Front", at = 3.15, action = "LDown" },
@@ -181,7 +182,8 @@ local function verify()
 			return state().rhythm.elapsed ~= nil
 		end, "count-in")
 		local ride = start == "StartG2Ride"
-		assert(state().rhythm.mode == (if ride then "G-2" else "G-1"), "Unexpected song")
+		assert(state().rhythm.mode == (if ride then "G-2" else "G-1"), "Unexpected mode")
+		assert(state().rhythm.song == (if ride then "g2" else nil), "Unexpected song")
 		assert((course.Parent == nil) == ride and (workspace:FindFirstChild("G2Ride") ~= nil) == ride, "Wrong world")
 		assert(Sound:FindFirstChild("RhythmAudio") and gui:FindFirstChild("RhythmTrial"), "Missing HUD or audio")
 		if ride then

@@ -3,7 +3,7 @@
 local Transport = require("./RhythmTransport")
 local studsPerBeat = 22
 local resolution = 16
-local grades: { [string]: number } = { Climb = math.rad(11), Drop = math.rad(-14) }
+local grades: { [string]: number } = { Climb = math.rad(11), Drop = math.rad(-12) }
 
 local function new(clock: Transport.Clock)
 	local sections = if clock.track then clock.track.sections else {}
@@ -11,7 +11,8 @@ local function new(clock: Transport.Clock)
 		for i, section in sections do
 			local stop = if sections[i + 1] then sections[i + 1].beat else clock.beats
 			if beat >= section.beat and beat < stop then
-				local ramp = math.min(6, (stop - section.beat) / 2)
+				-- A short roll-over hides distant prompts behind the crest.
+				local ramp = math.min(12, (stop - section.beat) / 2)
 				local u = math.min(1, (beat - section.beat) / ramp, (stop - beat) / ramp)
 				return (grades[section.id] or 0) * u * u * (3 - 2 * u)
 			end
