@@ -55,6 +55,7 @@
       "policy": "beat",
       "durationMs": 398,
       "impactMs": 299,
+      "speedUpFromBpm": 150,
       "minLeadBeats": 1
     },
     "burst": {

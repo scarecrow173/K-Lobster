@@ -461,6 +461,7 @@ return {
 			["policy"] = "beat",
 			["grid"] = 1,
 			["minLeadBeats"] = 1,
+			["speedUpFromBpm"] = 150,
 		},
 		["burst"] = {
 			["asset"] = "rbxasset://sounds/k-lobster-greybox/475f85239a98b2a2.wav",

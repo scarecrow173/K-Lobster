@@ -106,6 +106,9 @@ def main(directory):
         if spec["policy"] in {"beat", "bar"}:
             row["grid"] = 1 if spec["policy"] == "beat" else 4
             row["minLeadBeats"] = spec.get("minLeadBeats", 0)
+        if "speedUpFromBpm" in spec:
+            assert spec["policy"] == "beat" and spec["speedUpFromBpm"] > 0, name
+            row["speedUpFromBpm"] = spec["speedUpFromBpm"]
         effects[name] = row
     tracks = {key: track(key, data, fx["tracks"], directory) for key, data in verify.DATA["tracks"].items()}
     assert tracks.keys() == fx["tracks"].keys(), "assign tap and cooperation sounds to every song"

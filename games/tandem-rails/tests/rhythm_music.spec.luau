@@ -69,6 +69,7 @@ return function(test: (string, () -> ()) -> ())
 		end
 		for id, spec in fx.effects do
 			local c = music.effects[id]
+			assert(c.speedUpFromBpm == spec.speedUpFromBpm, id .. rebuild)
 			assert(c.policy == spec.policy and math.round(c.duration * 1000) == spec.durationMs, id .. rebuild)
 			assert(math.round(c.impact * 1000) == (spec.impactMs or 0), id .. rebuild)
 			if c.policy == "beat" or c.policy == "bar" then

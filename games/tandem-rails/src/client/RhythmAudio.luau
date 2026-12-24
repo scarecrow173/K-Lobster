@@ -4,6 +4,7 @@ local Content = game:GetService("ContentProvider")
 local R = require(game:GetService("ReplicatedStorage").Shared.Rhythm)
 local Arrangement = require(game:GetService("ReplicatedStorage").Shared.RhythmArrangement)
 local Music = require(game:GetService("ReplicatedStorage").Shared.RhythmMusic)
+local Effects = require(game:GetService("ReplicatedStorage").Shared.RhythmEffects)
 local Stems = require(script.Parent.RhythmStems)
 local Audio = {}
 export type Clip = {
@@ -106,19 +107,21 @@ function Audio.prepare(clips: { [string]: Clip }, music: any?, arrangement: Arra
 	local function position()
 		return Sound:GetMixerTime() - origin()
 	end
-	local function schedule(key: string, target: number, grid: number?, gain: number?)
+	local function schedule(key: string, target: number, grid: number?, voice: Effects.Voice?)
 		local clip = bank[key]
 		local now = position()
-		local start, hit = R.plan(now, target, clip.impact, clip.rate, grid)
+		local rate = if voice then voice.rate else clip.rate
+		local start, hit = R.plan(now, target, clip.impact, rate, grid)
 		if not start then
 			return false, "late", hit, now
 		end
 		for _, v in pools[key] do
 			if v.free <= now and not v.player.IsPlaying then
-				v.player.Volume = gain or clip.gain
+				v.player.Volume = (voice and voice.gain) or clip.gain
+				v.player.PlaybackSpeed = rate
 				v.player.TimePosition = 0
 				v.player:Play(origin() + start)
-				v.free = start + v.player.TimeLength / clip.rate + 0.02
+				v.free = start + v.player.TimeLength / rate + 0.02
 				return true, "scheduled", hit, now
 			end
 		end

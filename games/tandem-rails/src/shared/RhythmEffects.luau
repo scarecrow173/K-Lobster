@@ -14,6 +14,7 @@ local grades = {
 	GOOD = { 0.48, 0.78 },
 }
 local Effects = {}
+export type Voice = { gain: number?, rate: number }
 
 function Effects.bank(track: any)
 	local bank = {}
@@ -52,15 +53,22 @@ function Effects.reply(clock: Transport.Clock, key: string, slot: number, now: n
 	local c = clips[key]
 	local requested = clock.nextGrid(clock.time(slot / 2 + c.minLeadBeats), c.grid)
 	-- One extra millisecond covers crossing from policy to the playback call.
-	local earliest = now + R.lead + c.impact + 0.001
+	-- A relay has a long pickup. Follow the authored tempo at the hit,
+	-- even for a late press, so the same note always has the same timbre.
+	local rate = 1
+	if c.speedUpFromBpm then
+		local bpm = 60 / clock.section(clock.slot(slot)).period
+		rate = math.clamp(bpm / c.speedUpFromBpm, 1, 1.25)
+	end
+	local earliest = now + R.lead + c.impact / rate + 0.001
 	local impact = clock.nextGrid(math.max(requested, earliest), c.grid)
-	return impact, requested
+	return impact, requested, rate
 end
 
 function Effects.new(
 	clock: Transport.Clock,
 	audio: any,
-	cue: (string, number, number?, number?, number?) -> (),
+	cue: (string, number, number?, number?, Voice?) -> (),
 	path: Course.Course?
 )
 	local lastRelease = { -2, -2 }
@@ -129,9 +137,9 @@ function Effects.new(
 		end
 		if link then
 			local reply = if link == "burst" then "burst" elseif link == "relay" then "relay" else track.cooperation
-			local target, requested = Effects.reply(clock, reply, note.slot, audio.position())
+			local target, requested, rate = Effects.reply(clock, reply, note.slot, audio.position())
 			local level = if reply == "burst" then nil else 0.6 * 10 ^ (track.cooperationGainDb / 20)
-			cue(reply, target, nil, requested, level)
+			cue(reply, target, nil, requested, { gain = level, rate = rate })
 			stats.replies += 1
 		end
 	end

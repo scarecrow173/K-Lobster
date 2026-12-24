@@ -18,17 +18,20 @@ return function(test: (string, () -> ()) -> ())
 			for _, slot in { 62, 126, 127, 128, 189, 191, 192, 446 } do
 				for _, lag in { 0, 0.1, 0.42 } do
 					local now = clock.slot(slot) + lag
-					local at, intended = Effects.reply(clock, key, slot, now)
+					local at, intended, rate = Effects.reply(clock, key, slot, now)
 					local beat = clock.at(at)
 					assert(math.abs(beat - math.round(beat / clip.grid) * clip.grid) < 1e-7, "impact off grid")
 					assert(beat + 1e-7 >= slot / 2 + clip.minLeadBeats, "missing lead beat")
-					local start = R.plan(now, at, clip.impact, 1, nil)
+					local expectedRate = if key == "relay" and slot >= 128 and slot < 192 then 1.25 else 1
+					assert(rate == expectedRate, "wrong reply speed")
+					local start = R.plan(now, at, clip.impact, rate, nil)
 					assert(
-						start and start >= now + R.lead and math.abs(at - start - clip.impact) < 1e-8,
+						start and start >= now + R.lead and math.abs(at - start - clip.impact / expectedRate) < 1e-8,
 						"incorrect attack compensation"
 					)
 					assert(
-						at == intended or clock.time(beat - clip.grid) - clip.impact < now + R.lead + 0.001,
+						at == intended
+							or clock.time(beat - clip.grid) - clip.impact / expectedRate < now + R.lead + 0.001,
 						"skipped a schedulable beat"
 					)
 				end
@@ -36,6 +39,18 @@ return function(test: (string, () -> ()) -> ())
 		end
 		assert(Effects.reply(clock, "link", 126, 27.7) == 28.16, "expected an accent on the crest")
 		assert(Effects.reply(clock, "burst", 446, 89.26) == clock.duration, "expected a closing downbeat")
+	end)
+	test("the chase can answer a relay on the next beat without cutting off the pickup", function()
+		local clock = transport("g2", "boss")
+		for beat = 144, 223 do
+			local now = clock.time(beat) + 0.02
+			local at, requested, rate = Effects.reply(clock, "relay", beat * 2, now)
+			assert(at == requested and at == clock.time(beat + 1) and rate == 1.25, "unexpected deferral")
+			local start = R.plan(now, at, 0.299, rate, nil)
+			assert(start and math.abs(at - start - 0.2392) < 1e-7, "wrong relay attack")
+			local late = Effects.reply(clock, "relay", beat * 2, now + 0.075)
+			assert(late == clock.time(beat + 2), "missed reservation should defer")
+		end
 	end)
 	test("rolling audio follows each score and the lift lands on its authored quarters", function()
 		for _, song in { "g1", "g2", "common" } do
