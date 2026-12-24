@@ -165,7 +165,10 @@ local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?, onControl:
 		assert(send(side, control, state == "Down", now), "input outside song or out of order")
 	end
 	local function step(now: number, offsets: { number }?)
-		while recording[cursor] and recording[cursor].at <= now + R.countIn + 1e-9 do
+		-- Inputs are journaled on the microsecond grid. Comparing to a raw mixer
+		-- sample can postpone a rounded-up edge by an entire audio block.
+		local through = timestamp(now)
+		while recording[cursor] and recording[cursor].at <= through do
 			local row = recording[cursor]
 			edge(if row.seat == "Front" then 1 else 2, row.action, row.at - R.countIn)
 			cursor += 1

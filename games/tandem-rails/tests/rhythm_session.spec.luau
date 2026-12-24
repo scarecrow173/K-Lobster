@@ -37,6 +37,30 @@ return function(test: (string, () -> ()) -> ())
 			identical(a, b)
 		end)
 	end
+	test("a rounded-up recorded edge reaches the same mixer tick as the live press", function()
+		local live = Session(Bus, Journal, { variant = "G-1", controllers = { Front = "human", Rear = "human" } })
+		-- Sub-microsecond residue at a mixer boundary. Waiting one block longer
+		-- can put the next eighth inside the 50 ms lead plus 40 ms attack.
+		local now = 0.09041666666667
+		assert(live.send(1, "A", true, now), "live press")
+		local source = live.result()
+		assert(source.acceptedInputs[1].at > R.countIn + now, "test requires an upward rounding")
+		local hits = 0
+		local replay = Session(Bus, Journal, {
+			variant = "G-1",
+			controllers = { Front = "recorded", Rear = "recorded" },
+			recording = source.acceptedInputs,
+		}, function()
+			hits += 1
+		end)
+		replay.step(now - 0.000001)
+		assert(hits == 0, "cannot play before the recorded microsecond")
+		replay.step(now)
+		assert(hits == 1, "do not defer the hit to another mixer block")
+		replay.step(now)
+		assert(hits == 1, "repeated mixer times do not repeat hits")
+		identical(source, replay.result())
+	end)
 	test("rhythm calibration and short direction loss survive replay", function()
 		local session = Session(Bus, Journal, { variant = "G-2", controllers = { Front = "human", Rear = "human" } })
 		local t = R.time(9, 0)
