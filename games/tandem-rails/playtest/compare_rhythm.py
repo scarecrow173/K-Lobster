@@ -23,6 +23,33 @@ def trial_path(path, kinds=("agent",)):
     return trials[0].parent
 
 
+def program_context(result):
+    song = result.get("song")
+    context = {"song": song} if song else {}
+    # Legacy exercises and pre-arrangement captures have no program fields.
+    if not any(key in result for key in ("route", "mix", "legs", "arrangement", "layout")):
+        return context
+    route, mix = result.get("route"), result.get("mix")
+    if not song or route not in ("continue", "boss", "cupboard") or mix not in ("adaptive", "full"):
+        raise ValueError("incomplete rhythm program")
+    layout = result.get("layout")
+    if not isinstance(layout, dict) or layout.get("version") != 1:
+        raise ValueError("unknown course layout")
+    if "seed" in layout:
+        context["seed"] = layout["seed"]
+    if route != "continue":
+        context["route"] = route
+    if mix != "adaptive":
+        context["mix"] = mix
+    legs = result.get("legs", [])
+    if [leg["song"] for leg in legs] != ([song] if route == "continue" else [song, route, song]):
+        raise ValueError("music legs disagree with the route")
+    events = result.get("arrangement", [])
+    if [event["bar"] for event in events] != list(range(1, 57 if route == "continue" else 89, 4)):
+        raise ValueError("incomplete arrangement history")
+    return context
+
+
 def replay_data(folder, *, replay):
     session = read(folder / "session.json")
     result = read(folder / "result.json")
@@ -31,13 +58,13 @@ def replay_data(folder, *, replay):
     if mode not in ("G-1", "G-2") or journal["variant"] != mode or result["clear"] is not True:
         raise ValueError(f"{folder}: expected a complete rhythm session and its input record")
     song = result.get("song")
-    context = {"song": song} if song else {}
+    context = program_context(result)
     if "steering" in result:
         if mode != "G-2" or result["steering"] != "dpad":
             raise ValueError(f"{folder}: unknown steering scheme")
         context["steering"] = result["steering"]
     if journal.get("context") != (context or None):
-        raise ValueError(f"{folder}: input context disagrees with the selected song or steering")
+        raise ValueError(f"{folder}: input context disagrees with the selected program or steering")
     controllers = {k: v["controller"] for k, v in session["seats"].items()}
     if replay and (controllers != {"Front": "recorded", "Rear": "recorded"} or not session.get("recording")):
         raise ValueError(f"{folder}: both replay seats must be recorded")
@@ -56,15 +83,19 @@ def replay_data(folder, *, replay):
     chart = f"{mode}/{song}" if song else mode
     if "steering" in context:
         chart += "/dpad"
-    return chart, rows, {k: v for k, v in metrics.items() if k not in AUDIO}
+    for key in ("route", "mix", "seed"):
+        if key in context:
+            chart += "/" + str(context[key])
+    timeline = {k: result[k] for k in ("layout", "legs", "arrangement") if k in result}
+    return chart, rows, {k: v for k, v in metrics.items() if k not in AUDIO}, timeline
 
 
 def verify_replay(first, second):
     original, replay = [trial_path(p, ("agent", "session")) for p in (first, second)]
     if original.samefile(replay):
         raise ValueError("supply two distinct runs")
-    mode, inputs, metrics = replay_data(original, replay=False)
-    other, rows, actual = replay_data(replay, replay=True)
+    mode, inputs, metrics, timeline = replay_data(original, replay=False)
+    other, rows, actual, replay_timeline = replay_data(replay, replay=True)
     if mode != other:
         raise ValueError(f"chart mismatch: {mode} vs {other}")
     if len(inputs) != len(rows):
@@ -75,7 +106,11 @@ def verify_replay(first, second):
     for key in sorted(metrics.keys() | actual.keys()):
         if metrics.get(key) != actual.get(key):
             raise ValueError(f"metric {key}: {metrics.get(key)} vs {actual.get(key)}")
-    return f"{mode}  入力 {len(rows)} 件・ゲーム指標 {len(metrics)} 項目が一致。音声予約は照合対象外。"
+    for key, expected in timeline.items():
+        if replay_timeline.get(key) != expected:
+            raise ValueError(f"rhythm timeline mismatch: {key}")
+    matched = "・経路・編成履歴" if timeline else ""
+    return f"{mode}  入力 {len(rows)} 件・ゲーム指標 {len(metrics)} 項目{matched}が一致。音声予約は照合対象外。"
 
 
 def load(path):
@@ -97,6 +132,8 @@ def load(path):
         del context["steering"]
         if not context:
             del trial["recordingContext"]
+    if context != program_context(result):
+        raise ValueError(f"{folder}: program does not match the recorded trial")
     if identity["driver"] != "rhythm-" + session["runtime"] or not result["clear"]:
         raise ValueError(f"{folder}: need a complete rhythm session")
     if session["runtime"] == "studio" and result.get("dropped") != 0:
@@ -113,7 +150,8 @@ def load(path):
         turns = [json.loads(line) for line in (folder / f"{role}.jsonl").read_text(encoding="utf-8").splitlines()]
         choices = [(e["at"], e["value"]) for e in result["events"]
                    if e["kind"] == "decisionInput" and e["role"] == role]
-        if (len(turns) != 7 or any(t["role"] != role or t["view"]["mode"] != mode for t in turns)
+        passages = len(result["arrangement"]) // 2 if "arrangement" in result else 7
+        if (len(turns) != passages or any(t["role"] != role or t["view"]["mode"] != mode for t in turns)
                 or choices != [(t["view"]["elapsed"], t["action"]) for t in turns]):
             raise ValueError(f"{folder}: incomplete decision trace for {role}")
         if identity["clock"] == "realtime" and any(t.get("missedDeadline") is not False for t in turns):

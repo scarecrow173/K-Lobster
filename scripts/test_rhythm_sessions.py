@@ -40,9 +40,10 @@ class RhythmTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
 
-    def run_fixed(self, variant, label, spec, song=None):
+    def run_fixed(self, variant, label, spec, song=None, *, route=None, seed=None, mix=None):
         args, config, trial, adapter = setup(variant, spec)
         args.rhythm_song = song
+        args.rhythm_route, args.rhythm_seed, args.rhythm_mix = route, seed, mix
         out = self.root / label
         with patch.object(playtest, "run_agent") as inference:
             playtest.configured_session(args, FOLDER, config, trial, out, adapter)
@@ -67,6 +68,62 @@ class RhythmTest(unittest.TestCase):
                     self.run_fixed(mode, "other", replay)
         with self.assertRaisesRegex(ValueError, "match the variant"):
             self.run_fixed("G-1", "wrong", FIXED, "g2")
+
+    def test_detour_replay_checks_resolved_route_layout_and_every_mix_boundary(self):
+        verify = runpy.run_path(str(FOLDER / "compare_rhythm.py"))["verify_replay"]
+        for mode, seed, scene, song in (("G-1", 3, "cupboard", "common"), ("G-2", 1, "boss", "g2")):
+            with self.subTest(mode=mode):
+                first = self.run_fixed(mode, scene, FIXED, song, route="shuffle", seed=seed, mix="full")
+                journal = playtest.read(first / "inputs.json")
+                self.assertEqual(journal["context"]["route"], scene)
+                self.assertEqual(journal["context"]["seed"], seed)
+                self.assertEqual(journal["context"]["mix"], "full")
+                replay = dict(FIXED, seats={r: {"controller": "recorded"} for r in FIXED["seats"]},
+                              recording=str(first / "inputs.json"))
+                second = self.run_fixed(mode, scene + "-copy", replay, song)
+                self.assertIn(scene, verify(first, second))
+                for option in (dict(route="continue"), dict(seed=11), dict(mix="adaptive")):
+                    with self.assertRaisesRegex(ValueError, "context mismatch"):
+                        self.run_fixed(mode, "invalid", replay, song, **option)
+                path = second / "result.json"
+                result = playtest.read(path)
+                self.assertEqual([e["layers"] for e in result["arrangement"]], [3] * 22)
+                for field, index, key, change in (("arrangement", 8, "layers", 2), ("legs", 2, "offset", 0)):
+                    copy = playtest.read(first / "result.json")
+                    copy[field][index][key] = change
+                    playtest.save(path, copy)
+                    with self.assertRaisesRegex(ValueError, "timeline mismatch"):
+                        verify(first, second)
+
+    def test_detour_has_eleven_agent_passages_and_public_now_playing_only(self):
+        for mode in ("G-1", "G-2"):
+            args, _, trial, adapter = setup(mode, AGENT)
+            args.rhythm_song, args.rhythm_route = "common", "cupboard"
+            trial["controllers"] = args.session_config.controllers
+            driver = adapter.session_transport(args, trial)
+            driver.validate(trial)
+            views = []
+
+            def decide(message):
+                if message["role"] == "Front":
+                    views.append(message["view"])
+                return "Steady"
+
+            result = driver(None, trial, decide)
+            self.assertAlmostEqual(result["elapsed"], 145.92)
+            self.assertEqual([v["playing"] for v in views], ["common"]*4 + ["cupboard"]*4 + ["common"]*3)
+            for i, view in enumerate(views):
+                self.assertAlmostEqual(view["beat"], i * 32, delta=0.03)
+                self.assertIn(view["layers"], (1, 2, 3))
+                self.assertFalse({"seed", "layout", "legs", "arrangement", "route"} & view.keys())
+
+    def test_rhythm_route_options_rejected_before_play(self):
+        for options in (dict(route="boss"), dict(mix="full"), dict(seed=3)):
+            with self.assertRaisesRegex(ValueError, "require --rhythm-song"):
+                self.run_fixed("G-2", "invalid", FIXED, **options)
+        for seed in (0, -1, 2147483647, True, 1.5):
+            with self.assertRaisesRegex(ValueError, "rhythm-seed"):
+                self.run_fixed("G-1", "invalid", FIXED, "common", seed=seed)
 
     def test_legacy_steering_is_scoped_to_replayed_front(self):
         source = self.run_fixed("G-2", "source", FIXED, "g2")

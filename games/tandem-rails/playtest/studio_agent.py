@@ -27,6 +27,11 @@ def validate_recording(rows, opponent):
 def add_arguments(parser):
     parser.add_argument("--rhythm-song", choices=("g1", "g2", "common"),
                         help="play the selected tempo map (default: original fixed-tempo exercise)")
+    parser.add_argument("--rhythm-route", choices=("continue", "boss", "cupboard", "shuffle"),
+                        help="stay on the main line, insert a scene after bar 32, or draw a seeded itinerary")
+    parser.add_argument("--rhythm-seed", type=int, help="course variation (1..2147483646), stored with the inputs")
+    parser.add_argument("--rhythm-mix", choices=("adaptive", "full"),
+                        help="score-driven arrangement (default) or all three layers")
     parser.add_argument("--rhythm-view", choices=("2d", "3d"),
                         help="Studio lanes (2d) or the G-2 rail camera (3d, default for G-2)")
     parser.add_argument("--wait-for-pad", action="store_true",
@@ -38,6 +43,8 @@ def add_arguments(parser):
 def prepare_trial(args, folder, trial, read):
     if getattr(args, "rhythm_song", None):
         raise ValueError("--rhythm-song is for G-1 and G-2 sessions")
+    if any(getattr(args, "rhythm_" + k, None) is not None for k in ("route", "seed", "mix")):
+        raise ValueError("--rhythm-route/--rhythm-seed/--rhythm-mix are for G-1 and G-2 sessions")
     if getattr(args, "rhythm_view", None):
         raise ValueError("--rhythm-view is for G-1 and G-2 Studio sessions")
     if getattr(args, "wait_for_pad", False):
@@ -384,23 +391,5 @@ return log.Value
 
 
 def session_transport(args, trial):
-    song = getattr(args, "rhythm_song", None)
-    context = {}
-    if song:
-        if song not in ("common", {"G-1": "g1", "G-2": "g2"}[trial["variant"]]):
-            raise ValueError("--rhythm-song must match the variant or be common")
-        context["song"] = song
-    if trial["variant"] == "G-2":
-        path = args.session_config.recording
-        # Pre-D-pad recordings have no steering field. The common reader still
-        # checks the complete context, including the selected song.
-        if path:
-            record = json.loads(Path(path).read_text(encoding="utf-8"))
-            original = record.get("context") if isinstance(record, dict) else None
-            if isinstance(original, dict) and "steering" in original:
-                context["steering"] = "dpad"
-        else:
-            context["steering"] = "dpad"
-    if context:
-        trial["recordingContext"] = context
-    return runpy.run_path(str(Path(__file__).with_name("rhythm_session.py")))["Exchange"](args)
+    module = runpy.run_path(str(Path(__file__).with_name("rhythm_session.py")))
+    return module["Exchange"](args, trial)

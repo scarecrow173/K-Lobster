@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import secrets
 import time
 import uuid
 from pathlib import Path
@@ -53,6 +54,9 @@ def request(role, frame):
                 score=frame["score"], links=frame["links"], energy=frame["energy"],
                 symbols=notes, partnerGold=sum(v["gold"] for v in partner))
     if frame.get("song"):
+        for key in ("playing", "layers"):
+            if key in frame:
+                view[key] = frame[key]
         view.update(song=frame["song"], beat=round(frame["beat"], 3), bpm=frame["bpm"])
     return dict(role=role, event="rhythmFocus", view=view, actions=list(FOCUS), criteria=FOCUS,
                 question="Which focus fits your goal for the next eight bars? " +
@@ -69,6 +73,56 @@ def note(trial, role, events, clear, score):
                 evidenceSeconds=[e["at"] for e in decisions[:1]])
 
 
+def prepare_program(args, trial):
+    """Resolve shuffled choices once, before the shared journal compares contexts."""
+    mode = trial["variant"]
+    song = getattr(args, "rhythm_song", None)
+    path = args.session_config.recording
+    original = {}
+    if path:
+        record = json.loads(Path(path).read_text(encoding="utf-8"))
+        if isinstance(record, dict) and isinstance(record.get("context"), dict):
+            original = record["context"]
+    context = {}
+    if mode == "G-2" and (not path or "steering" in original):
+        context["steering"] = "dpad"
+    options = {}
+    for key in ("route", "seed", "mix"):
+        value = getattr(args, "rhythm_" + key, None)
+        if value is None and song:
+            value = original.get(key)
+        if value is not None:
+            options[key] = value
+    if options and not song:
+        raise ValueError("route, seed and mix require --rhythm-song")
+    if song:
+        if song not in ("common", {"G-1": "g1", "G-2": "g2"}[mode]):
+            raise ValueError("--rhythm-song must match the variant or be common")
+        context["song"] = song
+        if options.get("route", "continue") not in ("continue", "boss", "cupboard", "shuffle"):
+            raise ValueError("invalid rhythm route")
+        if options.get("mix", "adaptive") not in ("adaptive", "full"):
+            raise ValueError("invalid rhythm mix")
+        if options.get("route") == "shuffle" and "seed" not in options:
+            options["seed"] = secrets.randbelow(2147483646) + 1
+        if "seed" in options and (type(options["seed"]) is not int or not 1 <= options["seed"] <= 2147483646):
+            raise ValueError("--rhythm-seed must be an integer in 1..2147483646")
+    plan = run_driver(DRIVER, None, initial={**context, **options, "planOnly": True})
+    if "error" in plan:
+        raise ValueError(plan["error"])
+    # Omit default fields so earlier song-only and pre-D-pad journals still match.
+    if song:
+        if plan["route"] != "continue":
+            context["route"] = plan["route"]
+        if options.get("mix") == "full":
+            context["mix"] = "full"
+        if "seed" in options:
+            context["seed"] = options["seed"]
+    if context:
+        trial["recordingContext"] = context
+    return plan
+
+
 class Exchange:
     rules = RULES
     note = staticmethod(note)
@@ -76,7 +130,7 @@ class Exchange:
     sources = (Path(__file__), ROOT / "rhythmDriver.luau")
     game_sources = [f"../src/shared/{file.name}" for file in sorted((ROOT.parent / "src/shared").glob("Rhythm*.luau"))]
 
-    def __init__(self, args):
+    def __init__(self, args, trial):
         self.session = args.session_config
         self.studio = self.session.runtime == "studio"
         self.view = getattr(args, "rhythm_view", None)
@@ -108,6 +162,8 @@ class Exchange:
         if not self.studio and self.clients:
             raise ValueError("Lune does not use Studio clients")
 
+        self.plan = prepare_program(args, trial)
+
     def validate(self, trial):
         if set(trial["controllers"]) != set(ROLES):
             raise ValueError("rhythm requires Front and Rear only")
@@ -134,8 +190,9 @@ class Exchange:
                        players={role: dict(reaction=trial["players"][role]["reaction"] + trial["offset"])
                                 for role in ROLES if trial["controllers"][role] == "agent"})
         context = trial.get("recordingContext", {})
-        if "song" in context:
-            payload["song"] = context["song"]
+        for key in ("song", "route", "mix", "seed"):
+            if key in context:
+                payload[key] = context[key]
         if trial["variant"] == "G-2" and trial["controllers"]["Front"] == "recorded" and "steering" not in context:
             payload["legacyChord"] = True
         if "presentation" in trial:
@@ -171,6 +228,11 @@ class Exchange:
                 result["acceptedInputs"] = []
         if result.get("song") != payload.get("song"):
             raise ValueError("rhythm session returned the wrong song")
+        if payload.get("song") and (result.get("route") != self.plan["route"]
+                                    or result.get("layout") != self.plan["layout"]
+                                    or result.get("mix") != payload.get("mix", "adaptive")
+                                    or abs(result["elapsed"] - self.plan["duration"]) > 1e-6):
+            raise ValueError("rhythm session returned the wrong program, check the build and Rojo connection")
         if result.get("mode") != trial["variant"]:
             raise ValueError("rhythm session returned the wrong chart")
         inputs = validate_inputs(result["acceptedInputs"], ROLES)
@@ -182,6 +244,8 @@ class Exchange:
         return result
 
     async def play_studio(self, trial, agents, decide):
+        timeout = self.plan["duration"] + 50
+        passages = (self.plan["beats"] + SECTION_BEATS - 1) // SECTION_BEATS
         token = uuid.uuid4().hex
         async with connect() as call:
             async def execute(code):
@@ -207,19 +271,19 @@ class Exchange:
             if not await invoke("arm" if self.wait_for_pad else "start", trial):
                 raise RuntimeError("return to the mode menu on the shared Studio client")
             try:
-                deadline = time.monotonic() + 140
+                deadline = time.monotonic() + timeout
                 section = 0
                 while time.monotonic() < deadline:
                     state = await invoke("result")
                     if not isinstance(state, dict) or state.get("error"):
                         raise RuntimeError(f"rhythm interrupted: {state}")
                     if state.get("status") == "WaitingForPad":
-                        deadline = time.monotonic() + 140
+                        deadline = time.monotonic() + timeout
                         await asyncio.sleep(0.5)
                         continue
                     if state.get("result"):
-                        if agents and section != 7:
-                            raise RuntimeError(f"received {section} of 7 rhythm decisions per agent")
+                        if agents and section != passages:
+                            raise RuntimeError(f"received {section} of {passages} rhythm decisions per agent")
                         result, count = state["result"], state["count"]
                         rows = []
                         while len(rows) < count:
@@ -230,7 +294,7 @@ class Exchange:
                         result["acceptedInputs"] = rows
                         return result
                     delay = 1.0
-                    if agents and section < 7:
+                    if agents and section < passages:
                         frame = (await execute(OBSERVE_CODE)).get("states", {}).get("rhythm", {})
                         delay = self.poll
                         if frame.get("mode") == trial["variant"]:
