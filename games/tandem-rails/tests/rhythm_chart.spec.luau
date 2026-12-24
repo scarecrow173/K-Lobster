@@ -14,7 +14,7 @@ return function(test: (string, () -> ()) -> ())
 				{ "........", "........", "sync" },
 			}
 		do
-			assert(not pcall(Chart.validateRow, "G-2", row[1], row[2], row[3]))
+			assert(not pcall(Chart.validateRow, "G-2", row[1], row[2], row[3]), "accepted an impossible lane")
 		end
 	end)
 	test("Paws uses all five cooperative patterns with a free branch boundary", function()
@@ -24,9 +24,12 @@ return function(test: (string, () -> ()) -> ())
 			if n.link then
 				found[n.link] = true
 			end
-			assert(n.slot ~= 255 and (not n.finish or n.slot >= 256 or n.finish < 256))
+			assert(n.slot ~= 255 and (not n.finish or n.slot >= 256 or n.finish < 256), "branch boundary must be free")
 		end
-		assert(found.sync and found.overlap and found.burst and found.interlock and found.relay)
+		assert(
+			found.sync and found.overlap and found.burst and found.interlock and found.relay,
+			"missing cooperative gesture"
+		)
 	end)
 	for _, mode in { "G-1", "G-2" } do
 		test(mode .. " complete chart awards each link once", function()

@@ -31,6 +31,6 @@ return function(test: (string, () -> ()) -> ())
 			near(fixed.slot(i), i / 5)
 			near(fixed.position(i, 12.34), R.position(i, 12.34))
 		end
-		assert(variable.slot(128) ~= fixed.slot(128))
+		assert(variable.slot(128) ~= fixed.slot(128), "variable chart still uses the straight tempo")
 	end)
 end

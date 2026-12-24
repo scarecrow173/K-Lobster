@@ -10,9 +10,9 @@ return function(test: (string, () -> ()) -> ())
 			song = trial.song
 			port.active = false
 		end)
-		assert(host.menu("G-2", "human", "3d", false) and song == "g2")
-		assert(host.menu("G-2", "human") and song == nil)
-		assert(host.menu("G-1", "human") and song == nil)
+		assert(host.menu("G-2", "human", "3d", false) and song == "g2", "3D should select Paws")
+		assert(host.menu("G-2", "human") and song == nil, "G-2 comparison must stay fixed")
+		assert(host.menu("G-1", "human") and song == nil, "G-1 comparison must stay fixed")
 	end)
 	test("the Studio framing preview never joins an armed, recorded or manual song", function()
 		local port: any
