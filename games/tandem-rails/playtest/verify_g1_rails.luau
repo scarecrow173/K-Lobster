@@ -35,11 +35,45 @@ local function check(song: string?, route: string?, seed: number?)
 				table.insert(beds, part)
 			end
 		end
+		-- A single translated center curve guarantees equal length on each
+		-- chord. Test the built pairs throughout the bend and over distant decks.
+		local spans = {}
+		for _, part in folder:GetDescendants() do
+			if part:IsA("BasePart") and (part.Name == "Sleeper" or part.Name == "Deck") then
+				local container = part.Parent
+				spans[container] = spans[container] or {}
+				table.insert(spans[container], part)
+			end
+		end
+		local function checkTwins()
+			local offset = Vector3.new(centers[2] - centers[1], 0, 0)
+			for _, pieces in spans do
+				local visible = {}
+				for _, p in pieces do
+					if p.Transparency == 0 then
+						table.insert(visible, p.Position)
+					end
+				end
+				if #visible > 0 then
+					table.sort(visible, function(a, b)
+						return a.Z < b.Z
+					end)
+					for i = 1, #visible, 2 do
+						local delta = visible[i + 1] - visible[i]
+						if delta.X < 0 then
+							delta = -delta
+						end
+						assert((delta - offset).Magnitude < 0.003, "unpaired G-1 bed stations: " .. tostring(delta))
+					end
+				end
+			end
+		end
 		local at, pairs, relays = 1, 0, 0
 		for slot = 0, clock.beats * 2 do
 			local t = clock.slot(slot)
 			rail.draw(t, rail.course.distance(t) - rail.course.distance(-R.countIn), false)
 			if slot % 16 == 0 then
+				checkTwins()
 				local left, right = 0, 0
 				for _, tie in beds do
 					local offset = line.CFrame:PointToObjectSpace(tie.Position)

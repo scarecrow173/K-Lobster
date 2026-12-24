@@ -57,19 +57,21 @@ local function span(parent: Instance, layout: Layout.CrossSection, length: numbe
 	model.Name = if close then "RailSpan" else "Viaduct"
 	model.WorldPivot = cf()
 	local p = parts(model, cf())
-	local rails = {}
-	for _, x in layout.rails do
-		local outer = math.abs(x) == edge
-		if beats == 2 and not outer and not layout.split then
-			continue
-		end
-		local base = if close or outer then p.part("Stringer", cf(), v(1.75, 2.5, length), "633828", wood) else nil
-		local rail = p.part("Rail", cf(), v(0.72, 0.58, length), "ddc9b7", metal)
-		local polish = if close then p.part("Polish", cf(), v(0.14, 0.045, length), "fff2d0") else nil
-		table.insert(rails, { x = x, base = base, rail = rail, polish = polish })
-	end
 	local beds = {}
-	for _, x in layout.beds do
+	local gauge = if layout.split then { -layout.axle, layout.axle } else layout.rails
+	for _, center in layout.beds do
+		local rails = {}
+		for _, x in gauge do
+			local outer = math.abs(center + x) == edge
+			if beats == 2 and not outer and not layout.split then
+				continue
+			end
+			local base = if close or outer then p.part("Stringer", cf(), v(1.75, 2.5, length), "633828", wood) else nil
+			local rail = p.part("Rail", cf(), v(0.72, 0.58, length), "ddc9b7", metal)
+			local polish = if close then p.part("Polish", cf(), v(0.14, 0.045, length), "fff2d0") else nil
+			table.insert(rails, { x = x, base = base, rail = rail, polish = polish })
+		end
+
 		local ties = {}
 		for j = 1, (if beats == 2 then 0 else 4) do
 			ties[j] = p.part(
@@ -81,7 +83,7 @@ local function span(parent: Instance, layout: Layout.CrossSection, length: numbe
 			)
 		end
 		local deck = if beats == 2 then p.part("Deck", cf(), v(layout.deckWidth, 1.6, length), "965d44", wood) else nil
-		table.insert(beds, { x = x, deck = deck, ties = ties })
+		table.insert(beds, { x = center, deck = deck, ties = ties, rails = rails })
 	end
 	local fixed = {}
 	local function attach(part: Part)
@@ -108,7 +110,7 @@ local function span(parent: Instance, layout: Layout.CrossSection, length: numbe
 		model = model,
 		beds = beds,
 		fixed = fixed,
-		rails = rails,
+		split = layout.split,
 		count = 0,
 		lights = lights,
 		feet = feet,
@@ -119,6 +121,9 @@ type Span = typeof(span(workspace, Layout.forMode("G-2"), 11, 0.5, 1))
 local function place(move: Move, piece: Span, a: CFrame, b: CFrame, count: number, tint: Color3)
 	local up = a.UpVector + b.UpVector
 	local pose = CFrame.lookAt((a.Position + b.Position) * 0.5, b.Position, up)
+	if piece.split then
+		pose = Layout.crossbar(pose)
+	end
 	piece.model.WorldPivot = pose
 	for _, part in piece.fixed do
 		move(part.part, pose * part.offset)
@@ -126,28 +131,29 @@ local function place(move: Move, piece: Span, a: CFrame, b: CFrame, count: numbe
 	for side, leg in piece.feet do
 		move(leg, cf(pose * v(9 * side, -4, 0) - v(0, leg.Size.Y / 2, 0)))
 	end
-	for _, r in piece.rails do
-		local left, right = a * v(r.x, -0.1, 0), b * v(r.x, -0.1, 0)
-		beam(move, r.rail, left, right, up)
-		if r.base then
-			beam(move, r.base, left - a.UpVector * 2.25, right - b.UpVector * 2.25, up)
-		end
-		if r.polish then
-			local shine = v(-0.2, 0.31, 0)
-			beam(move, r.polish, left + a:VectorToWorldSpace(shine), right + b:VectorToWorldSpace(shine), up)
-		end
-	end
 	for _, bed in piece.beds do
+		local entry, exit = Layout.bed(a, bed.x), Layout.bed(b, bed.x)
+		for _, r in bed.rails do
+			local left, right = entry * v(r.x, -0.1, 0), exit * v(r.x, -0.1, 0)
+			beam(move, r.rail, left, right, up)
+			if r.base then
+				beam(move, r.base, left - a.UpVector * 2.25, right - b.UpVector * 2.25, up)
+			end
+			if r.polish then
+				local shine = v(-0.2, 0.31, 0)
+				beam(move, r.polish, left + a:VectorToWorldSpace(shine), right + b:VectorToWorldSpace(shine), up)
+			end
+		end
 		if bed.deck then
-			local offset = v(bed.x, -1.2, 0)
-			beam(move, bed.deck, a * offset, b * offset, up)
+			local offset = v(0, -1.2, 0)
+			beam(move, bed.deck, entry * offset, exit * offset, up)
 		end
 		for j, tie in bed.ties do
 			if count ~= piece.count then
 				tie.Transparency = if j > count then 1 else 0
 			end
 			if j <= count then
-				move(tie, a:Lerp(b, (j - 0.5) / count) * cf(bed.x, -1, 0))
+				move(tie, entry:Lerp(exit, (j - 0.5) / count) * cf(0, -1, 0))
 			end
 		end
 	end
@@ -186,6 +192,10 @@ return function(parent: Instance, layout: Layout.CrossSection, clock: Transport.
 			elseif id == "Climb" or id == "Tea cups" then 2
 			else 3
 	end
+	local function crossAt(offset: number)
+		return Layout.crossbar(route.at(offset))
+	end
+	local supports = if layout.split then crossAt else route.at
 	local function draw(t: number, anchor: CFrame, reduced: boolean, burstAt: number?)
 		local beat = route.update(t, anchor, reduced, burstAt)
 		local warning, _, phase = route.course.warning(t)
@@ -217,8 +227,8 @@ return function(parent: Instance, layout: Layout.CrossSection, clock: Transport.
 			pose = nextPose
 		end
 		flush()
-		beacons(route.ride.motion, route.at, reduced)
-		bridges(beat, route.at, reduced)
+		beacons(route.ride.motion, supports, reduced)
+		bridges(beat, supports, reduced)
 	end
 	return { draw = draw, at = route.at, course = route.course, ride = route.ride }
 end

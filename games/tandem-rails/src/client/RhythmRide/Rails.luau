@@ -198,11 +198,13 @@ return function(
 			local position = at(m.beats)
 			local x = m.lane * layout.laneX
 			if bridges[m] then
-				place(bridges[m], position * cf(if layout.split then 0 else x / 2, 0.66, 0))
+				local bridge = if layout.split then Layout.crossbar(position) else position * cf(x / 2, 0, 0)
+				place(bridges[m], bridge * cf(0, 0.66, 0))
 			end
 			-- Lower the far diamonds so the intervening eighths stay distinct.
 			local tilt = if layout.split or m.lane == 0 then 0.12 * math.clamp(1 - m.beats / 2.5, 0, 1) else 0.13
-			place(heads[m], position * cf(x, 0.93, 0) * CFrame.Angles(tilt, 0, 0))
+			local lane = if layout.split then Layout.bed(position, x) else position * cf(x, 0, 0)
+			place(heads[m], lane * cf(0, 0.93, 0) * CFrame.Angles(tilt, 0, 0))
 		end
 		finish()
 	end

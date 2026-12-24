@@ -1,6 +1,6 @@
 --!strict
--- Cross-section at a musical instant. Every lateral offset uses the same
--- station on the course, even when one track takes the outside of a bend.
+-- Cross-section at a musical instant. The ride is drawn in a fixed
+-- cart-local frame, with the line and both axles parallel to the X axis.
 local Layout = {}
 
 -- Single-player hits flex the ear and lift the body and its passenger.
@@ -35,6 +35,18 @@ function Layout.forMode(mode: string)
 		deckWidth = if split then 2 * axle else 2 * edge,
 		linkWidth = if split then 2 * laneX else laneX,
 	}
+end
+
+-- Translate the whole centerline, not each station's turning normal.
+-- This preserves every chord (hence arc length) on both G-1 beds. Each
+-- bed still has its own inner and outer rails following the local bank.
+function Layout.bed(plane: CFrame, x: number): CFrame
+	return plane + Vector3.new(x, 0, 0)
+end
+
+-- Trestles and connectors span stations at equal depth and height.
+function Layout.crossbar(plane: CFrame): CFrame
+	return CFrame.new(plane.Position) * CFrame.Angles(math.asin(math.clamp(plane.LookVector.Y, -1, 1)), 0, 0)
 end
 
 export type CrossSection = typeof(Layout.forMode("G-2"))

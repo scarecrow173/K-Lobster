@@ -68,7 +68,9 @@ local function verify(mode: string, choice: string?, seed: number?)
 			for i = 0, math.ceil(horizon * 2) do
 				local plane = rail.at(math.min(i / 2, horizon))
 				for _, x in { -layout.laneX, 0, layout.laneX } do
-					local target = plane * Vector3.new(x, 0.93, 0)
+					local target = if layout.split
+						then (plane * Vector3.new(0, 0.93, 0)) + Vector3.new(x, 0, 0)
+						else plane * Vector3.new(x, 0.93, 0)
 					local hit = workspace:Raycast(eye, target - eye, filter)
 					if hit then
 						error(
