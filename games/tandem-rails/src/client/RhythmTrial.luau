@@ -114,9 +114,10 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 	end
 	audio.start()
 	local beat = 0
-	local dropped, scheduled, deferred, maxDelay = 0, 0, 0, 0
+	local dropped, scheduled, maxDelay = 0, 0, 0
+	local deferrals = {}
 	local function cue(key: string, at: number, grid: number?)
-		local ok, reason, impact = audio.schedule(key, at, grid)
+		local ok, reason, impact, observed = audio.schedule(key, at, grid)
 		if not ok then
 			dropped += 1
 			warn("rhythm", key, at, reason)
@@ -124,7 +125,12 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 		end
 		scheduled += 1
 		if impact > at + 1e-9 then
-			deferred += 1
+			table.insert(deferrals, {
+				clip = key,
+				observedMs = math.round(observed * 1000),
+				requestedMs = math.round(at * 1000),
+				impactMs = math.round(impact * 1000),
+			})
 			maxDelay = math.max(maxDelay, impact - at)
 		end
 	end
@@ -205,7 +211,8 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 		}
 		port.result.dropped = dropped
 		port.result.audioScheduled = scheduled
-		port.result.audioDeferred = deferred
+		port.result.audioDeferred = #deferrals
+		port.result.audioDeferrals = if #deferrals > 0 then deferrals else nil
 		port.result.audioMaxDeferralMs = math.round(maxDelay * 1000)
 	else
 		port.error = "cancelled"

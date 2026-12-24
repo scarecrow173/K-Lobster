@@ -72,17 +72,17 @@ function Audio.prepare(bank: { [string]: Clip })
 		local now = position()
 		local start, hit = R.plan(now, target, clip.impact, clip.rate, grid)
 		if not start then
-			return false, "late", hit
+			return false, "late", hit, now
 		end
 		for _, v in pools[key] do
 			if v.free <= now and not v.player.IsPlaying then
 				v.player.TimePosition = 0
 				v.player:Play(origin() + start)
 				v.free = start + v.player.TimeLength / clip.rate + 0.02
-				return true, "scheduled", hit
+				return true, "scheduled", hit, now
 			end
 		end
-		return false, "busy", hit
+		return false, "busy", hit, now
 	end
 	return {
 		start = function()
