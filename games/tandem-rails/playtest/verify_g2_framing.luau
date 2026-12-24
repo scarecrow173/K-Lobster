@@ -64,13 +64,17 @@ local function extent(part: BasePart)
 	end
 	return low, high
 end
-local function gap(scene: Instance, rider: Instance)
+local function measure(scene: Instance, rider: Instance, avatar: string)
+	local line = scene.Cues.Judgment
+	local farZ = 0
 	local edge, top = -math.huge, math.huge
 	for _, part in scene.Cues:GetChildren() do
 		if part:IsA("BasePart") then
 			local _, bottom = extent(part)
 			if part.Name == "Receiver" then
 				edge = math.max(edge, bottom)
+			elseif part.Name == "Diamond" or part.Name == "Direction" then
+				farZ = math.min(farZ, line.CFrame:PointToObjectSpace(part.Position).Z)
 			end
 		end
 	end
@@ -83,7 +87,46 @@ local function gap(scene: Instance, rider: Instance)
 		end
 	end
 	assert(edge > 0 and top < math.huge and top > edge, "A rider overlaps the judgment markers")
-	return math.floor(top) - math.ceil(edge)
+	local ears, earTop = 0, math.huge
+	for _, part in scene.Cart:GetChildren() do
+		if part.Name == "Ear" and part:IsA("BasePart") then
+			ears += 1
+			local y = extent(part)
+			earTop = math.min(earTop, y)
+		end
+	end
+	assert(ears == 2 and earTop > edge, "Both cart ears must be visible below the judgment markers")
+
+	-- The chart footprint is the trapezoid on the judgment plane, ending at
+	-- the farthest note's depth. Exclude the track behind the line and empty horizon.
+	local function span(z: number)
+		local half = line.Size.X / 2
+		local left = camera:WorldToViewportPoint(line.CFrame * Vector3.new(-half, 0, z))
+		local right = camera:WorldToViewportPoint(line.CFrame * Vector3.new(half, 0, z))
+		return right.X - left.X, left.Y
+	end
+	local width, nearY = span(0)
+	local farWidth, farY = span(farZ)
+	local depth = nearY - farY
+	assert(depth > 0 and width > farWidth and farWidth > 0, "Expected a visible chart receding into the distance")
+	-- ViewportSize excludes phone cutouts. Ratios use the full captured frame.
+	local probe = Instance.new("ScreenGui")
+	probe.ScreenInsets = Enum.ScreenInsets.None
+	probe.Enabled = false
+	probe.Parent = gui
+	local screen = probe.AbsoluteSize
+	probe:Destroy()
+	local area = (width + farWidth) * depth / 2
+	return {
+		avatar = avatar,
+		viewport = tostring(camera.ViewportSize),
+		screen = tostring(screen),
+		sideBySidePx = math.floor(top) - math.ceil(edge),
+		earGapPx = math.floor(earTop) - math.ceil(edge),
+		judgmentWidthPct = math.round(1000 * width / screen.X) / 10,
+		chartDepthPct = math.round(1000 * depth / screen.Y) / 10,
+		chartAreaPct = math.round(1000 * area / (screen.X * screen.Y)) / 10,
+	}
 end
 
 local function verify()
@@ -104,7 +147,7 @@ local function verify()
 	Run.Heartbeat:Wait()
 	assert(camera.CFrame == position and cues.Judgment.CFrame == line, "Preview moved the camera or cues")
 	assert(rider.Parent == scene and rider:GetPivot().Position == left, "Preview moved the rider")
-	return { avatar = start.avatar, viewport = tostring(camera.ViewportSize), sideBySidePx = gap(scene, rider) }
+	return measure(scene, rider, start.avatar)
 end
 local ok, result = pcall(verify)
 if bridge:Invoke("observe").states.rhythm.status == "Preview" then

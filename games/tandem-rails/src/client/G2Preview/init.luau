@@ -65,13 +65,14 @@ return function(port: any, course: Folder, camera: Camera, dispatch: (string) ->
 	lens.Parent = camera
 	grade.Saturation, grade.Contrast, grade.TintColor = 0.1, 0.06, Color3.fromHex("fff4e2")
 	grade.Parent = camera
-	local eye = origin * Vector3.new(0, 17.25, 22.5)
-	camera.CFrame = CFrame.lookAt(eye, eye + Vector3.new(0, -0.35, -1))
+	-- Pull back as the lens narrows so the chart gains depth without cropping the cart.
+	local eye = origin * Vector3.new(0, 18.5, 24)
+	camera.CFrame = CFrame.lookAt(eye, eye + Vector3.new(0, -0.37, -1))
 	camera.Focus = origin * CFrame.new(0, 0, -20)
 	local function frame()
 		local size = camera.ViewportSize
 		local aspect = size.X / math.max(size.Y, 1)
-		camera.FieldOfView = math.deg(2 * math.atan(math.tan(math.rad(23)) * math.max(1, 1.1 / aspect)))
+		camera.FieldOfView = math.deg(2 * math.atan(math.tan(math.rad(22)) * math.max(1, 1.1 / aspect)))
 	end
 	resize = camera:GetPropertyChangedSignal("ViewportSize"):Connect(frame)
 	frame()

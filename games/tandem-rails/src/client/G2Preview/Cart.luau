@@ -75,13 +75,13 @@ local function bucket(parent: Instance, at: CFrame, color: string)
 end
 
 return function(parent: Instance, origin: CFrame)
-	shell(parent, origin)
-	local seats = Instance.new("Folder")
-	seats.Name = "Seats"
-	seats.Parent = parent
+	local cart = Instance.new("Folder")
+	cart.Name = "Cart"
+	cart.Parent = parent
+	shell(cart, origin)
 	local left = origin * cf(-1.96, 2.75, 0.4)
 	local right = origin * cf(1.96, 2.75, 0.4)
-	bucket(seats, left, "ff9626")
-	bucket(seats, right, "53ecff")
+	bucket(cart, left, "ff9626")
+	bucket(cart, right, "53ecff")
 	return left, right
 end
