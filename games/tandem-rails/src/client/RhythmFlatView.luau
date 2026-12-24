@@ -105,8 +105,9 @@ return function(
 	end
 	local function hit(side: number, note: Chart.Note, link: string?)
 		feedback[side].TextColor3 = grades[note.result :: string]
-		feedback[side].Text =
-			string.format("P%d  %s  %+.0f ms  %s", side, note.result or "", note.delta or 0, link or "")
+		local ms = math.round(note.delta or 0)
+		local offset = if ms == 0 then "0" else string.format("%+d", ms)
+		feedback[side].Text = string.format("P%d  %s  %s ms  %s", side, note.result or "", offset, link or "")
 	end
 	local function draw(t: number, visual: number, dropped: number)
 		local visualBeat = clock.at(visual)
