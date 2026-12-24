@@ -65,6 +65,9 @@ return function(legs: { Leg }, voices: { Set }, running: { any }, arrangement: a
 				song = leg.song,
 				at = leg.seconds,
 				firstPollMs = milliseconds(t - leg.seconds),
+				samples = 0,
+				outgoingOverrunMs = 0,
+				incomingDuringFlagMs = 0,
 				missing = 0,
 				overlap = 0,
 				peakDriftMs = 0,
@@ -84,11 +87,19 @@ return function(legs: { Leg }, voices: { Set }, running: { any }, arrangement: a
 		local drift = math.max(math.abs(t - first), math.abs(t - last))
 		if index > 1 and t - leg.seconds < 0.25 then
 			local cut = cuts[index - 1]
+			cut.samples += 1
 			cut.missing += stopped
 			cut.peakDriftMs = math.max(cut.peakDriftMs, milliseconds(drift))
-			for _, a in voices[index - 1] do
+			-- Scheduled players can report IsPlaying before their start.
+			-- Keep that raw flag and independently sample both source cursors.
+			local previous = legs[index - 1]
+			local endPosition = previous.offset + previous.finish - previous.seconds
+			for layer, a in voices[index - 1] do
+				cut.outgoingOverrunMs = math.max(cut.outgoingOverrunMs, milliseconds(a.TimePosition - endPosition))
 				if a.IsPlaying then
 					cut.overlap += 1
+					local incoming = voices[index][layer].TimePosition - leg.offset
+					cut.incomingDuringFlagMs = math.max(cut.incomingDuringFlagMs, milliseconds(incoming))
 				end
 			end
 		end

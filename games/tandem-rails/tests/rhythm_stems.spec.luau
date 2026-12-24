@@ -55,7 +55,20 @@ return function(test: (string, () -> ()) -> ())
 		local report = mixer.report()
 		assert(report.missing == 0 and report.maxDriftMs == 0 and #report.cuts == 2, "played a wrong source")
 		for _, cut in report.cuts do
+			assert(cut.samples == 2 and cut.outgoingOverrunMs == 0 and cut.incomingDuringFlagMs == 0, "cut samples")
 			assert(cut.missing == 0 and cut.overlap == 0 and cut.peakDriftMs == 0, "cut mismatch")
 		end
+	end)
+	test("cut telemetry separates a queued playback flag from advancing beyond the cut", function()
+		local legs = Transport("g2", "boss").track.legs
+		local old = { TimePosition = 51.19, IsPlaying = true }
+		local new = { TimePosition = 0, IsPlaying = true }
+		local mixer = Stems(legs, { { core = old }, { core = new } }, {}, nil)
+		mixer.measure(51.201)
+		local cut = mixer.report().cuts[1]
+		assert(cut.overlap == 1 and cut.outgoingOverrunMs == 0 and cut.incomingDuringFlagMs == 0, "queued flag")
+		old.TimePosition, new.TimePosition = 51.209, 0.01
+		mixer.measure(51.21)
+		assert(cut.overlap == 2 and cut.outgoingOverrunMs == 9 and cut.incomingDuringFlagMs == 10, "missed overrun")
 	end)
 end
