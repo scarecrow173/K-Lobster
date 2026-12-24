@@ -249,7 +249,7 @@ local function new(
 		local out = summarize(round, trial.variant, entries)
 		if arrangement then
 			out.route = clock.track.route
-			out.layout = clock.track.layout
+			out.courseLayout = clock.track.layout
 			out.legs = clock.track.legs
 			out.mix = arrangement.mode
 			out.arrangement = arrangement.events

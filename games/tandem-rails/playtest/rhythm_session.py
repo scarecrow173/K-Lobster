@@ -229,7 +229,7 @@ class Exchange:
         if result.get("song") != payload.get("song"):
             raise ValueError("rhythm session returned the wrong song")
         if payload.get("song") and (result.get("route") != self.plan["route"]
-                                    or result.get("layout") != self.plan["layout"]
+                                    or result.get("courseLayout") != self.plan["layout"]
                                     or result.get("mix") != payload.get("mix", "adaptive")
                                     or abs(result["elapsed"] - self.plan["duration"]) > 1e-6):
             raise ValueError("rhythm session returned the wrong program, check the build and Rojo connection")

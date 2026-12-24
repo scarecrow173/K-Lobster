@@ -27,12 +27,12 @@ def program_context(result):
     song = result.get("song")
     context = {"song": song} if song else {}
     # Legacy exercises and pre-arrangement captures have no program fields.
-    if not any(key in result for key in ("route", "mix", "legs", "arrangement", "layout")):
+    if not any(key in result for key in ("route", "mix", "legs", "arrangement", "courseLayout")):
         return context
     route, mix = result.get("route"), result.get("mix")
     if not song or route not in ("continue", "boss", "cupboard") or mix not in ("adaptive", "full"):
         raise ValueError("incomplete rhythm program")
-    layout = result.get("layout")
+    layout = result.get("courseLayout")
     if not isinstance(layout, dict) or layout.get("version") != 1:
         raise ValueError("unknown course layout")
     if "seed" in layout:
@@ -86,7 +86,7 @@ def replay_data(folder, *, replay):
     for key in ("route", "mix", "seed"):
         if key in context:
             chart += "/" + str(context[key])
-    timeline = {k: result[k] for k in ("layout", "legs", "arrangement") if k in result}
+    timeline = {k: result[k] for k in ("courseLayout", "legs", "arrangement") if k in result}
     return chart, rows, {k: v for k, v in metrics.items() if k not in AUDIO}, timeline
 
 

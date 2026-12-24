@@ -88,6 +88,10 @@ class RhythmTest(unittest.TestCase):
                 path = second / "result.json"
                 result = playtest.read(path)
                 self.assertEqual([e["layers"] for e in result["arrangement"]], [3] * 22)
+                self.assertEqual(result["courseLayout"]["seed"], seed)
+                # Studio adds a seat layout to the same result that is compared to Lune.
+                playtest.save(path, dict(result, layout="SideBySide"))
+                self.assertIn(scene, verify(first, second))
                 for field, index, key, change in (("arrangement", 8, "layers", 2), ("legs", 2, "offset", 0)):
                     copy = playtest.read(first / "result.json")
                     copy[field][index][key] = change
@@ -115,7 +119,7 @@ class RhythmTest(unittest.TestCase):
             for i, view in enumerate(views):
                 self.assertAlmostEqual(view["beat"], i * 32, delta=0.03)
                 self.assertIn(view["layers"], (1, 2, 3))
-                self.assertFalse({"seed", "layout", "legs", "arrangement", "route"} & view.keys())
+                self.assertFalse({"seed", "layout", "courseLayout", "legs", "arrangement", "route"} & view.keys())
 
     def test_rhythm_route_options_rejected_before_play(self):
         for options in (dict(route="boss"), dict(mix="full"), dict(seed=3)):
