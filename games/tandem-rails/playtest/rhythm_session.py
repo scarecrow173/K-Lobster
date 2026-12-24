@@ -69,6 +69,9 @@ class Exchange:
     def __init__(self, args):
         self.session = args.session_config
         self.studio = self.session.runtime == "studio"
+        self.view = getattr(args, "rhythm_view", None)
+        if self.view and not self.studio:
+            raise ValueError("--rhythm-view requires Studio")
         self.wait_for_pad = getattr(args, "wait_for_pad", False)
         if self.wait_for_pad and (not self.studio or "human" not in self.session.controllers.values()):
             raise ValueError("--wait-for-pad requires a human seat in Studio")
@@ -88,7 +91,9 @@ class Exchange:
             if any(s.host not in ("studio-client", "external") for s in self.session.seats.values()):
                 raise ValueError("use the shared Studio client for controls (CPU requires host studio-client)")
             self.game_sources = self.game_sources + [
-                f"../src/client/{file.name}" for file in sorted((ROOT.parent / "src/client").glob("Rhythm*.luau"))
+                "../" + file.relative_to(ROOT.parent).as_posix()
+                for pattern in ("client/Rhythm*.luau", "client/G2Preview/*.luau", "shared/G2*.luau")
+                for file in sorted((ROOT.parent / "src").glob(pattern))
             ]
         if not self.studio and self.clients:
             raise ValueError("Lune does not use Studio clients")
@@ -100,6 +105,11 @@ class Exchange:
             if controller == "agent":
                 profile = trial["players"][role]
                 trial["players"][role] = dict(reaction=profile["reaction"], style=STYLES[trial["team"][role]])
+        if self.studio:
+            view = self.view or ("3d" if trial["variant"] == "G-2" else "2d")
+            if view == "3d" and trial["variant"] != "G-2":
+                raise ValueError("--rhythm-view 3d requires G-2")
+            trial["presentation"] = view
         if "recording" in trial:
             status = run_driver(DRIVER, None, initial=dict(self.payload(trial), validateOnly=True))
             if not status.get("valid"):
@@ -110,6 +120,8 @@ class Exchange:
         payload = dict(variant=trial["variant"], controllers=trial["controllers"], offset=trial["offset"],
                        players={role: dict(reaction=trial["players"][role]["reaction"] + trial["offset"])
                                 for role in ROLES if trial["controllers"][role] == "agent"})
+        if "presentation" in trial:
+            payload["presentation"] = trial["presentation"]
         if "recording" in trial:
             payload["recording"] = trial["recording"]
         return payload
@@ -132,6 +144,8 @@ class Exchange:
         if self.studio:
             agents = [r for r in ROLES if trial["controllers"][r] == "agent"]
             result = asyncio.run(self.play_studio(payload, agents, decide))
+            if result.get("presentation") != payload["presentation"]:
+                raise ValueError("wrong rhythm view returned by Studio, check the build and Rojo connection")
         else:
             result = run_driver(DRIVER, decide, initial=payload)
             # Lune serializes an empty Luau table as an object even for an empty array.
