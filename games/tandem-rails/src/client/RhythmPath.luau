@@ -55,7 +55,10 @@ local function path(clock: Transport.Clock)
 		local bend = 0.31 + 0.69 * smooth((s - 3.7) / 7.5)
 		local relief = 0.025 + 0.82 * smooth((s - horizon) / 7)
 		local pitch = if reduced then 0.08 else 0.075 - 0.055 * ride.climb + 0.03 * ride.dive
-		local rise = p.Y * relief
+		-- Keep some of the world-space drop in the distance so the pull-out
+		-- can be seen below the crest before the cart itself pitches over.
+		local plunge = math.min(y - y0, 0) * 0.24 * smooth((s - horizon) / 7)
+		local rise = p.Y * relief + plunge
 		local limit = 0.30 * depth
 		local fall = pitch * (depth - 11 * (1 - math.exp(-2 * s)))
 		return v(p.X * bend, rise / (1 + math.abs(rise) / limit) - fall, -depth + (depth + p.Z) * bend * 0.85)

@@ -3,6 +3,7 @@ local shared = game:GetService("ReplicatedStorage").Shared
 local Transport = require(shared.RhythmTransport)
 local path = require(script.Parent.Parent.RhythmPath)
 local parts = require(script.Parent.Parts)
+local signals = require(script.Parent.Signals)
 local cf, v = CFrame.new, Vector3.new
 local wood, metal, neon = Enum.Material.Wood, Enum.Material.Metal, Enum.Material.Neon
 local timber = { "925335", "a56643", "865138", "aa6940", "965d44" }
@@ -144,6 +145,7 @@ end
 return function(parent: Instance, edge: number, clock: Transport.Clock)
 	local route = path(clock)
 	local length = route.course.studsPerBeat
+	local beacons = signals(parent, edge, clock)
 	local move, flush = batch()
 	local function pool(total: number, beats: number)
 		local spans = {}
@@ -191,6 +193,7 @@ return function(parent: Instance, edge: number, clock: Transport.Clock)
 			pose = nextPose
 		end
 		flush()
+		beacons(route.ride, route.at, reduced)
 		return pitch
 	end
 	return { draw = draw, at = route.at, course = route.course, ride = route.ride }
