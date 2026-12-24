@@ -1,0 +1,33 @@
+<svg viewBox="0 0 800 210" role="img" aria-label="同じ拍間隔でテンポにより速度が変化する模式図" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<g fill="#263332" font-size="15">
+<text x="20" y="25">90 BPM：1拍 667 ms</text>
+<text x="420" y="25">180 BPM：1拍 333 ms</text>
+</g>
+<g stroke="#92765c" stroke-width="4">
+<path d="M25 70H375 M25 105H375 M425 70H775 M425 105H775"/>
+</g>
+<path d="M45 64V111" stroke="#92765c" stroke-width="2"/>
+<path d="M37 87l8 -7 8 7 -8 7Z" fill="#38aabd"/>
+<path d="M145 64V111" stroke="#92765c" stroke-width="2"/>
+<path d="M137 87l8 -7 8 7 -8 7Z" fill="#38aabd"/>
+<path d="M245 64V111" stroke="#92765c" stroke-width="2"/>
+<path d="M237 87l8 -7 8 7 -8 7Z" fill="#38aabd"/>
+<path d="M345 64V111" stroke="#92765c" stroke-width="2"/>
+<path d="M337 87l8 -7 8 7 -8 7Z" fill="#38aabd"/>
+<path d="M445 64V111" stroke="#92765c" stroke-width="2"/>
+<path d="M437 87l8 -7 8 7 -8 7Z" fill="#38aabd"/>
+<path d="M545 64V111" stroke="#92765c" stroke-width="2"/>
+<path d="M537 87l8 -7 8 7 -8 7Z" fill="#38aabd"/>
+<path d="M645 64V111" stroke="#92765c" stroke-width="2"/>
+<path d="M637 87l8 -7 8 7 -8 7Z" fill="#38aabd"/>
+<path d="M745 64V111" stroke="#92765c" stroke-width="2"/>
+<path d="M737 87l8 -7 8 7 -8 7Z" fill="#38aabd"/>
+<g fill="#263332" font-size="14" text-anchor="middle">
+<text x="195" y="135">同じ距離：8 studs / 拍</text>
+<text x="595" y="135">同じ距離：8 studs / 拍</text>
+<text x="195" y="165">12 studs / 秒</text>
+<text x="595" y="165">24 studs / 秒</text>
+<text x="400" y="195">テンポが2倍 → 速度が2倍（距離間隔は一定）</text>
+</g>
+</svg>

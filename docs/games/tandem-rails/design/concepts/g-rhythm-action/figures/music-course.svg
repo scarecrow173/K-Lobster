@@ -1,0 +1,19 @@
+<svg viewBox="0 0 800 225" role="img" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<path d="M15 150 Q100 150 200 65 T350 30 C410 30 410 160 510 160 Q560 160 600 130 H785" fill="none" stroke="#a88a69" stroke-width="13"/>
+<path d="M15 150 Q100 150 200 65 T350 30 C410 30 410 160 510 160 Q560 160 600 130 H785" fill="none" stroke="#e6cdb0" stroke-width="4"/>
+<path d="M60 145V175" stroke="#a88a69" opacity=".5" stroke-width="3"/>
+<path d="M140 112V175" stroke="#a88a69" opacity=".5" stroke-width="3"/>
+<path d="M220 53V175" stroke="#a88a69" opacity=".5" stroke-width="3"/>
+<path d="M300 31V175" stroke="#a88a69" opacity=".5" stroke-width="3"/>
+<path d="M350 30V175" stroke="#a88a69" opacity=".5" stroke-width="3"/>
+<path d="M410 85V175" stroke="#a88a69" opacity=".5" stroke-width="3"/>
+<path d="M470 151V175" stroke="#a88a69" opacity=".5" stroke-width="3"/>
+<path d="M550 150V175" stroke="#a88a69" opacity=".5" stroke-width="3"/>
+<path d="M650 130V175" stroke="#a88a69" opacity=".5" stroke-width="3"/>
+<path d="M750 130V175" stroke="#a88a69" opacity=".5" stroke-width="3"/>
+<text x="100" y="205" text-anchor="middle" font-size="15">上り / 90 BPM</text>
+<text x="320" y="205" text-anchor="middle" font-size="15">BUILD UP</text>
+<text x="480" y="205" text-anchor="middle" font-size="15">急降下 / 180 BPM</text>
+<text x="690" y="205" text-anchor="middle" font-size="15">平坦 / BREAK</text>
+</svg>

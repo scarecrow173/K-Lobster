@@ -1,0 +1,27 @@
+<svg viewBox="0 0 800 235" role="img" aria-label="現在位置、視認範囲、確定境界、先読み範囲" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<rect x="10" y="55" width="120" height="55" rx="5" fill="#e9e3d8"/>
+<rect x="130" y="55" width="350" height="55" rx="5" fill="#c8e3dc"/>
+<rect x="480" y="55" width="220" height="55" rx="5" fill="#f0d0a7"/>
+<rect x="700" y="55" width="90" height="55" rx="5" fill="#eee"/>
+<g font-size="14" fill="#263332" text-anchor="middle">
+<text x="70" y="86">通過済み</text>
+<text x="305" y="78">確定済み</text>
+<text x="305" y="96">音楽・譜面・コース</text>
+<text x="590" y="78">候補・事前準備</text>
+<text x="590" y="96">変更可能</text>
+<text x="745" y="86">未計画</text>
+<text x="130" y="22">現在位置</text>
+<text x="480" y="22">確定境界</text>
+<text x="700" y="22">先読み終端</text>
+</g>
+<g stroke="#52796f" fill="none" stroke-width="2">
+<path d="M130 30V120 M480 30V120 M700 30V120" stroke-dasharray="4 3"/>
+<path d="M130 125V135H360V125 M130 155V165H480V155 M130 185V195H700V185"/>
+</g>
+<g fill="#263332" font-size="13" text-anchor="middle">
+<text x="245" y="149">プレイヤーの視認範囲</text>
+<text x="305" y="179">Commit Horizon</text>
+<text x="415" y="210">Lookahead</text>
+</g>
+</svg>

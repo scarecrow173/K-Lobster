@@ -1,0 +1,33 @@
+<svg viewBox="0 0 800 205" role="img" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<g transform="translate(0,0)">
+<rect x="5" y="5" width="250" height="90" rx="8" fill="#f0ebe2"/>
+<path d="M35 40H220" stroke="#a88a69" stroke-width="9" fill="none" stroke-linecap="round"/>
+<text x="130" y="84" text-anchor="middle" font-size="13">STRAIGHT</text>
+</g>
+<g transform="translate(265,0)">
+<rect x="5" y="5" width="250" height="90" rx="8" fill="#f0ebe2"/>
+<path d="M35 65Q100 65 220 20" stroke="#a88a69" stroke-width="9" fill="none" stroke-linecap="round"/>
+<text x="130" y="84" text-anchor="middle" font-size="13">ASCENT</text>
+</g>
+<g transform="translate(530,0)">
+<rect x="5" y="5" width="250" height="90" rx="8" fill="#f0ebe2"/>
+<path d="M35 20Q150 65 220 65" stroke="#a88a69" stroke-width="9" fill="none" stroke-linecap="round"/>
+<text x="130" y="84" text-anchor="middle" font-size="13">DESCENT</text>
+</g>
+<g transform="translate(0,100)">
+<rect x="5" y="5" width="250" height="90" rx="8" fill="#f0ebe2"/>
+<path d="M35 65Q130 -20 220 65" stroke="#a88a69" stroke-width="9" fill="none" stroke-linecap="round"/>
+<text x="130" y="84" text-anchor="middle" font-size="13">CREST</text>
+</g>
+<g transform="translate(265,100)">
+<rect x="5" y="5" width="250" height="90" rx="8" fill="#f0ebe2"/>
+<path d="M35 20Q130 100 220 20" stroke="#a88a69" stroke-width="9" fill="none" stroke-linecap="round"/>
+<text x="130" y="84" text-anchor="middle" font-size="13">DIP</text>
+</g>
+<g transform="translate(530,100)">
+<rect x="5" y="5" width="250" height="90" rx="8" fill="#f0ebe2"/>
+<path d="M35 45H100L220 15 M100 45L220 65" stroke="#a88a69" stroke-width="9" fill="none" stroke-linecap="round"/>
+<text x="130" y="84" text-anchor="middle" font-size="13">BRANCH</text>
+</g>
+</svg>

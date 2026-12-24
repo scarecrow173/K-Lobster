@@ -1,0 +1,57 @@
+<svg viewBox="0 0 800 210" role="img" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<text x="8" y="30" font-size="14">メロディ</text>
+<rect x="180" y="12" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="254" y="12" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="328" y="12" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="402" y="12" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="476" y="12" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="550" y="12" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="624" y="12" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="698" y="12" width="68" height="24" rx="4" fill="#719c99"/>
+<text x="8" y="62" font-size="14">ベース</text>
+<rect x="180" y="44" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="254" y="44" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="328" y="44" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="402" y="44" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="476" y="44" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="550" y="44" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="624" y="44" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="698" y="44" width="68" height="24" rx="4" fill="#719c99"/>
+<text x="8" y="94" font-size="14">ドラム</text>
+<rect x="180" y="76" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="254" y="76" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="328" y="76" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="402" y="76" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="476" y="76" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="550" y="76" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="624" y="76" width="68" height="24" rx="4" fill="#719c99"/>
+<rect x="698" y="76" width="68" height="24" rx="4" fill="#719c99"/>
+<text x="8" y="126" font-size="14">ハーモニー</text>
+<rect x="180" y="108" width="68" height="24" rx="4" fill="#eeeae3"/>
+<rect x="254" y="108" width="68" height="24" rx="4" fill="#eeeae3"/>
+<rect x="328" y="108" width="68" height="24" rx="4" fill="#d9a76b"/>
+<rect x="402" y="108" width="68" height="24" rx="4" fill="#d9a76b"/>
+<rect x="476" y="108" width="68" height="24" rx="4" fill="#d9a76b"/>
+<rect x="550" y="108" width="68" height="24" rx="4" fill="#d9a76b"/>
+<rect x="624" y="108" width="68" height="24" rx="4" fill="#d9a76b"/>
+<rect x="698" y="108" width="68" height="24" rx="4" fill="#d9a76b"/>
+<text x="8" y="158" font-size="14">追加打楽器</text>
+<rect x="180" y="140" width="68" height="24" rx="4" fill="#eeeae3"/>
+<rect x="254" y="140" width="68" height="24" rx="4" fill="#eeeae3"/>
+<rect x="328" y="140" width="68" height="24" rx="4" fill="#eeeae3"/>
+<rect x="402" y="140" width="68" height="24" rx="4" fill="#eeeae3"/>
+<rect x="476" y="140" width="68" height="24" rx="4" fill="#d9a76b"/>
+<rect x="550" y="140" width="68" height="24" rx="4" fill="#d9a76b"/>
+<rect x="624" y="140" width="68" height="24" rx="4" fill="#d9a76b"/>
+<rect x="698" y="140" width="68" height="24" rx="4" fill="#d9a76b"/>
+<text x="8" y="190" font-size="14">BURST</text>
+<rect x="180" y="172" width="68" height="24" rx="4" fill="#eeeae3"/>
+<rect x="254" y="172" width="68" height="24" rx="4" fill="#eeeae3"/>
+<rect x="328" y="172" width="68" height="24" rx="4" fill="#eeeae3"/>
+<rect x="402" y="172" width="68" height="24" rx="4" fill="#eeeae3"/>
+<rect x="476" y="172" width="68" height="24" rx="4" fill="#eeeae3"/>
+<rect x="550" y="172" width="68" height="24" rx="4" fill="#eeeae3"/>
+<rect x="624" y="172" width="68" height="24" rx="4" fill="#b59ac9"/>
+<rect x="698" y="172" width="68" height="24" rx="4" fill="#b59ac9"/>
+</svg>

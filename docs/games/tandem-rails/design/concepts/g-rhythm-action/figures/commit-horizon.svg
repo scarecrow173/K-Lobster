@@ -1,0 +1,12 @@
+<svg viewBox="0 0 800 145" role="img" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<rect x="10" y="30" width="140" height="60" rx="8" fill="#e9e3d8"/>
+<text x="80.0" y="65.0" text-anchor="middle" font-size="15" fill="#263332">通過済み</text>
+<rect x="155" y="30" width="370" height="60" rx="8" fill="#c8e3dc"/>
+<text x="340.0" y="65.0" text-anchor="middle" font-size="15" fill="#263332">確定済み：音楽・譜面・コース</text>
+<rect x="530" y="30" width="260" height="60" rx="8" fill="#f0d0a7"/>
+<text x="660.0" y="65.0" text-anchor="middle" font-size="15" fill="#263332">未確定：分岐・生成</text>
+<path d="M155 15V110 M525 15V110" stroke="#647b70" stroke-dasharray="4 4"/>
+<text x="155" y="130" text-anchor="middle" font-size="14">現在</text>
+<text x="525" y="130" text-anchor="middle" font-size="14">確定境界</text>
+</svg>

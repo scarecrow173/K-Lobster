@@ -1,0 +1,32 @@
+<svg viewBox="0 0 800 250" role="img" aria-label="即時再生と拍同期の比較" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<g font-size="16" fill="#263332">
+<text x="20" y="24" font-weight="bold">即時再生型</text>
+<text x="420" y="24" font-weight="bold">拍同期型</text>
+</g>
+<g stroke="#a8b4ad" stroke-width="2">
+<path d="M25 150H375 M425 150H775"/>
+<path d="M35 142V158"/>
+<path d="M135 142V158"/>
+<path d="M235 142V158"/>
+<path d="M335 142V158"/>
+<path d="M435 142V158"/>
+<path d="M535 142V158"/>
+<path d="M635 142V158"/>
+<path d="M735 142V158"/>
+</g>
+<g stroke="#d48351" stroke-width="2">
+<path d="M105 55V150 M505 55V150" stroke-dasharray="5 4"/>
+</g>
+<g fill="#263332" font-size="13" text-anchor="middle">
+<text x="105" y="48">入力</text>
+<text x="505" y="48">入力</text>
+<text x="105" y="180">即時発音</text>
+<text x="535" y="180">次の拍で発音</text>
+<text x="200" y="215">打撃音・判定音</text>
+<text x="600" y="215">追加和音・フレーズ</text>
+</g>
+<path d="M105 150l7 -65 7 50 8 -24 9 39" fill="none" stroke="#d48351" stroke-width="3"/>
+<path d="M535 150l7 -65 7 50 8 -24 9 39" fill="none" stroke="#489b8b" stroke-width="3"/>
+<path d="M505 105H535" stroke="#489b8b" stroke-dasharray="3 3"/>
+</svg>

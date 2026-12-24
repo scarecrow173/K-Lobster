@@ -1,0 +1,16 @@
+<svg viewBox="0 0 800 165" role="img" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<path d="M140 80H220 M360 80H400V30H450 M400 80H450 M400 80V130H450 M590 30H620V80H650 M590 80H650 M590 130H620V80" stroke="#82938b" stroke-width="2" fill="none"/>
+<rect x="10" y="60" width="130" height="40" rx="8" fill="#e9e3d8"/>
+<text x="75.0" y="85.0" text-anchor="middle" font-size="15" fill="#263332">INTRO</text>
+<rect x="220" y="60" width="140" height="40" rx="8" fill="#e9e3d8"/>
+<text x="290.0" y="85.0" text-anchor="middle" font-size="15" fill="#263332">BUILD</text>
+<rect x="450" y="10" width="140" height="40" rx="8" fill="#f0d0a7"/>
+<text x="520.0" y="35.0" text-anchor="middle" font-size="15" fill="#263332">DROP A</text>
+<rect x="450" y="60" width="140" height="40" rx="8" fill="#f0d0a7"/>
+<text x="520.0" y="85.0" text-anchor="middle" font-size="15" fill="#263332">DROP B</text>
+<rect x="450" y="110" width="140" height="40" rx="8" fill="#c8e3dc"/>
+<text x="520.0" y="135.0" text-anchor="middle" font-size="15" fill="#263332">BREAK</text>
+<rect x="650" y="60" width="140" height="40" rx="8" fill="#e9e3d8"/>
+<text x="720.0" y="85.0" text-anchor="middle" font-size="15" fill="#263332">NEXT / BOSS</text>
+</svg>
