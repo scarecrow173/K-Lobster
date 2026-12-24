@@ -1,6 +1,22 @@
 # Tandem Rails　編成と分岐の試聴セット
 
-まず共通曲の同じ区間で基本、伴奏入り、全編成を聴き比べる。次に編成を固定し、本線の32小節目の後に別の場面を挟んでみる。試聴用の素材で、Studio の再生処理と操作譜面は従来のまま。
+まず共通曲の同じ区間で基本、伴奏入り、全編成を聴き比べる。次に編成を固定し、本線の32小節目の後に別の場面を挟んでみる。Studio の[試遊版](../../../../../docs/games/tandem-rails/playtest/guides/rhythm.md)では本線3曲を全編成で再生できる。走行中の編成変更と別の曲への分岐は試聴セットで検討する段階。
+
+## Studio のローカル音源を準備する
+
+リポジトリ直下で実行する。1行目で MIDI とステムを照合し、Luau の曲情報が素材と合っていることを確認する。次の2行は、現在開いている Studio が1つの場合に使う。複数の版を開いていれば対象のプロセス ID で絞り込む。
+
+```powershell
+uv run games/tandem-rails/audio/greybox/interactive/compile_music.py
+$studio = Get-Process -Name RobloxStudioBeta
+uv run games/tandem-rails/audio/greybox/interactive/compile_music.py --studio $studio.Path
+```
+
+[変換処理](compile_music.py) は各モノラルステムに [music.json](music.json) の左右の音量 `gainLR` を適用する。曲ごとに3本を加算し、試聴用の全編成と全サンプルを照合する。16 bit PCM の丸めによる差は最大2段階まで許容する。原音は変更しない。
+
+`--studio` を付けると、5曲のステレオステム15本と[効果音12本](../sfx.json)を Studio の実行ファイルに隣接する `content/sounds/k-lobster-greybox/` に配置する。内容に応じたファイル名を使い、異なる内容の既存ファイルは上書きしない。Cloud 同期は行わない。Studio の更新で実行ファイルの場所が変わったときも同じ手順を使う。
+
+制作データを更新した場合だけ `--write` で [RhythmMusic](../../../src/shared/RhythmMusic.luau) を再生成し、変更された曲の境界と参照先をレビューする。実行中の Studio にも再配置してから Play を開始する。
 
 ## 5曲の聴きどころ
 
