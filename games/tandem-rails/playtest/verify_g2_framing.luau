@@ -68,7 +68,7 @@ local function measure(scene: Instance, rider: Instance, avatar: string)
 	local line = scene.Cues.Judgment
 	local farZ = 0
 	local edge, top = -math.huge, math.huge
-	for _, part in scene.Cues:GetChildren() do
+	for _, part in scene.Cues:GetDescendants() do
 		if part:IsA("BasePart") then
 			local _, bottom = extent(part)
 			if part.Name == "Receiver" then

@@ -17,7 +17,11 @@ local function paw(parent: Instance, origin: CFrame)
 end
 
 return function(parent: Instance, origin: CFrame)
-	local p = parts(parent, origin * cf(53, 9, -178) * angles(0, -0.25, -0.19))
+	local model = Instance.new("Model")
+	model.Name = "Kitten"
+	model.WorldPivot = origin * cf(53, 9, -178)
+	model.Parent = parent
+	local p = parts(model, origin * cf(53, 9, -178) * angles(0, -0.25, -0.19))
 	p.oval("Crown", cf(), v(99, 90, 75), ink, fur)
 	p.oval("Bib", cf(0, -26, 19), v(76, 44, 44), white, fur)
 	p.oval("Blaze", cf(0, 2, 33), v(23, 61, 13), white, fur)
@@ -43,5 +47,6 @@ return function(parent: Instance, origin: CFrame)
 	p.oval("Nose", cf(0, -1.5, 46.3), v(9, 5.1, 3.9), "df797a")
 	p.oval("NoseTip", cf(0, -3, 46.4), v(5, 4.3, 3.3), "df797a")
 	p.oval("Glint", cf(-1.41, -0.91, 47.96), v(2.31, 0.8, 1), "ffe1c8")
-	paw(parent, origin * cf(-2, 15, -137) * angles(-0.16, -0.1, 0.31))
+	paw(model, origin * cf(-2, 15, -137) * angles(-0.16, -0.1, 0.31))
+	return model
 end

@@ -72,10 +72,27 @@ local function seated(model: Model)
 	return human.RigType.Name
 end
 
-return function(parent: Instance, left: CFrame, right: CFrame, load: () -> Model, changed: (string, Model) -> ())
-	local standIn, partner = toy(parent, false), toy(parent, true)
-	standIn:PivotTo(left)
-	partner:PivotTo(right)
+return function(
+	parent: Instance,
+	left: CFrame,
+	right: CFrame,
+	seat: number,
+	load: () -> Model,
+	changed: (string, Model) -> ()
+)
+	local first, second = toy(parent, false), toy(parent, true)
+	first:PivotTo(left)
+	second:PivotTo(right)
+	if seat == 0 then
+		changed("Toys", first)
+		return
+	end
+	local standIn = if seat == 1 then first else second
+	local at = if seat == 1 then left else right
+	if seat == 2 then
+		first.Name = "Partner"
+		second.Name = "StandIn"
+	end
 	local loading = true
 	local function fallback()
 		if loading and parent.Parent then
@@ -95,7 +112,7 @@ return function(parent: Instance, left: CFrame, right: CFrame, load: () -> Model
 			end
 			-- Assemble the rig out of view before replacing the visible stand-in.
 			local kind = seated(model)
-			model:PivotTo(left * cf(0, 0, 48))
+			model:PivotTo(at * cf(0, 0, 48))
 			model.Parent = parent
 			ContentProvider:PreloadAsync({ model })
 			RunService.PreRender:Wait()
@@ -103,7 +120,7 @@ return function(parent: Instance, left: CFrame, right: CFrame, load: () -> Model
 				model:Destroy()
 				return nil
 			end
-			model:PivotTo(left * hip)
+			model:PivotTo(at * hip)
 			return kind
 		end)
 		if not ok then
