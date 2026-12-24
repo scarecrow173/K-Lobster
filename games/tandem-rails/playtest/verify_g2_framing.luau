@@ -1,0 +1,125 @@
+--!strict
+-- Run from Studio Play / Client at the Tandem Rails selection screen.
+-- Project the actual rendered parts with the Studio camera, independently of the rail fitting math.
+local Players = game:GetService("Players")
+local Storage = game:GetService("ReplicatedStorage")
+local Run = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local StarterGui = game:GetService("StarterGui")
+assert(Run:IsStudio() and Run:IsClient(), "Use the Studio Play client")
+local player = Players.LocalPlayer
+local bridge = Storage:WaitForChild("__K_LOBSTER_AGENT", 5) :: BindableFunction
+local camera = workspace.CurrentCamera
+assert(camera and bridge, "Start Tandem Rails in Studio first")
+local menu = bridge:Invoke("observe").states
+assert(menu.tandem.status == "Choosing" and menu.rhythm.status == "Idle", "Return to the course menu first")
+local course = workspace:FindFirstChild("TandemRailsLocalWorld")
+local gui = player:WaitForChild("PlayerGui")
+local fov, effects = camera.FieldOfView, #camera:GetChildren()
+local chat = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.Chat)
+local function light()
+	return {
+		Lighting.ClockTime,
+		Lighting.Brightness,
+		Lighting.ExposureCompensation,
+		Lighting.Ambient,
+		Lighting.OutdoorAmbient,
+		Lighting.GlobalShadows,
+		Lighting.ColorShift_Top,
+		Lighting.EnvironmentDiffuseScale,
+		Lighting.EnvironmentSpecularScale,
+	}
+end
+local original = light()
+
+local function press(action: string)
+	assert(bridge:Invoke("dispatch", action, true), "Rejected " .. action)
+	bridge:Invoke("dispatch", action, false)
+	Run.Heartbeat:Wait()
+end
+
+local function waitFor(status: string, layout: string?)
+	local deadline = os.clock() + 14
+	repeat
+		local state = bridge:Invoke("observe").states.rhythm
+		if state.status == status and state.layout == layout and state.avatar ~= "Loading" then
+			return state
+		end
+		task.wait(0.05)
+	until os.clock() > deadline
+	error("Timed out waiting for " .. status .. " " .. tostring(layout))
+end
+
+local function extent(part: BasePart)
+	local size = part.Size / 2
+	local low, high = math.huge, -math.huge
+	for _, x in { -size.X, size.X } do
+		for _, y in { -size.Y, size.Y } do
+			for _, z in { -size.Z, size.Z } do
+				local point, visible = camera:WorldToViewportPoint(part.CFrame * Vector3.new(x, y, z))
+				assert(visible, part.Name .. " reaches outside the viewport")
+				low, high = math.min(low, point.Y), math.max(high, point.Y)
+			end
+		end
+	end
+	return low, high
+end
+local function gap(scene: Instance, rider: Instance)
+	local edge, top = -math.huge, math.huge
+	for _, part in scene.Cues:GetChildren() do
+		if part:IsA("BasePart") then
+			local _, bottom = extent(part)
+			if part.Name == "Receiver" then
+				edge = math.max(edge, bottom)
+			end
+		end
+	end
+	for _, model in { rider, scene.Partner } do
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") and part.Transparency < 1 then
+				local y = extent(part)
+				top = math.min(top, y)
+			end
+		end
+	end
+	assert(edge > 0 and top < math.huge and top > edge, "A rider overlaps the judgment markers")
+	return math.floor(top) - math.ceil(edge)
+end
+
+local function compare()
+	press("PreviewG2")
+	local start = waitFor("Preview", "SideBySide")
+	assert(start.mode == "G-2" and start.song == 52.2, "Expected bar 33 before beat four")
+	local scene = workspace.G2Preview
+	local rider = scene:FindFirstChild("Rider") or scene.StandIn
+	local cues = scene.Cues
+	local position, line = camera.CFrame, cues.Judgment.CFrame
+	assert(
+		course and not course.Parent and not gui:FindFirstChild("RhythmTrial"),
+		"Regular course or song still visible"
+	)
+	local side = gap(scene, rider)
+	press("PreviewG2")
+	local second = waitFor("Preview", "Tandem")
+	assert(
+		rider.Parent == scene and start.avatar == second.avatar and start.song == second.song,
+		"Comparison changed rider or song"
+	)
+	assert(camera.CFrame == position and cues.Judgment.CFrame == line, "Comparison moved the camera or cues")
+	local tandem = gap(scene, rider)
+	return { avatar = start.avatar, viewport = tostring(camera.ViewportSize), sideBySidePx = side, tandemPx = tandem }
+end
+local ok, result = pcall(compare)
+if bridge:Invoke("observe").states.rhythm.status == "Preview" then
+	press("StopRhythm")
+	waitFor("Idle", nil)
+end
+assert(ok, tostring(result))
+assert(course and course.Parent == workspace and not workspace:FindFirstChild("G2Preview"), "Restore course")
+assert(not gui:FindFirstChild("G2Framing") and gui.TandemRailsHud.Enabled, "Restore menu")
+assert(camera.FieldOfView == fov and #camera:GetChildren() == effects, "Restore camera")
+assert(StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.Chat) == chat, "Restore chat")
+for i, value in light() do
+	assert(value == original[i], "Restore lighting property " .. i)
+end
+return game:GetService("HttpService"):JSONEncode(result)
