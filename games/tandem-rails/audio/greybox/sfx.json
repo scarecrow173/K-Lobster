@@ -3,19 +3,19 @@
   "effects": {
     "tap-wood": {
       "file": "se/tap-wood.wav",
-      "policy": "eighth",
+      "policy": "immediate",
       "durationMs": 103,
       "impactMs": 12
     },
     "tap-brass": {
       "file": "se/tap-brass.wav",
-      "policy": "eighth",
+      "policy": "immediate",
       "durationMs": 130,
       "impactMs": 21
     },
     "tap-felt": {
       "file": "se/tap-felt.wav",
-      "policy": "eighth",
+      "policy": "immediate",
       "durationMs": 237,
       "impactMs": 15
     },
@@ -27,19 +27,19 @@
     },
     "release": {
       "file": "se/release.wav",
-      "policy": "eighth",
+      "policy": "immediate",
       "durationMs": 170,
       "impactMs": 38
     },
     "switch": {
       "file": "se/switch.wav",
-      "policy": "eighth",
+      "policy": "immediate",
       "durationMs": 248,
       "impactMs": 87
     },
     "retrigger": {
       "file": "se/retrigger.wav",
-      "policy": "eighth",
+      "policy": "immediate",
       "durationMs": 259,
       "impactMs": 12
     },

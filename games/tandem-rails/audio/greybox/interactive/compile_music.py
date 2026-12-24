@@ -71,6 +71,11 @@ def main():
     for name, spec in fx["effects"].items():
         row = clip(ROOT.parent / spec["file"], (spec["impactMs"] or 0) / 1000)
         assert round(row["duration"] * 1000) == spec["durationMs"], name
+        assert spec["policy"] in {"immediate", "beat", "bar", "cue", "loop"}, name
+        row["policy"] = spec["policy"]
+        if spec["policy"] in {"beat", "bar"}:
+            row["grid"] = 1 if spec["policy"] == "beat" else 4
+            row["minLeadBeats"] = spec.get("minLeadBeats", 0)
         effects[name] = row
     tracks = {key: track(key, data, fx["tracks"]) for key, data in verify.DATA["tracks"].items()}
     for switches in fx["tracks"].values():

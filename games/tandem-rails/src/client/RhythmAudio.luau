@@ -100,6 +100,32 @@ function Audio.prepare(clips: { [string]: Clip }, music: any?)
 		end
 		return false, "busy", hit, now
 	end
+	-- The two players must be able to sustain independently, even on the same clip.
+	local function sustain(side: number, active: boolean)
+		local a = pools.hold[side].player
+		if active then
+			a.Looping = true
+			a.TimePosition = 0
+			a:Play()
+		else
+			a:Stop()
+		end
+	end
+	local function immediate(key: string, gain: number, rate: number)
+		local now = position()
+		for _, v in pools[key] do
+			if v.free <= now and not v.player.IsPlaying then
+				local a = v.player
+				a.Volume = bank[key].gain * gain
+				a.PlaybackSpeed = rate
+				a.TimePosition = 0
+				a:Play()
+				v.free = now + a.TimeLength / rate + 0.02
+				return true
+			end
+		end
+		return false
+	end
 	local samples, spread, drift, missing = 0, 0, 0, 0
 	local function measure(t: number)
 		if #stems == 0 or t < 0.2 or t > stems[1].TimeLength - 0.2 then
@@ -134,6 +160,8 @@ function Audio.prepare(clips: { [string]: Clip }, music: any?)
 		end,
 		position = position,
 		schedule = schedule,
+		immediate = immediate,
+		sustain = sustain,
 		stop = function()
 			folder:Destroy()
 		end,

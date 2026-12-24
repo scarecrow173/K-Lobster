@@ -50,8 +50,15 @@ local function timestamp(now: number): number
 	return math.round((now + R.countIn) * 1000000) / 1000000
 end
 
-local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?, onControl: Control?)
-	local round = Chart.run(trial.variant, R, trial.song)
+local function new(
+	Bus: any,
+	Journal: any,
+	trial: Trial,
+	onHit: Hit?,
+	onControl: Control?,
+	onMiss: ((Chart.Note) -> ())?
+)
+	local round = Chart.run(trial.variant, R, trial.song, onMiss)
 	local clock = round.clock
 	validateRecording(trial, clock.duration)
 	local bus =

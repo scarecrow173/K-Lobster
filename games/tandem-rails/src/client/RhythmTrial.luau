@@ -5,6 +5,7 @@ local input = game:GetService("UserInputService")
 local guiService = game:GetService("GuiService")
 local run = game:GetService("RunService")
 local padControl = require(script.Parent.RhythmPad)
+local Effects = require(storage.Shared.RhythmEffects)
 local R = require(storage.Shared.Rhythm)
 local frameTimes = require(storage.Shared.G2FrameTimes)
 local Audio = require(script.Parent.RhythmAudio)
@@ -16,6 +17,7 @@ local Journal = require(storage.ActionBus.InputJournal)
 local FlatView = require(script.Parent.RhythmFlatView)
 
 return function(trial: any, port: any, course: Folder, camera: Camera, dispatchAction: (string) -> ())
+	local effects
 	local hit
 	local view
 	local session = Session(Bus, Journal, trial, function(...)
@@ -24,8 +26,13 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 		if view.control then
 			view.control(side, control, down)
 		end
+	end, function(note)
+		if effects then
+			effects.miss(note)
+		end
 	end)
 	local round = session.round
+	local clock = round.clock
 	local gui = Instance.new("ScreenGui")
 	local connections: { RBXScriptConnection } = {}
 	local audio
@@ -59,7 +66,11 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 		port.error = "cancelled"
 		return
 	end
-	audio = Audio.prepare(Audio.probe)
+	local bank = if clock.track then Effects.bank(clock.track) else Audio.probe
+	if clock.track then
+		bank.beat = Audio.probe.beat
+	end
+	audio = Audio.prepare(bank, clock.track)
 	if port.presentation == "3d" then
 		view.loaded()
 	end
@@ -116,7 +127,7 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 	local beat = 0
 	local dropped, scheduled, maxDelay = 0, 0, 0
 	local deferrals = {}
-	local function cue(key: string, at: number, grid: number?)
+	local function cue(key: string, at: number, grid: number?, requested: number?)
 		local ok, reason, impact, observed = audio.schedule(key, at, grid)
 		if not ok then
 			dropped += 1
@@ -124,21 +135,29 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 			return
 		end
 		scheduled += 1
-		if impact > at + 1e-9 then
+		local intended = requested or at
+		if impact > intended + 1e-9 then
 			table.insert(deferrals, {
 				clip = key,
 				observedMs = math.round(observed * 1000),
-				requestedMs = math.round(at * 1000),
+				requestedMs = math.round(intended * 1000),
 				impactMs = math.round(impact * 1000),
 			})
-			maxDelay = math.max(maxDelay, impact - at)
+			maxDelay = math.max(maxDelay, impact - intended)
 		end
 	end
 	for count = -8, -1 do
-		cue("beat", count * R.beat, nil)
+		cue("beat", clock.time(count), nil)
+	end
+	if clock.track then
+		effects = Effects.new(clock, audio, cue)
 	end
 	hit = function(side, action, note, link)
 		view.hit(side, note, link)
+		if effects then
+			effects.hit(side, action, note, link)
+			return
+		end
 		local eighth = R.beat / 2
 		local at = (note.slot + 1) * eighth
 		cue(if side == 1 then "left" else "right", at, eighth)
@@ -172,10 +191,11 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 	end)
 	while true do
 		local t = audio.position()
-		if port.cancel or t > R.duration + 1 then
+		if port.cancel or t > clock.duration + 1 then
 			break
 		end
-		while beat < 224 and beat * R.beat <= t + 1.2 do
+		audio.measure(t)
+		while not clock.track and beat < clock.beats and beat * R.beat <= t + 1.2 do
 			cue("beat", beat * R.beat, nil)
 			-- Backing pattern is independent of the success layer.
 			if beat % 4 == 1 or beat % 4 == 3 then
@@ -187,7 +207,7 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 			beat += 1
 		end
 		session.step(t, offsets)
-		view.draw(t, t + display / 1000, dropped)
+		view.draw(t, t + display / 1000, dropped + (if effects then effects.stats.busy else 0))
 		local dt = run.RenderStepped:Wait()
 		if samples then
 			samples.record(t, dt, round.stats.burst)
@@ -209,6 +229,11 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 			pad1Ms = offsets[1],
 			pad2Ms = offsets[2],
 		}
+		if effects then
+			port.result.stems = audio.report()
+			port.result.effects = effects.stats
+			dropped += effects.stats.busy
+		end
 		port.result.dropped = dropped
 		port.result.audioScheduled = scheduled
 		port.result.audioDeferred = #deferrals

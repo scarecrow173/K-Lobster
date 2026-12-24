@@ -88,6 +88,10 @@ end
 
 function Chart.make(mode: string, song: string?): { Note }
 	assert(mode == "G-1" or mode == "G-2", "unknown chart")
+	assert(
+		song == nil or song == "common" or song == (if mode == "G-1" then "g1" else "g2"),
+		"song has no chart for this mode"
+	)
 	local notes: { Note } = {}
 	for bar = 1, 56 do
 		local a, b, kind = pattern(mode, bar)
@@ -129,7 +133,7 @@ function Chart.charge(kind: string): number
 end
 
 -- Separate judging from the quantized audio response.
-function Chart.run(mode: string, rules: any, song: string?)
+function Chart.run(mode: string, rules: any, song: string?, onMiss: ((Note) -> ())?)
 	local clock = transport(song)
 	assert(clock.beats == 56 * 4, "expected a main track")
 	local notes = Chart.make(mode, song)
@@ -144,14 +148,20 @@ function Chart.run(mode: string, rules: any, song: string?)
 	end
 	local awards: { [number]: string } = {}
 	local stats = { points = 0, gauge = 0, links = 0, burst = 0 }
+	local function miss(note: Note)
+		note.result = "MISS"
+		note.points = 0
+		if onMiss then
+			onMiss(note)
+		end
+	end
 	local function finishHold(side: number, ok: boolean)
 		local h = holds[side]
 		if h then
 			if ok then
 				stats.points += h.points or 0
 			else
-				h.result = "MISS"
-				h.points = 0
+				miss(h)
 			end
 			holds[side] = nil
 		end
@@ -191,7 +201,7 @@ function Chart.run(mode: string, rules: any, song: string?)
 	local function advance(now: number, onlySide: number?)
 		for _, n in notes do
 			if (not onlySide or n.side == onlySide) and not n.result and now > clock.slot(n.slot) + 0.100000001 then
-				n.result = "MISS"
+				miss(n)
 				if n.key == "u" then
 					finishHold(n.side, false)
 				end
