@@ -2,6 +2,29 @@
 local Host = require("../src/client/RhythmHost")
 local padControl = require("../src/client/RhythmPad")
 return function(test: (string, () -> ()) -> ())
+	test("the Studio framing preview never joins an armed, recorded or manual song", function()
+		local port: any
+		local available = false
+		local host = Host(function()
+			return available
+		end, function(trial, current)
+			port = current
+			assert(trial.variant == "G-2", "preview chart")
+		end)
+		local trial = { variant = "G-2", controllers = { Front = "human", Rear = "cpu" }, layout = "Tandem" }
+		assert(not host.preview(), "only at the Studio menu")
+		available = true
+		assert(host.preview() and host.previewing() and port.layout == "SideBySide", "default arrangement")
+		assert(not host.menu("G-1", "human") and not host.invoke("arm", "a", trial), "one client surface")
+		assert(not host.dispatch("A1", true) and not host.invoke("result", "a", nil), "no scoring or journal")
+		assert(host.dispatch("PreviewG2", true) and port.layout == "Tandem", "compare")
+		assert(not host.dispatch("PreviewG2", false) and port.layout == "Tandem", "release is not a second press")
+		assert(host.dispatch("PreviewG2", true) and port.layout == "SideBySide", "reversible")
+		assert(host.dispatch("StopRhythm", true) and port.cancel and not host.preview(), "finish teardown first")
+		port.active = false
+		assert(not host.previewing() and host.invoke("start", "a", trial), "back to a real trial")
+		assert(not host.previewing() and not host.preview() and not host.dispatch("PreviewG2", true), "no override")
+	end)
 	test("rhythm accepts the jump-bound cross button but respects menus and other processed keys", function()
 		local side, button = padControl("Gamepad1", "ButtonA", true, false)
 		assert(side == 1 and button == "A", "DualShock cross was consumed by jumpAction")

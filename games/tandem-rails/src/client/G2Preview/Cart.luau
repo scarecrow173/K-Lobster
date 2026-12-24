@@ -1,0 +1,93 @@
+--!strict
+local parts = require(script.Parent.Parts)
+local cf, v, angles = CFrame.new, Vector3.new, CFrame.Angles
+local brass, plush, glow = Enum.Material.Metal, Enum.Material.SmoothPlastic, Enum.Material.Neon
+local facing = angles(0, math.pi / 2, 0)
+local upright = angles(0, 0, math.pi / 2)
+
+local function shell(parent: Instance, origin: CFrame)
+	local p = parts(parent, origin)
+	local function layer(name: string, y: number, w: number, h: number, d: number, color: string)
+		local z, r = -0.62, 0.94
+		p.part(name, cf(0, y, z), v(w - 2 * r, h, d), color)
+		for _, side in { -1, 1 } do
+			local x = (w / 2 - r) * side
+			p.part(name, cf(x + side * r / 2, y, z), v(r, h, d - 2 * r), color)
+			for _, e in { -1, 1 } do
+				p.disc(name, cf(x, y, z + e * (d / 2 - r)) * upright, h, 2 * r, color)
+			end
+		end
+	end
+	layer("Bumper", 1.21, 8.73, 0.68, 7.28, "422b35")
+	layer("Coach", 2.06, 8.44, 1.18, 7.04, "db8b47")
+	layer("Moulding", 2.65, 8.61, 0.18, 7.19, "ffdc93")
+	layer("Cockpit", 2.73, 7.86, 0.08, 6.53, "533032")
+	p.oval("Cowl", cf(0, 2.64, -3.51), v(8.34, 1.51, 2.01), "ffbc61")
+	p.oval("Boot", cf(0, 2.37, 2.53), v(7.86, 1.57, 1.35), "ffbe6a")
+	p.oval("Rim", cf(0, 2.77, 2.46), v(7.7, 0.98, 1.18), "ffda91")
+	for _, side in { -1, 1 } do
+		p.oval("Wing", cf(side * 3.79, 2.74, -0.24), v(0.84, 1.27, 5.42), "ffbd69")
+		p.line("Trim", v(side * 3.76, 3.1, 1.85), v(side * 3.76, 3.14, -2.79), 0.17, "ffe4ad")
+		p.oval("Rivet", cf(side * 3.41, 2.24, 2.95), v(0.23, 0.23, 0.2), "955633", brass)
+		local x = side * 3.8
+		for _, z in { -2.76, 1.36 } do
+			p.disc("Wheel", cf(x, 0.96, z), 1.12, 1.62, "362e35", brass)
+			p.disc("Rim", cf(x + side * 0.54, 0.96, z), 0.24, 1.32, "c38450", brass)
+			p.disc("Pin", cf(x + side * 0.67, 0.96, z), 0.13, 0.67, "fbdb8b", brass)
+		end
+		local ear = cf(side * 4.11, 4.02, -1.38) * angles(-0.28, -side * 0.3, -side * 0.09)
+		p.oval("Ear", ear, v(3.16, 3.48, 0.98), "ffcb88", plush)
+		p.oval("InnerEar", ear * cf(0, 0.06, 0.29), v(2.71, 3.01, 0.55), "c37251", plush)
+		p.oval("Velvet", ear * cf(0, 0.06, 0.38), v(2.46, 2.77, 0.49), "ed9474", plush)
+		local lamp = cf(side * 2.23, 2.23, 3.02) * angles(-0.22, 0, 0)
+		p.disc("Mount", lamp * facing, 0.32, 1.18, "955338", brass)
+		p.disc("Bezel", lamp * cf(0, 0, 0.14) * facing, 0.14, 1.05, "ffcf65", brass)
+		local glass = p.oval("Lamp", lamp * cf(0, 0, 0.2), v(0.85, 0.85, 0.46), "ffb536", glow)
+		p.oval("Core", lamp * cf(0, 0, 0.32), v(0.64, 0.64, 0.29), "fff599", glow)
+		local light = Instance.new("PointLight")
+		light.Range, light.Brightness, light.Color = 3.4, 1.65, Color3.fromHex("ff8221")
+		light.Parent = glass
+		p.part("EndCap", cf(side * 3.12, 1.17, 3.04), v(0.24, 0.66, 0.1), "b97844", brass)
+	end
+	p.disc("Socket", cf(0, 2.16, 3.17) * facing, 0.27, 0.71, "844444", brass)
+	local last = v(0, 2.16, 3.2)
+	for i = 1, 14 do
+		local t = i / 14
+		local at = v(0.66 * math.sin(t * math.pi * 1.5), 2.16 - 0.85 * t, 3.2 + t * 2.8)
+		local width = 0.47 - 0.14 * t
+		p.line("Tail", last, at, width, "f28188")
+		p.oval("Tail", cf(at), v(width, width, width), "f28188")
+		last = at
+	end
+end
+
+local function bucket(parent: Instance, at: CFrame, color: string)
+	local p = parts(parent, at)
+	p.oval("Cushion", cf(0, 0.08, 0), v(3.45, 0.7, 2.38), "432c35", plush)
+	local back = cf(0, 0.79, 0.88) * angles(0.17, 0, 0)
+	p.oval("Seat", back, v(3.15, 1.97, 1.18), "3a2633", plush)
+	p.oval("Piping", back * cf(0, 0.2, -0.08), v(3.19, 1.62, 1.08), color)
+	p.oval("Headrest", back * cf(0, 0.14, 0.03), v(3.06, 1.48, 1.13), "58404a", plush)
+	p.oval("Back", back * cf(0, -0.11, 0.23), v(2.65, 1.49, 0.94), "43303a")
+	for i = -1, 1 do
+		p.oval("Stitch", back * cf(i * 0.49, -0.02, 0.67 - i * i * 0.036), v(0.042, 0.59, 0.05), "976d56")
+	end
+end
+
+return function(parent: Instance, origin: CFrame)
+	shell(parent, origin)
+	local seats = Instance.new("Folder")
+	seats.Name = "Seats"
+	seats.Parent = parent
+	local leading = origin * cf(0, 2.75, -1.65)
+	local function arrange(layout: string)
+		local tandem = layout == "Tandem"
+		local front = if tandem then leading else origin * cf(-1.96, 2.75, 0.4)
+		local rear = origin * (if tandem then cf(0, 2.75, 1.28) else cf(1.96, 2.75, 0.4))
+		seats:ClearAllChildren()
+		bucket(seats, front, "ff9626")
+		bucket(seats, rear, "53ecff")
+		return front, rear
+	end
+	return arrange, leading
+end

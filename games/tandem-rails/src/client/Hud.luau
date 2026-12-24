@@ -92,6 +92,10 @@ if RunService:IsStudio() then
 		modeChoices,
 		{ name = "RhythmTwo", action = "StartG2", text = "7　G-2 分担リズム", x = 0.385, y = 0.89 }
 	)
+	table.insert(
+		modeChoices,
+		{ name = "RhythmPreview", action = "PreviewG2", text = "8　G-2 構図比較", x = 0.65, y = 0.89 }
+	)
 end
 
 local roleChoices = {
@@ -195,9 +199,10 @@ function Hud.new(dispatch: Dispatch)
 	if RunService:IsStudio() then
 		self.modeButtons.StartG1.BackgroundColor3 = Color3.fromRGB(16, 76, 85)
 		self.modeButtons.StartG2.BackgroundColor3 = Color3.fromRGB(16, 76, 85)
+		self.modeButtons.PreviewG2.BackgroundColor3 = Color3.fromRGB(84, 54, 100)
 		self.rhythmGuide =
-			label(self.gui, "RhythmGuide", UDim2.fromScale(0.65, 0.89), UDim2.fromScale(0.23, 0.065), 240, 65, 18)
-		self.rhythmGuide.Text = "同じ画面で2人 / パッド2台"
+			label(self.gui, "RhythmGuide", UDim2.fromScale(0.12, 0.957), UDim2.fromScale(0.495, 0.04), 570, 32, 15)
+		self.rhythmGuide.Text = "6・7　同じ画面で2人 / パッド2台"
 		self.rhythmGuide.Visible = false
 	end
 	self.roleButtons = {}
@@ -509,7 +514,8 @@ local function updateUtilityButtons(self: any, snapshot: any, choosing: boolean)
 		item.Visible = choosing
 	end
 	for action, item in self.modeButtons do
-		item.Visible = canConfigure or (choosing and (action == "StartG1" or action == "StartG2"))
+		item.Visible = canConfigure
+			or (choosing and (action == "StartG1" or action == "StartG2" or action == "PreviewG2"))
 	end
 	if self.rhythmGuide then
 		self.rhythmGuide.Visible = choosing

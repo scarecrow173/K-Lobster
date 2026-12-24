@@ -3,13 +3,19 @@
 local allowed = { human = true, agent = true, cpu = true, ["fixed-policy"] = true, recorded = true }
 local function new(available: () -> boolean, start: (any, any) -> ())
 	local port: any = {}
-	local function launch(trial: any, id: string?, readyPad: number?)
+	local function launch(trial: any, id: string?, readyPad: number?, preview: boolean?)
 		if port.active or not available() or (trial.variant ~= "G-1" and trial.variant ~= "G-2") then
 			return false
 		end
 		port = { id = id, active = true, controllers = trial.controllers, readyPad = readyPad }
+		if preview then
+			port.layout = "SideBySide"
+		end
 		start(trial, port)
 		return true
+	end
+	local function preview()
+		return launch({ variant = "G-2", controllers = { Front = "human", Rear = "cpu" } }, nil, nil, true)
 	end
 	local function menu(mode: string, source: string)
 		local controller = if source == "agent" then "external" else "human"
@@ -74,6 +80,16 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 		if not port.active or port.cancel then
 			return false
 		end
+		if port.layout then
+			if name == "PreviewG2" and value == true then
+				port.layout = if port.layout == "SideBySide" then "Tandem" else "SideBySide"
+				return true
+			elseif name == "StopRhythm" and value == true then
+				port.cancel = true
+				return true
+			end
+			return false
+		end
 		if
 			name == "RhythmFocus"
 			and port.focus
@@ -112,6 +128,10 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 		active = function(): boolean
 			return port.active == true
 		end,
+		previewing = function(): boolean
+			return port.active == true and port.layout ~= nil
+		end,
+		preview = preview,
 		menu = menu,
 		invoke = invoke,
 		dispatch = dispatch,

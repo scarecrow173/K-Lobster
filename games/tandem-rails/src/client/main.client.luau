@@ -56,13 +56,18 @@ local schema = {
 	CatPunch = "button",
 	CatTrap = "button",
 }
-local bus = ActionBus.new(schema, 173)
-
 local actionNames = {}
 for name in schema do
 	table.insert(actionNames, name)
 end
 table.sort(actionNames)
+
+-- Composition controls are local to Studio. Do not offer them as game moves.
+if RunService:IsStudio() then
+	schema.PreviewG2 = "button"
+	schema.StopRhythm = "button"
+end
+local bus = ActionBus.new(schema, 173)
 
 local observationTarget = "cart"
 local snapshot = {
@@ -165,7 +170,11 @@ end, function(trial, port)
 	hud.gui.Enabled = false
 	task.spawn(function()
 		local ok, err = pcall(function()
-			require(script.Parent.RhythmTrial)(trial.variant, trial, port)
+			if port.layout then
+				require(script.Parent.G2Preview)(port, world.folder, camera, dispatchAction)
+			else
+				require(script.Parent.RhythmTrial)(trial.variant, trial, port)
+			end
 		end)
 		if port.close then
 			port.close()
@@ -181,6 +190,14 @@ end)
 for name in schema do
 	bus.subscribe(name, function(value, source)
 		if value ~= true or (source ~= "human" and source ~= "agent") then
+			return
+		end
+		if name == "PreviewG2" or name == "StopRhythm" then
+			if rhythm.previewing() then
+				rhythm.dispatch(name, value)
+			elseif name == "PreviewG2" then
+				rhythm.preview()
+			end
 			return
 		end
 		if rhythm.active() then
@@ -231,10 +248,19 @@ local keybinds = {
 }
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if rhythm.active() then
+	if UserInputService:GetFocusedTextBox() ~= nil then
 		return
 	end
-	if UserInputService:GetFocusedTextBox() ~= nil then
+	if RunService:IsStudio() and not gameProcessed then
+		if input.KeyCode == Enum.KeyCode.Eight and (not rhythm.active() or rhythm.previewing()) then
+			dispatchAction("PreviewG2")
+			return
+		elseif input.KeyCode == Enum.KeyCode.Backspace and rhythm.previewing() then
+			dispatchAction("StopRhythm")
+			return
+		end
+	end
+	if rhythm.active() then
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.Tab then
@@ -387,6 +413,9 @@ Network.Snapshot.On(function(...)
 	snapshot.lives = lives
 	snapshot.coins = coins
 	snapshot.status = status
+	if status ~= "Choosing" and rhythm.previewing() then
+		rhythm.dispatch("StopRhythm", true)
+	end
 	snapshot.role = role
 	snapshot.solo = solo
 	snapshot.attack = attack
@@ -511,7 +540,12 @@ end
 
 local bridge, cleanupBridge = StudioAdapter.expose({
 	dispatch = function(source, name, value)
-		if not rhythm.active() or (value == false and (name == "StartG1" or name == "StartG2")) then
+		if name == "StopRhythm" and not rhythm.active() then
+			return false
+		end
+		if
+			not rhythm.active() or (value == false and (name == "StartG1" or name == "StartG2" or name == "PreviewG2"))
+		then
 			return bus.dispatch(source, name, value)
 		end
 		return rhythm.dispatch(name, value)
