@@ -47,15 +47,14 @@ return function(gui: ScreenGui, song: number, dispatch: (string) -> ())
 		return frame
 	end
 	local v = Vector2.new
-	local title = panel("Trial", 0, 0, 229, 85)
-	label(title, "Tandem Rails", v(17, 7), 207, 30, ivory).Font = Enum.Font.FredokaOne
-	label(title, string.format("G-2    /    %d BPM", 60 / Rhythm.beat), v(19, 49), 190, 16, "ffcc87")
-	local readout = panel("Preview", 1, 0, 192, 85)
-	label(readout, "並列シート", v(17, 6), 171, 26, ivory)
-	label(
-		readout,
+	local trial = panel("Trial", 0, 0, 229, 108)
+	local title = label(trial, "Tandem Rails", v(17, 7), 207, 30, ivory)
+	title.Font = Enum.Font.FredokaOne
+	local tempo = label(trial, string.format("G-2    /    %d BPM", 60 / Rhythm.beat), v(18, 46), 165, 16, "ffcc87")
+	local bar = label(
+		trial,
 		string.format("BAR %02d   /   %.1f s", math.floor(song / Rhythm.bar) + 1, song),
-		v(18, 48),
+		v(18, 72),
 		165,
 		16,
 		"ffe9c2"
@@ -91,6 +90,10 @@ return function(gui: ScreenGui, song: number, dispatch: (string) -> ())
 			s.Scale = scale
 		end
 		title.Visible = size.X >= 670 and size.Y >= 410
+		local y = if title.Visible then 46 else 9
+		trial.Size = UDim2.fromOffset(if title.Visible then 229 else 192, y + 62)
+		tempo.Position = UDim2.fromOffset(18, y)
+		bar.Position = UDim2.fromOffset(18, y + 26)
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 	resize()
