@@ -3,6 +3,8 @@ local Sound = game:GetService("SoundService")
 local Content = game:GetService("ContentProvider")
 local R = require(game:GetService("ReplicatedStorage").Shared.Rhythm)
 local Arrangement = require(game:GetService("ReplicatedStorage").Shared.RhythmArrangement)
+local Music = require(game:GetService("ReplicatedStorage").Shared.RhythmMusic)
+local Stems = require(script.Parent.RhythmStems)
 local Audio = {}
 export type Clip = {
 	asset: string,
@@ -19,12 +21,16 @@ Audio.probe = require(script.Parent.RhythmClips)
 
 function Audio.prepare(clips: { [string]: Clip }, music: any?, arrangement: Arrangement.Arrangement?)
 	local bank = table.clone(clips)
-	local stems: { AudioPlayer } = {}
 	local running: { AudioPlayer } = {}
-	if music then
-		for key, layer in music.stems do
-			bank[key] =
-				{ asset = layer.asset, impact = 0, rate = 1, gain = 0.74, voices = 1, duration = layer.duration }
+	local legs = if music then music.legs else {}
+	local voices: { { [string]: AudioPlayer } } = {}
+	local stems: { [string]: { group: number, layer: string } } = {}
+	for i, leg in legs do
+		voices[i] = {}
+		for layer, clip in Music.tracks[leg.song].stems do
+			local key = if i == 1 then layer else layer .. i
+			stems[key] = { group = i, layer = layer }
+			bank[key] = { asset = clip.asset, impact = 0, rate = 1, gain = 0, voices = 1, duration = clip.duration }
 		end
 	end
 	local folder = Instance.new("Folder")
@@ -45,8 +51,9 @@ function Audio.prepare(clips: { [string]: Clip }, music: any?, arrangement: Arra
 				local a = Instance.new("AudioPlayer")
 				a.Name = key
 				a.Asset = c.asset
-				if music and music.stems[key] then
-					table.insert(stems, a)
+				local stem = stems[key]
+				if stem then
+					voices[stem.group][stem.layer] = a
 				end
 				a.PlaybackSpeed = c.rate
 				if c.continuous then
@@ -149,86 +156,18 @@ function Audio.prepare(clips: { [string]: Clip }, music: any?, arrangement: Arra
 		a.Volume = bank[key].gain * level
 		a.PlaybackSpeed = rate
 	end
-	local previousBody, previousSpark = -1, -1
-	local function arrange(t: number)
-		if not arrangement then
-			return
-		end
-		local body, spark = arrangement.gains(t)
-		if previousBody ~= body then
-			pools.body[1].player.Volume = bank.body.gain * body
-			previousBody = body
-		end
-		if previousSpark ~= spark then
-			pools.spark[1].player.Volume = bank.spark.gain * spark
-			previousSpark = spark
-		end
-	end
-	local spreads, drifts = {}, {}
-	local interruptions = 0
-	local missing, maximum, worstAt, longest, late = 0, 0, 0, 0, 0
-	local function measure(t: number)
-		if #stems == 0 or t < 0.2 or t > stems[1].TimeLength - 0.2 then
-			return
-		end
-		for _, a in running do
-			if not a.IsPlaying then
-				interruptions += 1
-			end
-		end
-		local first, last = math.huge, -math.huge
-		for _, a in stems do
-			if not a.IsPlaying then
-				missing += 1
-			end
-			local value = a.TimePosition
-			first = math.min(first, value)
-			last = math.max(last, value)
-		end
-		local drift = math.max(math.abs(t - first), math.abs(t - last))
-		table.insert(spreads, last - first)
-		table.insert(drifts, drift)
-		if drift > maximum then
-			maximum, worstAt = drift, t
-		end
-		late = if drift > 0.03 then late + 1 else 0
-		longest = math.max(longest, late)
-	end
-	local function milliseconds(seconds: number)
-		return math.round(seconds * 100000) / 100
-	end
-	local function percentile(list: { number }, ratio: number)
-		return milliseconds(list[math.ceil(#list * ratio)] or 0)
-	end
+	local playback = Stems(legs, voices, running, arrangement)
 	return {
-		measure = measure,
-		arrange = arrange,
-		report = function()
-			table.sort(spreads)
-			table.sort(drifts)
-			return {
-				samples = #drifts,
-				maxSpreadMs = percentile(spreads, 1),
-				p95SpreadMs = percentile(spreads, 0.95),
-				maxDriftMs = percentile(drifts, 1),
-				p95DriftMs = percentile(drifts, 0.95),
-				medianDriftMs = percentile(drifts, 0.5),
-				longestOver30MsFrames = longest,
-				worstAt = math.round(worstAt * 1000) / 1000,
-				missing = missing,
-				missingLoops = interruptions,
-			}
-		end,
+		measure = playback.measure,
+		arrange = playback.arrange,
+		report = playback.report,
 		start = function()
 			assert(not zero, "rhythm clock already started")
-			arrange(0)
 			zero = Sound:GetMixerTime() + R.countIn + preroll + 1
 			for _, a in running do
 				a:Play(origin())
 			end
-			for _, a in stems do
-				a:Play(origin())
-			end
+			playback.start(origin())
 		end,
 		position = position,
 		schedule = schedule,
