@@ -1,6 +1,6 @@
 # G-2・G-1｜比較試作の譜面、判定、音の設計
 
-[共通仕様](README.md) · [G-2](g2-shared.md) · [G-1](g1-independent.md)
+[共通オーディオ企画書](audio.md) · [共通仕様](README.md) · [G-2](g2-shared.md) · [G-1](g1-independent.md)
 
 ## Studioで試す
 
