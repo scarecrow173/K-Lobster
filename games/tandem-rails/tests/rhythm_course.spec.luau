@@ -1,6 +1,7 @@
 --!strict
 local Transport = require("../src/shared/RhythmTransport")
 local Course = require("../src/shared/RhythmCourse")
+local Motion = require("../src/shared/RhythmMotion")
 local chart = require("../src/shared/RhythmChart")
 local Rail = require("../src/shared/G2RailFrame")
 
@@ -58,6 +59,53 @@ return function(test: (string, () -> ()) -> ())
 			local _, _, again, _, heading = course.point(clock.at(clock.time(beat)))
 			near(again, p)
 			near(heading, h)
+		end
+	end)
+	test("Bézier spans meet on their three-dimensional tangent even at a tempo change", function()
+		local clock = Transport("g2")
+		local c = Course(clock)
+		local h = 0.0001
+		for i = 0, clock.beats * 16 do
+			local b = i / 16
+			local z, y, pitch, x, yaw = c.point(b)
+			for _, step in { -h, h } do
+				local z1, y1, _, x1 = c.point(b + step)
+				local d = step * c.studsPerBeat
+				assert(math.abs((y1 - y) / d - math.sin(pitch)) < 0.00002, "grade discontinuity")
+				assert(math.abs((x1 - x) / d - math.cos(pitch) * math.sin(yaw)) < 0.00002, "turn discontinuity")
+				assert(math.abs((z1 - z) / d - math.cos(pitch) * math.cos(yaw)) < 0.00002, "track reversed")
+			end
+		end
+	end)
+	test("the lift, weightless lip, dive and pull-out have distinct, replayable cues", function()
+		local clock = Transport("g2")
+		local c = Course(clock)
+		local sample = Motion(clock, c)
+		local lift, lip, plunge, base =
+			sample(clock.time(59)), sample(28.16), sample(clock.time(76)), sample(clock.time(94))
+		assert(lift.climb > 0.8 and lift.tension > 0.8, "no build before drop")
+		assert(lip.crest > 0.8 and lip.roll < lift.roll, "no relief on crest")
+		assert(plunge.dive > 0.95 and plunge.air > lift.air * 3, "wind must grow on the way down")
+		assert(base.load > 0.5 and base.roll > plunge.roll, "no pressure on pull-out")
+		assert(sample(28.56).acceleration > 0 and sample(38.8).acceleration < 0, "tempo response reversed")
+		assert(sample(64.4).acceleration == 0, "key change accelerated the car")
+		for b = -8, clock.beats do
+			local t = clock.time(b)
+			local a, power, replay = sample(t), sample(t, t - 0.18), sample(t)
+			assert(
+				a.lookBeats >= 1 and a.lookBeats <= 4 and a.speed == power.speed and a.beat == power.beat,
+				"lookahead or burst moved a target"
+			)
+			assert(
+				power.burst > 0.99 and a.burst == 0 and sample(t, t - 0.85).burst == 0,
+				"burst envelope did not recover"
+			)
+			for key, value in a do
+				assert(value == replay[key], "sample leaked state: " .. key)
+			end
+			for _, gain in { a.roll, a.air, a.friction, power.air } do
+				assert(gain >= 0 and gain <= 1 and (t > 0 and t < clock.duration or gain == 0), "unbounded motion mix")
+			end
 		end
 	end)
 	test("incoming lights anticipate just the tempo changes by two bars", function()

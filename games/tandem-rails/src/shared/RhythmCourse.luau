@@ -5,11 +5,11 @@ local Transport = require("./RhythmTransport")
 local studsPerBeat = 22
 local resolution = 16
 local phrases: { [string]: { { number } } } = {
-	Dispatch = { { 0, 0, 0 }, { 2, 14, 9 }, { 4, 0, 42 }, { 6, -13, 8 }, { 8, 0, -28 } },
+	Dispatch = { { 0, 0, 0 }, { 1, 0, 0 }, { 2, 7, 7 }, { 4, 0, 42 }, { 6, -7, 8 }, { 8, 0, -28 } },
 	Climb = { { 0, 0, -28 }, { 2, 24, -44 }, { 4, 30, -10 }, { 6, 27, 27 }, { 7, 25, 33 }, { 8, 0, 36 } },
 	Drop = { { 0, 0, 36 }, { 1.5, -42, 29 }, { 3, -44, 10 }, { 5, -37, -30 }, { 6, -26, -44 }, { 8, 0, -32 } },
 	Junction = { { 0, 0, -32 }, { 4, 18, 4 }, { 8, 0, 40 } },
-	Lock = { { 0, 0, 40 }, { 4, -12, 24 }, { 8, 0, -20 } },
+	Lock = { { 0, 0, 40 }, { 4, 0, 13 }, { 8, 0, -20 } },
 	Resume = { { 0, 0, -20 }, { 2, 17, -46 }, { 4, 0, -15 }, { 6, -15, 29 }, { 8, 0, 45 } },
 	Sprint = { { 0, 0, 45 }, { 2, 22, 13 }, { 4, 0, -30 }, { 6, -24, -46 }, { 8, 0, -12 } },
 	Finish = { { 0, 0, -12 }, { 2, 16, 30 }, { 4, 0, 48 }, { 6, -15, 10 }, { 8, 0, 0 } },
@@ -20,15 +20,33 @@ local function smooth(x: number)
 	return u * u * (3 - 2 * u)
 end
 
+-- Equal arc intervals give a direct inverse lookup. Cubic Bézier between
+-- samples with handles at one third of each end tangent (Hermite form).
+local function curve(a: number, b: number, da: number, db: number, u: number): number
+	return a + (b - a) * u * u * (3 - 2 * u) + u * (1 - u) * ((1 - u) * da - u * db)
+end
+
 local function new(clock: Transport.Clock)
 	local sections = if clock.track then clock.track.sections else {}
+	for i, section in sections do
+		local knots = assert(phrases[section.id], "missing course phrase: " .. section.id)
+		local entry, exit = knots[1], knots[#knots]
+		local nextKnots = if sections[i + 1] then phrases[sections[i + 1].id] else nil
+		assert(entry[1] == 0 and exit[1] == 8, "incomplete course phrase: " .. section.id)
+		assert(
+			(i > 1 or (entry[2] == 0 and entry[3] == 0))
+				and exit[2] == (if nextKnots then nextKnots[1][2] else 0)
+				and exit[3] == (if nextKnots then nextKnots[1][3] else 0),
+			"discontinuous course tangent: " .. section.id
+		)
+	end
 	local function tangent(beat: number): (number, number)
 		for i, section in sections do
 			local stop = if sections[i + 1] then sections[i + 1].beat else clock.beats
 			if beat < section.beat or beat >= stop then
 				continue
 			end
-			local knots = assert(phrases[section.id], "missing course phrase: " .. section.id)
+			local knots = phrases[section.id]
 			local at = (beat - section.beat) * 8 / (stop - section.beat)
 			for j = 2, #knots do
 				local a, b = knots[j - 1], knots[j]
@@ -44,9 +62,12 @@ local function new(clock: Transport.Clock)
 	local steps, step = clock.beats * resolution, studsPerBeat / resolution
 	local forward, height, lateral = { [0] = 0 }, { [0] = 0 }, { [0] = 0 }
 	local pitch, yaw = { [0] = 0 }, { [0] = 0 }
+	local dz, dy, dx = { [0] = step }, { [0] = 0 }, { [0] = 0 }
 	for i = 1, steps do
 		pitch[i], yaw[i] = tangent(i / resolution)
 		local grade, heading = (pitch[i - 1] + pitch[i]) / 2, (yaw[i - 1] + yaw[i]) / 2
+		local direction = step * math.cos(pitch[i])
+		dz[i], dy[i], dx[i] = direction * math.cos(yaw[i]), step * math.sin(pitch[i]), direction * math.sin(yaw[i])
 		local horizontal = step * math.cos(grade)
 		forward[i] = forward[i - 1] + horizontal * math.cos(heading)
 		height[i] = height[i - 1] + step * math.sin(grade)
@@ -62,11 +83,18 @@ local function new(clock: Transport.Clock)
 		local at = beat * resolution
 		local i = math.floor(at)
 		local u = at - i
-		return forward[i] + u * (forward[i + 1] - forward[i]),
-			height[i] + u * (height[i + 1] - height[i]),
+		return curve(forward[i], forward[i + 1], dz[i], dz[i + 1], u),
+			curve(height[i], height[i + 1], dy[i], dy[i + 1], u),
 			pitch[i] + u * (pitch[i + 1] - pitch[i]),
-			lateral[i] + u * (lateral[i + 1] - lateral[i]),
+			curve(lateral[i], lateral[i + 1], dx[i], dx[i + 1], u),
 			yaw[i] + u * (yaw[i + 1] - yaw[i])
+	end
+	-- Signed change of heading over a three-beat wheelbase. Use the same
+	-- normalization for banking, steering into turns and flange friction.
+	local function turn(at: number)
+		local _, _, _, _, before = point(at - 1.5)
+		local _, _, _, _, after = point(at + 1.5)
+		return math.clamp((after - before) / math.rad(21), -1, 1)
 	end
 	-- The side lights announce the incoming tempo, even on the slow approach.
 	local function warning(t: number)
@@ -92,6 +120,7 @@ local function new(clock: Transport.Clock)
 			return studsPerBeat / clock.section(t).period
 		end,
 		point = point,
+		turn = turn,
 		warning = warning,
 	}
 end
