@@ -28,6 +28,12 @@ return function(test: (string, () -> ()) -> ())
 					branch.section(resume - 1 / 48000).song == scene and branch.section(resume).id == "Resume",
 					"exit"
 				)
+				assert(not direct.upcoming(50) and not branch.upcoming(branch.time(112) - 0.001), "premature preview")
+				local dest, left = branch.upcoming(branch.time(112))
+				assert(dest == scene and left == 16, "missing approach")
+				local back, remaining = branch.upcoming(resume - 0.1)
+				assert(back == source and remaining == 1, "missing return")
+				assert(not branch.upcoming(51.2) and not branch.upcoming(resume), "stale approach")
 				near(branch.time(128), 51.2)
 				near(branch.time(256), resume)
 				near(branch.duration, finish)

@@ -79,6 +79,7 @@ local function program(song: string, route: string?, seed: number?)
 	end
 	local choice, layout = selectCourse(route, seed)
 	track.layout = layout
+	track.noticeBeats = (junction.insertBeforeBar - junction.lockAtBar) * 4
 	if choice == junction.fallback then
 		append(song, 1, #main.sections)
 	else

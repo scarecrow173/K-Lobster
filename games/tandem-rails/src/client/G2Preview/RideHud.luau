@@ -11,6 +11,7 @@ local label, round, ivory = ui.label, ui.round, ui.ivory
 local v, xy = Vector2.new, UDim2.fromOffset
 local orange, cyan, gold, violet = "ffb558", "72eeff", "ffdb94", "eab4ff"
 local colors = { orange, cyan }
+local routeHint = require(script.Parent.Parent.RhythmRouteHint)
 local grades = require(script.Parent.Parent.RhythmGrades)
 local roles, names = { "Front", "Rear" }, { "方向", "打撃" }
 local events: { [string]: string } = { hold = "保持  ", switch = "切替  ", release = "解除  " }
@@ -308,7 +309,11 @@ return function(
 			indicator.BackgroundTransparency = if stats.layers >= i then 0 else 0.77
 		end
 		local upcoming, left = course.warning(t)
-		if upcoming and left then
+		local destination = routeHint(clock, t)
+		if destination then
+			bar.Text = destination
+			bar.TextColor3 = Color3.fromHex(gold)
+		elseif upcoming and left then
 			bar.Text = string.format("%s   あと %d 拍", approaches[upcoming] or "変速", math.ceil(left))
 			bar.TextColor3 = Color3.fromHex(gold)
 		else

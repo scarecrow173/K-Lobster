@@ -2,6 +2,7 @@
 -- The flat chart owns the entire play surface. Trial timing, audio and input stay with RhythmTrial.
 local storage = game:GetService("ReplicatedStorage")
 local R = require(storage.Shared.Rhythm)
+local routeHint = require(script.Parent.RhythmRouteHint)
 local grades = require(script.Parent.RhythmGrades)
 local Chart = require(storage.Shared.RhythmChart)
 type Round = typeof(Chart.run("G-2", R))
@@ -53,7 +54,7 @@ return function(
 			"P1 %s   /   P2 %s      GOLD = LINK      %s      Backspace = EXIT",
 			controllers.Front,
 			controllers.Rear,
-			clock.section(t).title or "PRACTICE"
+			routeHint(clock, t) or clock.section(t).title or "PRACTICE"
 		)
 	end
 	local caption = label(0.5, 0.94, 0.9, 0.034, footer(0), white)

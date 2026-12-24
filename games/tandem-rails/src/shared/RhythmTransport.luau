@@ -2,7 +2,7 @@
 -- One immutable mapping per run. Song time excludes the count-in. Beats are zero-based.
 local program = require("./RhythmProgram")
 local R = require("./Rhythm")
-type Section = {
+export type Section = {
 	beat: number,
 	seconds: number,
 	period: number,
@@ -40,6 +40,19 @@ local function new(song: string?, route: string?, seed: number?)
 		local s = section(t)
 		return s.beat + (t - s.seconds) / s.period
 	end
+	local function upcoming(t: number): (string?, number?)
+		if track and #track.legs > 1 then
+			local beat = at(t)
+			for i = 2, #track.legs do
+				local leg = track.legs[i]
+				local left = leg.beat - beat
+				if left > 0 and left <= track.noticeBeats then
+					return leg.song, math.ceil(left)
+				end
+			end
+		end
+		return nil, nil
+	end
 	local function sourceBar(bar: number): (string?, number)
 		local beat = (bar - 1) * 4
 		if track then
@@ -75,6 +88,7 @@ local function new(song: string?, route: string?, seed: number?)
 		song = song,
 		track = track,
 		sourceBar = sourceBar,
+		upcoming = upcoming,
 		beats = beats,
 		duration = time(beats),
 		section = section,
