@@ -1,4 +1,5 @@
 --!strict
+local players = game:GetService("Players")
 local storage = game:GetService("ReplicatedStorage")
 local input = game:GetService("UserInputService")
 local guiService = game:GetService("GuiService")
@@ -10,6 +11,8 @@ local Bus = require(storage.ActionBus)
 
 local Session = require(storage.Shared.RhythmSession)
 local Journal = require(storage.ActionBus.InputJournal)
+
+local FlatView = require(script.Parent.RhythmFlatView)
 
 return function(mode: string, trial: any, port: any)
 	local hit
@@ -32,68 +35,9 @@ return function(mode: string, trial: any, port: any)
 	end
 	gui.DisplayOrder = 100
 	gui.Name = "RhythmTrial"
-	gui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
-	local function label(x: number, y: number, w: number, h: number, txt: string, color: Color3)
-		local v = Instance.new("TextLabel")
-		v.AnchorPoint = Vector2.new(0.5, 0.5)
-		v.Position = UDim2.fromScale(x, y)
-		v.Size = UDim2.fromScale(w, h)
-		v.BackgroundColor3 = Color3.fromRGB(12, 19, 35)
-		v.BorderSizePixel = 0
-		v.TextColor3 = color
-		v.TextScaled = true
-		v.Font = Enum.Font.Code
-		v.Text = txt
-		v.Parent = gui
-		return v
-	end
-	local white = Color3.new(1, 1, 1)
-	local colors = { Color3.fromRGB(72, 231, 221), Color3.fromRGB(255, 173, 84) }
-	label(0.5, 0.5, 1, 1, "", white)
-	local status = label(0.5, 0.09, 0.91, 0.06, mode .. " / LOADING", white)
-	local feedback = {}
-	for i = 1, 2 do
-		feedback[i] = label(0.5, 0.16 + i * 0.29, 0.6, 0.044, "P" .. i, colors[i])
-	end
+	gui.Parent = players.LocalPlayer:WaitForChild("PlayerGui")
 	local strike = if input:GetStringForKeyCode(Enum.KeyCode.ButtonA) == "ButtonCross" then "×" else "A"
-	local controls = if mode == "G-2"
-		then strike .. " = HIT    L/R = " .. strike .. " + D-pad    + HOLD    < > SWITCH    ^ RELEASE"
-		else strike .. " = HIT     |     Play your lane and answer your partner"
-	label(0.5, 0.88, 0.9, 0.045, controls, white)
-	label(
-		0.5,
-		0.94,
-		0.9,
-		0.034,
-		string.format(
-			"P1 %s   /   P2 %s      GOLD = LINK      150 BPM      Backspace = EXIT",
-			trial.controllers.Front,
-			trial.controllers.Rear
-		),
-		white
-	)
-	local icons = { x = strike, L = "L", R = "R", l = "L+", r = "R+", d = strike .. "+", u = "^" }
-	local views = {}
-	local tails = {}
-	for i, n in round.notes do
-		if n.finish then
-			local tail = label(0, 0.07 + n.side * 0.29, (n.finish - n.slot) * 0.092, 0.009, "", white)
-			tail.BackgroundColor3 = colors[n.side]
-			tail.Visible = false
-			tail.ZIndex = 1
-			tails[i] = tail
-		end
-		local v = label(0, 0.07 + n.side * 0.29, 0.046, 0.07, icons[n.key] or n.key, colors[n.side])
-		v.ZIndex = 2
-		v.Visible = false
-		if n.link then
-			v.BackgroundColor3 = Color3.fromRGB(97, 71, 21)
-		end
-		views[i] = v
-	end
-	local line = label(0.2, 0.5, 0.003, 0.47, "", white)
-	line.BackgroundColor3 = white
-	line.Visible = not port.readyPad
+	local view = FlatView(gui, mode, trial.controllers, round, strike, port.readyPad ~= nil)
 	local offsets = { workspace:GetAttribute("RhythmPad1Ms") or 0, workspace:GetAttribute("RhythmPad2Ms") or 0 }
 	local display = workspace:GetAttribute("RhythmDisplayMs") or 0
 	if not game:IsLoaded() then
@@ -129,19 +73,7 @@ return function(mode: string, trial: any, port: any)
 		ready.subscribe("Ready", function(down: boolean)
 			confirmed = not down
 		end)
-		local prompt =
-			label(0.5, 0.445, 0.85, 0.086, "[ " .. strike .. " ]  準備できたらスタート", colors[side])
-		local hint = label(0.5, 0.56, 0.85, 0.043, "8拍のカウント後、白い線に合わせて演奏", white)
-		status.Text = mode .. "     /     150 BPM     /     56 BARS"
-		local upper = feedback[1].Position
-		feedback[1].Position = UDim2.fromScale(0.5, 0.26)
-		for i, role in { "Front", "Rear" } do
-			local who = if i == side
-				then "YOU"
-				elseif trial.controllers[role] == "agent" then "AI"
-				else trial.controllers[role]
-			feedback[i].Text = (if i == 1 then "上段    P1    " else "下段    P2    ") .. who
-		end
+		local dismiss = view.ready(side)
 		bindPad(function(player, control, down)
 			if player == side and control == "A" then
 				ready.dispatch("human", "Ready", down)
@@ -158,10 +90,7 @@ return function(mode: string, trial: any, port: any)
 			connection:Disconnect()
 		end
 		table.clear(connections)
-		prompt:Destroy()
-		hint:Destroy()
-		feedback[1].Position = upper
-		line.Visible = true
+		dismiss()
 		port.readyPad = nil
 	end
 	audio.start()
@@ -184,8 +113,7 @@ return function(mode: string, trial: any, port: any)
 		cue("beat", count * R.beat, nil)
 	end
 	hit = function(side, action, note, link)
-		feedback[side].Text =
-			string.format("P%d  %s  %+.0f ms  %s", side, note.result or "", note.delta or 0, link or "")
+		view.hit(side, note, link)
 		local eighth = R.beat / 2
 		local at = (note.slot + 1) * eighth
 		cue(if side == 1 then "left" else "right", at, eighth)
@@ -234,37 +162,7 @@ return function(mode: string, trial: any, port: any)
 			beat += 1
 		end
 		session.step(t, offsets)
-		local visual = t + display / 1000
-		for i, n in round.notes do
-			local x = R.position(n.slot, visual)
-			local tail = tails[i]
-			if tail and n.finish then
-				local stop = R.position(n.finish, visual)
-				local start = math.max(0.2, x)
-				tail.Visible = start < 1 and stop > start and n.result ~= "MISS"
-				if tail.Visible then
-					tail.Position = UDim2.fromScale((start + stop) / 2, 0.07 + n.side * 0.29)
-					tail.Size = UDim2.fromScale(stop - start, 0.009)
-				end
-			end
-			local v = views[i]
-			v.Visible = R.visible(x) and (not n.result or n.result == "MISS")
-			if v.Visible then
-				v.Position = UDim2.fromScale(x, 0.07 + n.side * 0.29)
-				if n.result == "MISS" then
-					v.TextColor3 = Color3.fromRGB(255, 70, 70)
-				end
-			end
-		end
-		status.Text = string.format(
-			"%s    BAR %02d / 56    %d pts    LINK %d    ENERGY %d    DROP %d",
-			mode,
-			math.clamp(math.floor(t / R.bar) + 1, 0, 56),
-			round.stats.points,
-			round.stats.links,
-			round.stats.gauge,
-			dropped
-		)
+		view.draw(t, t + display / 1000, dropped)
 		run.RenderStepped:Wait()
 	end
 	for _, connection in connections do
@@ -282,25 +180,7 @@ return function(mode: string, trial: any, port: any)
 		port.error = "cancelled"
 	end
 	if port.result then
-		local result = port.result
-		status.Text = string.format(
-			"%s   %d / %d pts   LINK %d   BURST %d   DROP %d",
-			mode,
-			result.score,
-			result.maxScore,
-			result.links,
-			result.burst,
-			result.dropped
-		)
-		for i, role in roles do
-			feedback[i].Text = string.format(
-				"P%d   PERFECT %d   MISS %d   HIT %.1f%%",
-				i,
-				result[role .. "Perfect"],
-				result[role .. "Miss"],
-				result[role .. "Accuracy"] * 100
-			)
-		end
+		view.finish(port.result)
 		task.wait(3)
 	end
 end
