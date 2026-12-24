@@ -10,10 +10,12 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 import wave
 from pathlib import Path
 
 import mido
+import numpy as np
 sys.dont_write_bytecode = True
 import verify
 
@@ -32,7 +34,35 @@ def clip(path, impact=0):
     return dict(asset="rbxasset://sounds/k-lobster-greybox/" + name, duration=duration, impact=impact)
 
 
-def track(key, data, switches):
+def studio_stems(key, data, directory):
+    """Keep independent players while matching the stereo image of the approved mix."""
+    frames = data["frames"]
+    stems = {}
+    total = np.zeros((frames, 2), dtype=np.int32)
+    for layer in verify.DATA["layers"]:
+        name = layer["id"]
+        mono = verify.pcm(data["stems"][name], frames, 1)
+        path = directory / f"{key}-{name}.wav"
+        with wave.open(str(path), "wb") as out:
+            out.setnchannels(2)
+            out.setsampwidth(2)
+            out.setframerate(verify.RATE)
+            for offset in range(0, frames, verify.RATE):
+                stereo = np.rint(mono[offset:offset + verify.RATE] * layer["gainLR"])
+                if not (stereo.min() >= -32768 and stereo.max() <= 32767):
+                    raise ValueError(f"Clipping in {key}/{name} at frame {offset}")
+                out.writeframesraw(stereo.astype("<i2").tobytes())
+        total += verify.pcm(path, frames, 2)
+        stems[name] = clip(path)
+    # Three independently rounded layers plus rounding of the preview itself.
+    error = int(np.abs(total - verify.pcm(data["mix"], frames, 2)).max())
+    if error > 2:
+        raise ValueError(f"{key}: stereo stems differ from preview by {error} PCM units")
+    print(f"{key}: stereo reconstruction max error {error} PCM units")
+    return stems
+
+
+def track(key, data, switches, directory):
     mid = mido.MidiFile(ROOT / data["midi"])
     sections = []
     ticks = 0
@@ -48,7 +78,7 @@ def track(key, data, switches):
                                  period=tempo / 1_000_000, key=signature, id=event.text))
     assert ticks % mid.ticks_per_beat == 0
     return dict(title=data["title"], beats=ticks // mid.ticks_per_beat, sections=sections,
-                stems={name: clip(ROOT / stem) for name, stem in data["stems"].items()},
+                stems=studio_stems(key, data, directory),
                 **switches.get(key, {}))
 
 
@@ -60,7 +90,7 @@ def luau(obj):
     return json.dumps(obj, ensure_ascii=False)
 
 
-def main():
+def main(directory):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--studio", type=Path, help="Live RobloxStudioBeta.exe path for local preview")
     parser.add_argument("--write", action="store_true", help="Update the checked-in catalogue")
@@ -77,7 +107,7 @@ def main():
             row["grid"] = 1 if spec["policy"] == "beat" else 4
             row["minLeadBeats"] = spec.get("minLeadBeats", 0)
         effects[name] = row
-    tracks = {key: track(key, data, fx["tracks"]) for key, data in verify.DATA["tracks"].items()}
+    tracks = {key: track(key, data, fx["tracks"], directory) for key, data in verify.DATA["tracks"].items()}
     for switches in fx["tracks"].values():
         for kind in ("tapA", "tapB", "cooperation"):
             assert switches[kind] in effects
@@ -109,4 +139,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    with tempfile.TemporaryDirectory() as temp:
+        main(Path(temp))

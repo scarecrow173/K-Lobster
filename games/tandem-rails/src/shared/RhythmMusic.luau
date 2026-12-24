@@ -17,17 +17,17 @@ return {
 			},
 			["stems"] = {
 				["core"] = {
-					["asset"] = "rbxasset://sounds/k-lobster-greybox/21655dbedc6ead5e.wav",
+					["asset"] = "rbxasset://sounds/k-lobster-greybox/23aeeee7fd2fadad.wav",
 					["duration"] = 89.6,
 					["impact"] = 0,
 				},
 				["body"] = {
-					["asset"] = "rbxasset://sounds/k-lobster-greybox/3588cd675cda5b70.wav",
+					["asset"] = "rbxasset://sounds/k-lobster-greybox/1181adc5ee2aab76.wav",
 					["duration"] = 89.6,
 					["impact"] = 0,
 				},
 				["spark"] = {
-					["asset"] = "rbxasset://sounds/k-lobster-greybox/ade46ca56154705d.wav",
+					["asset"] = "rbxasset://sounds/k-lobster-greybox/5c4877ad49d87daa.wav",
 					["duration"] = 89.6,
 					["impact"] = 0,
 				},
@@ -52,17 +52,17 @@ return {
 			},
 			["stems"] = {
 				["core"] = {
-					["asset"] = "rbxasset://sounds/k-lobster-greybox/a9466b0bc01e2d2c.wav",
+					["asset"] = "rbxasset://sounds/k-lobster-greybox/715502b6d447e95e.wav",
 					["duration"] = 89.6,
 					["impact"] = 0,
 				},
 				["body"] = {
-					["asset"] = "rbxasset://sounds/k-lobster-greybox/ad7cf573768a92ea.wav",
+					["asset"] = "rbxasset://sounds/k-lobster-greybox/662229621c428726.wav",
 					["duration"] = 89.6,
 					["impact"] = 0,
 				},
 				["spark"] = {
-					["asset"] = "rbxasset://sounds/k-lobster-greybox/6ad71ef75d62b94a.wav",
+					["asset"] = "rbxasset://sounds/k-lobster-greybox/72901e79dc2d864b.wav",
 					["duration"] = 89.6,
 					["impact"] = 0,
 				},
@@ -87,17 +87,17 @@ return {
 			},
 			["stems"] = {
 				["core"] = {
-					["asset"] = "rbxasset://sounds/k-lobster-greybox/bb97e34284a70b4c.wav",
+					["asset"] = "rbxasset://sounds/k-lobster-greybox/4af94bade6d08c59.wav",
 					["duration"] = 89.6,
 					["impact"] = 0,
 				},
 				["body"] = {
-					["asset"] = "rbxasset://sounds/k-lobster-greybox/e93f85e7e173037e.wav",
+					["asset"] = "rbxasset://sounds/k-lobster-greybox/fa023129b6ba027c.wav",
 					["duration"] = 89.6,
 					["impact"] = 0,
 				},
 				["spark"] = {
-					["asset"] = "rbxasset://sounds/k-lobster-greybox/6a82b1a4183bd084.wav",
+					["asset"] = "rbxasset://sounds/k-lobster-greybox/1456b5a8c3b250d3.wav",
 					["duration"] = 89.6,
 					["impact"] = 0,
 				},
@@ -119,17 +119,17 @@ return {
 			},
 			["stems"] = {
 				["core"] = {
-					["asset"] = "rbxasset://sounds/k-lobster-greybox/1e9303d5b395e5c9.wav",
+					["asset"] = "rbxasset://sounds/k-lobster-greybox/fb44437e5d3c255e.wav",
 					["duration"] = 44.8,
 					["impact"] = 0,
 				},
 				["body"] = {
-					["asset"] = "rbxasset://sounds/k-lobster-greybox/2a48268d525e5c64.wav",
+					["asset"] = "rbxasset://sounds/k-lobster-greybox/1d5eac25e0968815.wav",
 					["duration"] = 44.8,
 					["impact"] = 0,
 				},
 				["spark"] = {
-					["asset"] = "rbxasset://sounds/k-lobster-greybox/017d3d7a04679a1e.wav",
+					["asset"] = "rbxasset://sounds/k-lobster-greybox/55e9e0d10b83cdbb.wav",
 					["duration"] = 44.8,
 					["impact"] = 0,
 				},
@@ -146,17 +146,17 @@ return {
 			},
 			["stems"] = {
 				["core"] = {
-					["asset"] = "rbxasset://sounds/k-lobster-greybox/f565582d7169d065.wav",
+					["asset"] = "rbxasset://sounds/k-lobster-greybox/16ba4f0f06a25717.wav",
 					["duration"] = 56.32,
 					["impact"] = 0,
 				},
 				["body"] = {
-					["asset"] = "rbxasset://sounds/k-lobster-greybox/c2df6d863bfc7e74.wav",
+					["asset"] = "rbxasset://sounds/k-lobster-greybox/aca030c447e7696b.wav",
 					["duration"] = 56.32,
 					["impact"] = 0,
 				},
 				["spark"] = {
-					["asset"] = "rbxasset://sounds/k-lobster-greybox/d290b4587fbf22c3.wav",
+					["asset"] = "rbxasset://sounds/k-lobster-greybox/39f73547fb66f26c.wav",
 					["duration"] = 56.32,
 					["impact"] = 0,
 				},
