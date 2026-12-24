@@ -2,6 +2,32 @@
 local Chart = require("../src/shared/RhythmChart")
 local R = require("../src/shared/Rhythm")
 return function(test: (string, () -> ()) -> ())
+	test("authored lanes reject impossible inputs before running", function()
+		for _, row in
+			{
+				{ "u.......", "........" },
+				{ "l...x.u.", "........" },
+				{ "l.<...u.", "........" },
+				{ "........", "L......." },
+				{ "l.......", "........" },
+				{ "x", "........" },
+				{ "........", "........", "sync" },
+			}
+		do
+			assert(not pcall(Chart.validateRow, "G-2", row[1], row[2], row[3]))
+		end
+	end)
+	test("Paws uses all five cooperative patterns with a free branch boundary", function()
+		local found = {}
+		local notes = Chart.make("G-2", "g2")
+		for _, n in notes do
+			if n.link then
+				found[n.link] = true
+			end
+			assert(n.slot ~= 255 and (not n.finish or n.slot >= 256 or n.finish < 256))
+		end
+		assert(found.sync and found.overlap and found.burst and found.interlock and found.relay)
+	end)
 	for _, mode in { "G-1", "G-2" } do
 		test(mode .. " complete chart awards each link once", function()
 			local r = Chart.run(mode, R)

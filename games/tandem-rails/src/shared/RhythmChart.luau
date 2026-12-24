@@ -1,6 +1,7 @@
 --!strict
 -- Eight slots per bar. d/u = held button edges, l/r = direction change.
 local transport = require("./RhythmTransport")
+local paws = require("./RhythmPaws")
 local Chart = {}
 export type Note = {
 	slot: number,
@@ -45,11 +46,56 @@ local function pattern(mode: string, bar: number): (string, string, string?)
 	return "x.x.x.x.", ".x.x.x.x", "interlock"
 end
 
-function Chart.make(mode: string): { Note }
+-- Fail at the authoring boundary, before a malformed hold can reach either renderer.
+function Chart.validateRow(mode: string, a: string, b: string, kind: string?)
+	assert(
+		not kind or kind == "overlap" or kind == "interlock" or kind == "sync" or kind == "relay" or kind == "burst",
+		"unknown cooperation"
+	)
+	for side, line in { a, b } do
+		assert(#line == 8, "expected eight slots per hand")
+		local held = ""
+		for i = 1, 8 do
+			local k = line:sub(i, i)
+			if k == "." then
+				continue
+			end
+			local steer = mode == "G-2" and side == 1
+			if k == "u" then
+				assert(held ~= "", "release without hold")
+				held = ""
+			elseif k == "<" or k == ">" then
+				assert(steer and held == (if k == "<" then "r" else "l"), "switch requires opposite held direction")
+				held = if k == "<" then "l" else "r"
+			else
+				assert(held == "", "tap inside a hold")
+				if k == "d" then
+					held = k
+				elseif k == "l" or k == "r" then
+					assert(steer, "wrong seat")
+					held = k
+				else
+					assert(k == "x" or (steer and (k == "L" or k == "R")), "invalid key for seat")
+				end
+			end
+		end
+		assert(held == "", "missing release")
+		if kind == "sync" or kind == "burst" then
+			assert(line:sub(7, 7) ~= ".", "missing paired action")
+		end
+	end
+end
+
+function Chart.make(mode: string, song: string?): { Note }
 	assert(mode == "G-1" or mode == "G-2", "unknown chart")
 	local notes: { Note } = {}
 	for bar = 1, 56 do
 		local a, b, kind = pattern(mode, bar)
+		if mode == "G-2" and song == "g2" then
+			local row = paws[bar]
+			a, b, kind = row[1], row[2], row[3]
+		end
+		Chart.validateRow(mode, a, b, kind)
 		for i = 1, 8 do
 			for side, line in { a, b } do
 				local key = line:sub(i, i)
@@ -86,7 +132,7 @@ end
 function Chart.run(mode: string, rules: any, song: string?)
 	local clock = transport(song)
 	assert(clock.beats == 56 * 4, "expected a main track")
-	local notes = Chart.make(mode)
+	local notes = Chart.make(mode, song)
 	local holds: { [number]: Note } = {}
 	local groups: { [number]: { Note } } = {}
 	for _, n in notes do
