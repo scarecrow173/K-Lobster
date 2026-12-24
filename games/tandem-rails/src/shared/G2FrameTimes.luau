@@ -25,11 +25,20 @@ return function(transport: Transport.Clock?)
 	local climb: { number } = {}
 	local drop: { number } = {}
 	local burst: { number } = {}
+	local detour: { number } = {}
+	local rejoin: { number } = {}
+	local insert = if clock.track then clock.track.legs[2] else nil
+	local resume = if insert then clock.track.legs[3].beat else nil
 	local count, since = 0, -math.huge
 	local first, last = clock.time(128), clock.time(132)
 	local function record(t: number, dt: number, awards: number)
 		if t >= 0 and t < clock.duration then
 			table.insert(song, dt)
+			if insert and t >= insert.seconds and t < insert.finish then
+				table.insert(detour, dt)
+			elseif insert and resume and t >= insert.finish and t < clock.time(resume + 4) then
+				table.insert(rejoin, dt)
+			end
 			local id = clock.section(t).id
 			if id == "Climb" then
 				table.insert(climb, dt)
@@ -57,6 +66,8 @@ return function(transport: Transport.Clock?)
 				drop = summary(drop),
 				bar33 = summary(section),
 				burst = summary(burst),
+				detour = summary(detour),
+				rejoin = summary(rejoin),
 			}
 		end,
 	}
