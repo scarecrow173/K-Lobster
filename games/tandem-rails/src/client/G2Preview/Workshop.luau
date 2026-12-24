@@ -130,7 +130,12 @@ return function(parent: Instance, origin: CFrame)
 		recoil = delta
 		cat:PivotTo(rest * recoil)
 	end
+	local still = false
 	local function draw(ride: Path.Ride, at: (number) -> CFrame, reduced: boolean)
+		if reduced and still then
+			return
+		end
+		still = reduced
 		local grade = if reduced then 0 else ride.pitch
 		local height = if reduced then 65 else math.max(0, ride.height + 76)
 		local heading = if reduced then 0 else ride.yaw
@@ -144,6 +149,15 @@ return function(parent: Instance, origin: CFrame)
 		rest = distant * cf(97, 12 - height * 0.19, -235)
 		perch:PivotTo(cf(rest.Position) * cf(0, -100, -15))
 		cat:PivotTo(rest * recoil)
+		if reduced then
+			-- Keep the shelves off the moving track, including when the player
+			-- changes the motion preference halfway through a turn.
+			for i, deck in shelves do
+				local side = if i % 2 == 0 then -1 else 1
+				deck:PivotTo(origin * cf(side * 63, -25, -28 - i * 24))
+			end
+			return
+		end
 		local beat = ride.beat
 		local start = math.floor((beat + 2) / 2)
 		for n = start, start + #shelves - 1 do

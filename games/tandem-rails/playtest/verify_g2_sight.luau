@@ -1,0 +1,87 @@
+--!strict
+-- Studio Play / Client. Exercise the actual rail and workshop geometry outside
+-- the play area. Query flags are enabled only on this disposable scene.
+local run = game:GetService("RunService")
+assert(run:IsStudio() and run:IsClient(), "Use Studio Play / Client")
+local preview = game:GetService("Players").LocalPlayer.PlayerScripts.TandemRailsClient.G2Preview
+local shared = game:GetService("ReplicatedStorage").Shared
+local clock = require(shared.RhythmTransport)("g2")
+local horizon = require(shared.Rhythm).horizon
+local signs = require(preview.RailSigns)
+local chase = require(preview.Chase)
+local base = CFrame.new(0, 2600, 0)
+local scene = Instance.new("Folder")
+scene.Name = "SightlineTest"
+scene.Parent = workspace
+
+local function check()
+	local rail = require(preview.Rails)(scene, base, require(shared.RhythmChart).make("G-2", "g2"), clock)
+	local draw = require(preview.Workshop)(scene, base)
+	local filter = RaycastParams.new()
+	filter.FilterType = Enum.RaycastFilterType.Include
+	filter.FilterDescendantsInstances = { scene }
+	local wind = {}
+	local shelf = scene:FindFirstChild("PassingToys")
+	assert(shelf and shelf:IsA("Model"), "missing passing scenery")
+	for _, part in scene:GetDescendants() do
+		if part:IsA("BasePart") and not part:IsDescendantOf(scene.Cues) then
+			if part.Name == "Rush" then
+				table.insert(wind, part)
+			else
+				part.CanQuery = true
+			end
+		end
+	end
+
+	local rays, dives = 0, 0
+	local function sample(beat: number, reduced: boolean)
+		local t = clock.time(beat)
+		rail.draw(t, rail.course.distance(t), reduced)
+		draw(rail.ride, rail.at, reduced)
+		local eye = chase(base, rail.ride, 1.7, reduced).Position
+		for i = 0, math.ceil(horizon * 2) do
+			local plane = rail.at(math.min(i / 2, horizon))
+			for _, x in { -signs.outer, 0, signs.outer } do
+				local target = plane * Vector3.new(x, 0.93, 0)
+				local hit = workspace:Raycast(eye, target - eye, filter)
+				if hit then
+					error(
+						("Beat %.1f lane %.2f offset %.1f hidden by %s"):format(
+							beat,
+							x,
+							i / 2,
+							hit.Instance:GetFullName()
+						)
+					)
+				end
+				rays += 1
+			end
+		end
+		for _, part in wind do
+			if part.Transparency < 1 then
+				assert(not reduced and rail.ride.pitch < 0, "speed streaks outside a descent")
+				if clock.section(t).id == "Drop" then
+					dives += 1
+				end
+				break
+			end
+		end
+	end
+	for slot = 0, clock.beats * 2 do
+		sample(slot / 2, false)
+	end
+	assert(dives > 0, "missing drop streaks")
+	sample(76, false)
+	sample(76, true)
+	local still = shelf:GetPivot()
+	for beat = 0, clock.beats, 2 do
+		sample(beat, true)
+		assert(shelf:GetPivot() == still, "passing scenery moved under reduced motion")
+	end
+	rail.close()
+	return { rays = rays, dropSamplesWithWind = dives }
+end
+local ok, result = pcall(check)
+scene:Destroy()
+assert(ok, tostring(result))
+return game:GetService("HttpService"):JSONEncode(result)
