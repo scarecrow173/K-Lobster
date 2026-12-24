@@ -24,6 +24,46 @@ return function(test: (string, () -> ()) -> ())
 		assert(not host.previewing() and host.invoke("start", "a", trial), "back to a real trial")
 		assert(not host.previewing() and not host.preview() and not host.dispatch("PreviewG2", true), "no override")
 	end)
+	test("G-2 routes manual, armed and replay trials through the requested view before starting a clock", function()
+		local port: any
+		local host = Host(function()
+			return true
+		end, function(_, current)
+			port = current
+		end)
+		assert(host.menu("G-2", "human") and port.presentation == "2d" and not port.readyPad, "original menu")
+		port.active = false
+		assert(
+			host.menu("G-2", "human", "3d", false) and port.readyPad == 1 and port.controllers.Rear == "cpu",
+			"one pad"
+		)
+		assert(not host.dispatch("StopRhythm", true), "external input cannot stop a player")
+		host.stop()
+		assert(port.cancel, "a local back action must also cancel loading")
+		port.active = false
+		assert(host.menu("G-2", "human", "3d", true) and port.controllers.Rear == "human", "two pads")
+		port.active = false
+		assert(
+			host.menu("G-2", "agent", "3d", false) and not port.readyPad and port.controllers.Rear == "external",
+			"both external"
+		)
+		port.active = false
+		local trial: any = { variant = "G-2", controllers = { Front = "human", Rear = "agent" } }
+		assert(
+			host.invoke("arm", "duet", trial) and port.presentation == "3d" and port.readyPad == 1,
+			"G-2 defaults to rails"
+		)
+		port.active = false
+		trial.controllers = { Front = "recorded", Rear = "recorded" }
+		trial.presentation = "2d"
+		assert(host.invoke("start", "replay", trial) and port.presentation == "2d", "explicit replay view")
+		port.active = false
+		trial.presentation = "unknown"
+		assert(not host.invoke("start", "bad", trial), "unknown presentation")
+		trial.presentation = "3d"
+		trial.variant = "G-1"
+		assert(not host.invoke("start", "other", trial) and not host.active(), "G-1 remains flat")
+	end)
 	test("rhythm accepts the jump-bound cross button but respects menus and other processed keys", function()
 		local side, button = padControl("Gamepad1", "ButtonA", true, false)
 		assert(side == 1 and button == "A", "DualShock cross was consumed by jumpAction")

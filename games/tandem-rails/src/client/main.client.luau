@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local StarterGui = game:GetService("StarterGui")
+local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
 local ActionBus = require(ReplicatedStorage.ActionBus)
@@ -64,6 +65,7 @@ table.sort(actionNames)
 
 -- Composition controls are local to Studio. Do not offer them as game moves.
 if RunService:IsStudio() then
+	schema.StartG2Ride = "button"
 	schema.PreviewG2 = "button"
 	schema.StopRhythm = "button"
 end
@@ -167,19 +169,26 @@ warningSound.Parent = SoundService
 local rhythm = require(script.Parent.RhythmHost)(function()
 	return RunService:IsStudio() and snapshot.status == "Choosing"
 end, function(trial, port)
+	local selected = GuiService.SelectedObject
+	if selected and selected:IsDescendantOf(hud.gui) then
+		GuiService.SelectedObject = nil
+	end
 	hud.gui.Enabled = false
 	task.spawn(function()
 		local ok, err = pcall(function()
 			if port.preview then
 				require(script.Parent.G2Preview)(port, world.folder, camera, dispatchAction)
 			else
-				require(script.Parent.RhythmTrial)(trial.variant, trial, port)
+				require(script.Parent.RhythmTrial)(trial, port, world.folder, camera, dispatchAction)
 			end
 		end)
 		if port.close then
 			port.close()
 		end
 		hud.gui.Enabled = true
+		if selected and selected:IsDescendantOf(hud.gui) and selected.Visible then
+			GuiService.SelectedObject = selected
+		end
 		port.active = false
 		if not ok then
 			port.error = tostring(err)
@@ -196,12 +205,16 @@ for name in schema do
 			rhythm.preview()
 			return
 		elseif name == "StopRhythm" then
-			if rhythm.previewing() then
-				rhythm.dispatch(name, value)
+			if source == "human" then
+				rhythm.stop()
 			end
 			return
 		end
 		if rhythm.active() then
+			return
+		end
+		if name == "StartG2Ride" then
+			rhythm.menu("G-2", source, "3d", UserInputService:GetGamepadConnected(Enum.UserInputType.Gamepad2))
 			return
 		end
 		if name == "StartG1" or name == "StartG2" then
@@ -256,7 +269,10 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		if input.KeyCode == Enum.KeyCode.Eight and not rhythm.active() then
 			dispatchAction("PreviewG2")
 			return
-		elseif input.KeyCode == Enum.KeyCode.Backspace and rhythm.previewing() then
+		elseif input.KeyCode == Enum.KeyCode.Nine and not rhythm.active() then
+			dispatchAction("StartG2Ride")
+			return
+		elseif input.KeyCode == Enum.KeyCode.Backspace and rhythm.active() then
 			dispatchAction("StopRhythm")
 			return
 		end
@@ -414,8 +430,8 @@ Network.Snapshot.On(function(...)
 	snapshot.lives = lives
 	snapshot.coins = coins
 	snapshot.status = status
-	if status ~= "Choosing" and rhythm.previewing() then
-		rhythm.dispatch("StopRhythm", true)
+	if status ~= "Choosing" and rhythm.active() then
+		rhythm.stop()
 	end
 	snapshot.role = role
 	snapshot.solo = solo
@@ -545,7 +561,11 @@ local bridge, cleanupBridge = StudioAdapter.expose({
 			return false
 		end
 		if
-			not rhythm.active() or (value == false and (name == "StartG1" or name == "StartG2" or name == "PreviewG2"))
+			not rhythm.active()
+			or (
+				value == false
+				and (name == "StartG1" or name == "StartG2" or name == "StartG2Ride" or name == "PreviewG2")
+			)
 		then
 			return bus.dispatch(source, name, value)
 		end

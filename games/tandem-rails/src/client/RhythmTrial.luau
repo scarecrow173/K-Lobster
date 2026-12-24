@@ -14,7 +14,7 @@ local Journal = require(storage.ActionBus.InputJournal)
 
 local FlatView = require(script.Parent.RhythmFlatView)
 
-return function(mode: string, trial: any, port: any)
+return function(trial: any, port: any, course: Folder, camera: Camera, dispatchAction: (string) -> ())
 	local hit
 	local session = Session(Bus, Journal, trial, function(...)
 		hit(...)
@@ -37,14 +37,30 @@ return function(mode: string, trial: any, port: any)
 	gui.Name = "RhythmTrial"
 	gui.Parent = players.LocalPlayer:WaitForChild("PlayerGui")
 	local strike = if input:GetStringForKeyCode(Enum.KeyCode.ButtonA) == "ButtonCross" then "×" else "A"
-	local view = FlatView(gui, mode, trial.controllers, round, strike, port.readyPad ~= nil)
+	local view
+	if port.presentation == "3d" then
+		local Ride = require(script.Parent.G2Preview.Ride)
+		view = Ride(gui, trial.controllers, round, strike, port, course, camera, dispatchAction)
+	else
+		view = FlatView(gui, trial.variant, trial.controllers, round, strike, port.readyPad ~= nil)
+	end
 	local offsets = { workspace:GetAttribute("RhythmPad1Ms") or 0, workspace:GetAttribute("RhythmPad2Ms") or 0 }
 	local display = workspace:GetAttribute("RhythmDisplayMs") or 0
-	if not game:IsLoaded() then
-		game.Loaded:Wait()
+	repeat
+		run.RenderStepped:Wait()
+	until game:IsLoaded() or port.cancel
+	if port.cancel then
+		port.error = "cancelled"
+		return
 	end
-	run.RenderStepped:Wait()
 	audio = Audio.prepare(Audio.probe)
+	if port.presentation == "3d" then
+		view.loaded()
+	end
+	if port.cancel then
+		port.error = "cancelled"
+		return
+	end
 	local roles = { "Front", "Rear" }
 	local function bindPad(dispatch: (number, string, boolean) -> ())
 		local function route(event: InputObject, down: boolean, processed: boolean)
@@ -57,9 +73,6 @@ return function(mode: string, trial: any, port: any)
 			end
 		end
 		connections[1] = input.InputBegan:Connect(function(event, processed)
-			if event.KeyCode == Enum.KeyCode.Backspace and not processed then
-				port.cancel = true
-			end
 			route(event, true, processed)
 		end)
 		connections[2] = input.InputEnded:Connect(function(event)
@@ -172,6 +185,7 @@ return function(mode: string, trial: any, port: any)
 	port.send, port.view, port.focus = nil, nil, nil
 	if not port.cancel then
 		port.result = session.result()
+		port.result.presentation = port.presentation
 		port.result.dropped = dropped
 		port.result.audioScheduled = scheduled
 		port.result.audioDeferred = deferred
@@ -181,6 +195,9 @@ return function(mode: string, trial: any, port: any)
 	end
 	if port.result then
 		view.finish(port.result)
-		task.wait(3)
+		local untilTime = os.clock() + (if not port.id and port.presentation == "3d" then 9 else 3)
+		repeat
+			run.RenderStepped:Wait()
+		until port.cancel or os.clock() >= untilTime
 	end
 end

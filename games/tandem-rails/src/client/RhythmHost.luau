@@ -7,16 +7,36 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 		if port.active or not available() or (trial.variant ~= "G-1" and trial.variant ~= "G-2") then
 			return false
 		end
-		port = { id = id, active = true, controllers = trial.controllers, readyPad = readyPad, preview = preview }
+		local presentation = trial.presentation
+		if presentation == nil then
+			presentation = if trial.variant == "G-2" then "3d" else "2d"
+		end
+		if presentation ~= "2d" and not (presentation == "3d" and trial.variant == "G-2") then
+			return false
+		end
+		port = {
+			presentation = presentation,
+			id = id,
+			active = true,
+			controllers = trial.controllers,
+			readyPad = readyPad,
+			preview = preview,
+		}
 		start(trial, port)
 		return true
 	end
 	local function preview()
 		return launch({ variant = "G-2", controllers = { Front = "human", Rear = "cpu" } }, nil, nil, true)
 	end
-	local function menu(mode: string, source: string)
+	local function menu(mode: string, source: string, presentation: string?, secondPad: boolean?)
 		local controller = if source == "agent" then "external" else "human"
-		return launch({ variant = mode, controllers = { Front = controller, Rear = controller } }, nil, nil)
+		local waitForPad = presentation == "3d" and controller == "human"
+		local rear = if waitForPad and not secondPad then "cpu" else controller
+		return launch(
+			{ variant = mode, presentation = presentation or "2d", controllers = { Front = controller, Rear = rear } },
+			nil,
+			if waitForPad then 1 else nil
+		)
 	end
 	local function invoke(op: string, id: string, data: any)
 		if type(id) ~= "string" or id == "" then
@@ -124,6 +144,11 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 		end,
 		previewing = function(): boolean
 			return port.active == true and port.preview == true
+		end,
+		stop = function()
+			if port.active then
+				port.cancel = true
+			end
 		end,
 		preview = preview,
 		menu = menu,
