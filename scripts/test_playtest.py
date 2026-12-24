@@ -34,6 +34,18 @@ from playtest import PRESETS, live, live_report, plan, replay, resolve_preset, s
 
 
 class PlaytestTest(unittest.TestCase):
+    def test_input_recording_preserves_the_adapters_content_selection(self):
+        from play_observers import InputRecordingObserver
+        trial = dict(variant="practice", recordingContext={"level": "hill"})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            InputRecordingObserver(root, trial).finish({"acceptedInputs": []})
+            path = root / "inputs.json"
+            self.assertEqual(playtest.read_inputs(path, trial, ()), [])
+            for other in (dict(variant="practice"), dict(trial, recordingContext={"level": "lake"})):
+                with self.assertRaisesRegex(ValueError, "context mismatch"):
+                    playtest.read_inputs(path, other, ())
+
     def test_session_presets_keep_controller_clock_and_observer_semantics(self):
         for preset, (brain, decision, clock, observation) in PRESETS.items():
             with self.subTest(preset=preset):

@@ -154,6 +154,8 @@ def read_inputs(path, trial, roles):
     record = read(Path(path))
     if not isinstance(record, dict) or record.get("variant") != trial["variant"] or record.get("opponent") != trial.get("opponent"):
         raise ValueError("recording variant or opponent mismatch")
+    if record.get("context") != trial.get("recordingContext"):
+        raise ValueError("recording context mismatch: select the same content as the original run")
     return validate_inputs(record.get("inputs"), roles)
 
 

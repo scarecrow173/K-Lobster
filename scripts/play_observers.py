@@ -181,6 +181,8 @@ class InputRecordingObserver:
             "opponent": self.trial.get("opponent"),
             "inputs": rows,
         }
+        if "recordingContext" in self.trial:
+            data["context"] = self.trial["recordingContext"]
         write_json(self.path, data)
         return {"path": self.path.name, "inputs": len(rows)}
 
