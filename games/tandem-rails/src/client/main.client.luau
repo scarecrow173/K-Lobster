@@ -15,6 +15,7 @@ local Round = require(ReplicatedStorage.Shared.Round)
 local ClientLogic = require(script.Parent.ClientLogic)
 local WorldModule = require(script.Parent.World)
 local HudModule = require(script.Parent.Hud)
+local RhythmMenu = require(script.Parent.RhythmMenu)
 
 local schema = {
 	Jump = "button",
@@ -65,9 +66,10 @@ table.sort(actionNames)
 
 -- Composition controls are local to Studio. Do not offer them as game moves.
 if RunService:IsStudio() then
-	schema.StartG2Ride = "button"
+	for name in RhythmMenu.actions do
+		schema[name] = "button"
+	end
 	schema.CycleRhythmRoute = "button"
-	schema.PreviewG2 = "button"
 	schema.StopRhythm = "button"
 end
 local bus = ActionBus.new(schema, 173)
@@ -218,13 +220,15 @@ for name in schema do
 			hud:setRhythmRoute(rhythm.cycle())
 			return
 		end
-		if name == "StartG2Ride" then
-			rhythm.menu("G-2", source, "3d", UserInputService:GetGamepadConnected(Enum.UserInputType.Gamepad2))
-			return
-		end
-		if name == "StartG1" or name == "StartG2" then
+		local choice = RhythmMenu.actions[name]
+		if choice then
 			if snapshot.status == "Choosing" then
-				rhythm.menu(if name == "StartG1" then "G-1" else "G-2", source)
+				rhythm.menu(
+					choice.mode,
+					source,
+					choice.view,
+					UserInputService:GetGamepadConnected(Enum.UserInputType.Gamepad2)
+				)
 			end
 			return
 		end
@@ -271,19 +275,15 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		return
 	end
 	if RunService:IsStudio() and not gameProcessed then
-		if
-			snapshot.status == "Choosing"
-			and not rhythm.active()
-			and (input.KeyCode == Enum.KeyCode.Zero or input.KeyCode == Enum.KeyCode.ButtonR1)
-		then
-			dispatchAction("CycleRhythmRoute")
-			return
-		elseif input.KeyCode == Enum.KeyCode.Eight and not rhythm.active() then
-			dispatchAction("PreviewG2")
-			return
-		elseif input.KeyCode == Enum.KeyCode.Nine and not rhythm.active() then
-			dispatchAction("StartG2Ride")
-			return
+		if snapshot.status == "Choosing" and not rhythm.active() and not GuiService.MenuIsOpen then
+			local choice = RhythmMenu.keys[input.KeyCode.Name]
+			if input.KeyCode == Enum.KeyCode.Zero or input.KeyCode == Enum.KeyCode.ButtonR1 then
+				dispatchAction("CycleRhythmRoute")
+				return
+			elseif choice then
+				dispatchAction(choice)
+				return
+			end
 		elseif input.KeyCode == Enum.KeyCode.Backspace and rhythm.active() then
 			dispatchAction("StopRhythm")
 			return
@@ -359,23 +359,12 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 			[Enum.KeyCode.Three] = "StartPurpose",
 			[Enum.KeyCode.Four] = "StartDifficulty",
 			[Enum.KeyCode.Five] = "StartHybrid",
-			[Enum.KeyCode.Six] = "StartG1",
-			[Enum.KeyCode.Seven] = "StartG2",
 			[Enum.KeyCode.J] = "JoinRider",
 			[Enum.KeyCode.C] = "JoinCat",
 			[Enum.KeyCode.N] = "NextOpponent",
 		}
 		local menuAction = menuBinds[input.KeyCode]
-		if
-			menuAction
-			and (
-				snapshot.role ~= "Spectator"
-				or menuAction == "JoinRider"
-				or menuAction == "JoinCat"
-				or menuAction == "StartG1"
-				or menuAction == "StartG2"
-			)
-		then
+		if menuAction and (snapshot.role ~= "Spectator" or menuAction == "JoinRider" or menuAction == "JoinCat") then
 			dispatchAction(menuAction)
 		end
 		return
@@ -572,13 +561,7 @@ local bridge, cleanupBridge = StudioAdapter.expose({
 		if name == "StopRhythm" and not rhythm.active() then
 			return false
 		end
-		if
-			not rhythm.active()
-			or (
-				value == false
-				and (name == "StartG1" or name == "StartG2" or name == "StartG2Ride" or name == "PreviewG2")
-			)
-		then
+		if not rhythm.active() or (value == false and RhythmMenu.actions[name] ~= nil) then
 			return bus.dispatch(source, name, value)
 		end
 		return rhythm.dispatch(name, value)

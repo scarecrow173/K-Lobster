@@ -16,7 +16,10 @@ local function state()
 	return bridge:Invoke("observe").states
 end
 local first = state()
-assert(first.tandem.status == "Choosing" and first.rhythm.status == "Idle", "Return to course menu first")
+assert(
+	first.tandem.status == "Choosing" and first.rhythm.status == "Idle" and first.rhythm.selectedRoute == "standard",
+	"Return to course menu and choose the standard route first"
+)
 local effects, fov = #camera:GetChildren(), camera.FieldOfView
 local chat = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.Chat)
 local light, clock = Lighting.Brightness, Lighting.ClockTime
@@ -34,7 +37,10 @@ local function restored()
 	waitFor(function()
 		return state().rhythm.status == "Idle"
 	end, "idle")
-	assert(course.Parent == workspace and not workspace:FindFirstChild("G2Ride"), "Course did not return")
+	assert(
+		course.Parent == workspace and not workspace:FindFirstChild("G2Ride") and not workspace:FindFirstChild("G1Ride"),
+		"Course did not return"
+	)
 	assert(gui.TandemRailsHud.Enabled and not gui:FindFirstChild("RhythmTrial"), "HUD left behind")
 	assert(not Sound:FindFirstChild("RhythmAudio"), "Audio left behind")
 	assert(#camera:GetChildren() == effects and camera.FieldOfView == fov, "Camera did not return")
@@ -108,20 +114,20 @@ local function press(action: string)
 	assert(bridge:Invoke("dispatch", action, true), "Rejected " .. action)
 	bridge:Invoke("dispatch", action, false)
 end
--- The opening four notes alternate left, center, right, center. The deliberate
--- offsets exercise each real verdict without injecting a fake HUD state.
-local function grades()
+-- The first four notes alternate seats. Replay the same offsets in both
+-- variants; the expected contact position changes but the grades must agree.
+local function grades(split: boolean)
 	local run = {
-		variant = "G-2",
-		song = "g2",
+		variant = if split then "G-1" else "G-2",
+		song = if split then "g1" else "g2",
 		controllers = { Front = "recorded", Rear = "recorded" },
 		recording = {
-			{ seat = "Front", at = 3.20, action = "LDown" },
-			{ seat = "Front", at = 3.28, action = "LUp" },
+			{ seat = "Front", at = 3.20, action = if split then "ADown" else "LDown" },
+			{ seat = "Front", at = 3.28, action = if split then "AUp" else "LUp" },
 			{ seat = "Rear", at = 3.65, action = "ADown" },
 			{ seat = "Rear", at = 3.71, action = "AUp" },
-			{ seat = "Front", at = 4.08, action = "RDown" },
-			{ seat = "Front", at = 4.20, action = "RUp" },
+			{ seat = "Front", at = 4.08, action = if split then "ADown" else "RDown" },
+			{ seat = "Front", at = 4.20, action = if split then "AUp" else "RUp" },
 		},
 	}
 	assert(endpoint:Invoke("start", id, run), "Cannot start grade check")
@@ -136,7 +142,8 @@ local function grades()
 		assert(word.Visible and word.Text == expected and word.TextFits and word.TextTransparency < 0.5, expected)
 		assert(not colors[word.TextColor3], "Duplicate grade color for " .. expected)
 		colors[word.TextColor3] = true
-		local line = camera:WorldToViewportPoint(workspace.G2Ride.Cues.Judgment.Position)
+		local scene = if split then workspace.G1Ride else workspace.G2Ride
+		local line = camera:WorldToViewportPoint(scene.Cues.Judgment.Position)
 		local top = word.AbsolutePosition - hud.AbsolutePosition
 		local bottom = top + word.AbsoluteSize
 		assert(top.Y > line.Y and bottom.Y <= hud.AbsoluteSize.Y, expected .. " should sit below the line")
@@ -148,9 +155,9 @@ local function grades()
 		end
 	end
 	check(0.08, "Front", "PERFECT", -1)
-	check(0.54, "Rear", "GREAT", 0)
-	check(0.96, "Front", "GOOD", 1)
-	check(1.39, "Rear", "MISS", 0)
+	check(0.54, "Rear", "GREAT", if split then 1 else 0)
+	check(0.96, "Front", "GOOD", if split then -1 else 1)
+	check(1.39, "Rear", "MISS", if split then 1 else 0)
 	assert(not gui.RhythmTrial.FrontGrade.Visible, "Stale P1 grade")
 	assert(endpoint:Invoke("cancel", id), "Cannot cancel grade check")
 	restored()
@@ -161,26 +168,37 @@ local function verify()
 	assert(endpoint:Invoke("arm", id, trial), "Could not arm")
 	assert(endpoint:Invoke("cancel", id), "Cannot cancel during load")
 	restored()
-	assert(endpoint:Invoke("arm", id, trial), "Could not re-arm")
-	waitFor(function()
-		local trialHud = gui:FindFirstChild("RhythmTrial")
-		return trialHud ~= nil and trialHud.Guide.Visible
-	end, "pad guide")
-	assert(state().rhythm.pad == 1 and not course.Parent, "Expected P1 on rails")
-	assert(not bridge:Invoke("dispatch", "A1", true), "External input reached human")
-	ready()
-	assert(endpoint:Invoke("cancel", id), "Cannot cancel at pad wait")
-	restored()
-	grades()
-	for _, start in { "StartG2Ride", "StartG1" } do
+	for _, option in { { "G-2", "g2", "G2Ride" }, { "G-1", "g1", "G1Ride" } } do
+		trial.variant, trial.song = option[1], option[2]
+		assert(endpoint:Invoke("arm", id, trial), "Could not re-arm")
+		waitFor(function()
+			local trialHud = gui:FindFirstChild("RhythmTrial")
+			return trialHud ~= nil and trialHud.Guide.Visible
+		end, "pad guide")
+		assert(
+			state().rhythm.pad == 1 and not course.Parent and workspace:FindFirstChild(option[3]),
+			"Expected P1 on rails"
+		)
+		assert(not bridge:Invoke("dispatch", "A1", true), "External input reached human")
+		ready()
+		assert(endpoint:Invoke("cancel", id), "Cannot cancel at pad wait")
+		restored()
+		grades(option[1] == "G-1")
+	end
+	for _, start in { "StartG1Ride", "StartG2Ride", "StartG1", "StartG2" } do
 		press(start)
 		waitFor(function()
 			return state().rhythm.elapsed ~= nil
 		end, "count-in")
-		local ride = start == "StartG2Ride"
-		assert(state().rhythm.mode == (if ride then "G-2" else "G-1"), "Unexpected mode")
-		assert(state().rhythm.song == (if ride then "g2" else nil), "Unexpected song")
-		assert((course.Parent == nil) == ride and (workspace:FindFirstChild("G2Ride") ~= nil) == ride, "Wrong world")
+		local ride = start:find("Ride", 1, true) ~= nil
+		local split = start:find("G1", 1, true) ~= nil
+		assert(state().rhythm.mode == (if split then "G-1" else "G-2"), "Unexpected mode")
+		assert(state().rhythm.song == (if ride then (if split then "g1" else "g2") else nil), "Unexpected song")
+		assert(
+			(course.Parent == nil) == ride
+				and (workspace:FindFirstChild(if split then "G1Ride" else "G2Ride") ~= nil) == ride,
+			"Wrong world"
+		)
 		assert(Sound:FindFirstChild("RhythmAudio") and gui:FindFirstChild("RhythmTrial"), "Missing HUD or audio")
 		if ride then
 			waitFor(function()
@@ -190,7 +208,7 @@ local function verify()
 		press("StopRhythm")
 		restored()
 	end
-	return "PASS preload failure, cancel while loading, ready layout, four lane grades, G-2 twice, G-1, course restoration"
+	return "PASS preload failure, cancel while loading, G-1 and G-2 guides, four grades on both layouts, 2D and 3D starts, course restoration"
 end
 
 local ok, result = pcall(verify)

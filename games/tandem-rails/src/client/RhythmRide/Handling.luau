@@ -20,6 +20,7 @@ local function lamp(parent: Model, origin: CFrame, tint: Color3, base: Color3)
 	local ring = p.oval("StrikeRim", cf(0, 0, 0.10), v(2.38, 0.84, 0.43), "bb9b77", neon)
 	local glass = p.oval("StrikeLamp", cf(0, 0, 0.17), v(2.03, 0.61, 0.48), "0e6177", neon)
 	local light = Instance.new("PointLight")
+	glass.Color = base
 	light.Color, light.Range, light.Brightness = tint, 4, 0
 	light.Parent = glass
 	return function(hit: number, bounce: number, echo: number)

@@ -61,7 +61,7 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 	end
 	local offsets = { workspace:GetAttribute("RhythmPad1Ms") or 0, workspace:GetAttribute("RhythmPad2Ms") or 0 }
 	local display = workspace:GetAttribute("RhythmDisplayMs") or 0
-	local samples = if trial.variant == "G-2" then frameTimes(clock) else nil
+	local samples = frameTimes(clock)
 	repeat
 		run.RenderStepped:Wait()
 	until game:IsLoaded() or port.cancel
@@ -216,9 +216,7 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 		end
 		view.draw(t, t + display / 1000, dropped + (if effects then effects.stats.busy else 0))
 		local dt = run.RenderStepped:Wait()
-		if samples then
-			samples.record(t, dt, round.stats.burst)
-		end
+		samples.record(t, dt, round.stats.burst)
 	end
 	for _, connection in connections do
 		connection:Disconnect()
@@ -229,7 +227,7 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 		port.result = session.result()
 		port.result.presentation = port.presentation
 		port.result.display = {
-			frameTimes = if samples then samples.summary() else nil,
+			frameTimes = samples.summary(),
 			viewport = { width = camera.ViewportSize.X, height = camera.ViewportSize.Y },
 			reducedMotion = guiService.ReducedMotionEnabled,
 			displayMs = display,

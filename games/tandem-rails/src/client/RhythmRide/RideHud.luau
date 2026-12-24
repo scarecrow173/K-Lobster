@@ -10,10 +10,9 @@ local Layout = require(script.Parent.Layout)
 local label, round, ivory = ui.label, ui.round, ui.ivory
 local v, xy = Vector2.new, UDim2.fromOffset
 local orange, cyan, gold, violet = "ffb558", "72eeff", "ffdb94", "eab4ff"
-local colors = { orange, cyan }
 local routeHint = require(script.Parent.Parent.RhythmRouteHint)
 local grades = require(script.Parent.Parent.RhythmGrades)
-local roles, names = { "Front", "Rear" }, { "方向", "打撃" }
+local roles = { "Front", "Rear" }
 local events: { [string]: string } = { hold = "保持  ", switch = "切替  ", release = "解除  " }
 local awarded: { [string]: string } = {
 	interlock = "交互   LINK!",
@@ -107,6 +106,14 @@ return function(
 	course: Course.Course,
 	layout: Layout.CrossSection
 )
+	local names = if layout.split then { "左", "右" } else { "方向", "打撃" }
+	local colors = if layout.split then { Layout.paint[1].text, Layout.paint[2].text } else { orange, cyan }
+	local function hint(side: number)
+		if layout.split then
+			return (if side == 1 then "赤  ●     " else "青  ◆     ") .. strike
+		end
+		return if side == 1 then "十字キー  ←  →" else "中央    " .. strike
+	end
 	local panel, scale = ui.cards(gui)
 	local track = panel("Track", 0, 0, 228, 103)
 	local title = label(track, "Tandem Rails", v(16, 6), 204, 30, ivory)
@@ -116,8 +123,14 @@ return function(
 		title.TextSize = 24
 		title.Font = Enum.Font.GothamBold
 	end
-	local info =
-		label(track, string.format("G-2    /    %g BPM", 60 / clock.section(0).period), v(17, 44), 201, 16, gold)
+	local info = label(
+		track,
+		string.format(layout.mode .. "    /    %g BPM", 60 / clock.section(0).period),
+		v(17, 44),
+		201,
+		16,
+		gold
+	)
 	local measures = clock.beats / 4
 	local bar = label(track, "全 " .. measures .. " 小節", v(17, 69), 201, 17, ivory)
 	local layers = {}
@@ -190,11 +203,19 @@ return function(
 		round(tag, 8)
 		label(guide, text, v(167, y), 477, 21, ivory)
 	end
-	legend(97, "P1   ←   →", "外側の矢印    十字キーの左右だけ", orange)
-	legend(136, "P2     ◇", "中央のひし形    " .. strike .. " を押す", cyan)
-	legend(175, "長い帯", "押したまま。二重矢印で反対側へ", gold)
-	legend(214, "切れ目", "離す。輪付きの矢印は押し直す", gold)
-	legend(253, "紫の鎖", "相棒とそろえる。丸印は方向なしで " .. strike, violet)
+	if layout.split then
+		legend(97, "P1   ●   左", "赤い丸が来たら   " .. strike .. "   を押す", colors[1])
+		legend(136, "P2   ◆   右", "青いひし形が来たら   " .. strike .. "   を押す", colors[2])
+		legend(175, "金の光", "相棒から受け取って、自分の音を返す", gold)
+		legend(214, "紫の鎖", "二人で同時に押してシンクロ", violet)
+		legend(253, "金の太陽", "共鳴が満タンなら同時押しでバースト", gold)
+	else
+		legend(97, "P1   ←   →", "外側の矢印    十字キーの左右だけ", orange)
+		legend(136, "P2     ◇", "中央のひし形    " .. strike .. " を押す", cyan)
+		legend(175, "長い帯", "押したまま。二重矢印で反対側へ", gold)
+		legend(214, "切れ目", "離す。輪付きの矢印は押し直す", gold)
+		legend(253, "紫の鎖", "相棒とそろえる。丸印は方向なしで " .. strike, violet)
+	end
 
 	local result = panel("Results", 0.5, 0.5, 674, 386)
 	result.BackgroundTransparency = 0.05
@@ -244,7 +265,7 @@ return function(
 				name = if avatar == "Loading" then "読込中" elseif avatar == "StandIn" then "仮人形" else "本人"
 			end
 			players[side].Text = "P" .. side .. "   " .. names[side] .. "      " .. (name or "ゲスト")
-			feedback[side].Text = if side == 1 then "十字キー  ←  →" else "中央    " .. strike
+			feedback[side].Text = hint(side)
 		end
 	end
 	local function ready(side: number)
@@ -275,8 +296,7 @@ return function(
 			readout.Text = if hand.hold
 				then "保持中"
 				elseif nextMarker and nextMarker.glyph == "Button" then "丸印    " .. strike .. " のみ"
-				elseif side == 1 then "十字キー  ←  →"
-				else "中央    " .. strike
+				else hint(side)
 			readout.TextColor3 = Color3.fromHex(colors[side])
 		end
 	end
@@ -302,7 +322,7 @@ return function(
 			title.TextSize = if section.song == "cupboard" then 20 else 24
 		end
 		info.Text = string.format(
-			if title.Visible then "G-2  /  %g BPM   %s" else "%g BPM  %s",
+			if title.Visible then layout.mode .. "  /  %g BPM   %s" else "%g BPM  %s",
 			60 / section.period,
 			section.key
 		)
@@ -355,7 +375,7 @@ return function(
 			card.Visible = false
 		end
 		result.Visible = true
-		center(result, "G-2     /     FINISH", 15, 674, 22, gold)
+		center(result, layout.mode .. "     /     FINISH", 15, 674, 22, gold)
 		center(result, string.format("%d   /   %d  pts", data.score, data.maxScore), 48, 674, 39, ivory)
 		center(
 			result,

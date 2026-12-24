@@ -17,9 +17,9 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 		end
 		local presentation = trial.presentation
 		if presentation == nil then
-			presentation = if trial.variant == "G-2" then "3d" else "2d"
+			presentation = "3d"
 		end
-		if presentation ~= "2d" and not (presentation == "3d" and trial.variant == "G-2") then
+		if presentation ~= "2d" and presentation ~= "3d" then
 			return false
 		end
 		port = {

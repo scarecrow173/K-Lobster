@@ -193,7 +193,7 @@ Play 中のクライアントで選択画面まで戻って、以下のファイ
 | [verify_g2_rails](../../../../../games/tandem-rails/playtest/verify_g2_rails.luau) | 練習・本線・追跡・食器棚を2周し、記号の位置、保持の連続性、解除、接続、モデルの再利用を調べる |
 | [verify_rhythm_sight](../../../../../games/tandem-rails/playtest/verify_rhythm_sight.luau) | レールの先の3レーンが小物に隠れないかを本線・寄り道・左右反転で調べる。動きを減らした状態も対象にする |
 | [verify_g2_mix](../../../../../games/tandem-rails/playtest/verify_g2_mix.luau) | 最初の8小節を両席で成功させ、その後は入力を止める。編成が1→2→3→2→1と変わる間、目盛り、音量、消音中の再生位置を確認し、約35秒でメニューへ戻る |
-| [verify_g2_ride](../../../../../games/tandem-rails/playtest/verify_g2_ride.luau) | 音の読込失敗、準備中と演奏中の中止、開始案内、4判定の位置と色、G-1への切替、通常画面の復元を調べる |
+| [verify_rhythm_ride](../../../../../games/tandem-rails/playtest/verify_rhythm_ride.luau) | 音の読込失敗、準備中と演奏中の中止、開始案内、4判定の位置と色、G-1への切替、通常画面の復元を調べる |
 
 ## 結果の読み方
 

@@ -3,10 +3,12 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.GameConfig)
 local Round = require(ReplicatedStorage.Shared.Round)
 local ClientLogic = require(script.Parent.ClientLogic)
+local RhythmMenu = require(script.Parent.RhythmMenu)
 
 export type Dispatch = (name: string) -> ()
 
@@ -84,22 +86,16 @@ local modeChoices = {
 }
 
 if RunService:IsStudio() then
-	table.insert(
-		modeChoices,
-		{ name = "RhythmOne", action = "StartG1", text = "6　G-1 独立", x = 0.09, y = 0.89, width = 0.19 }
-	)
-	table.insert(
-		modeChoices,
-		{ name = "RhythmTwo", action = "StartG2", text = "7　G-2  2D", x = 0.30, y = 0.89, width = 0.19 }
-	)
-	table.insert(
-		modeChoices,
-		{ name = "RhythmPreview", action = "PreviewG2", text = "8　3D 構図", x = 0.51, y = 0.89, width = 0.19 }
-	)
-	table.insert(
-		modeChoices,
-		{ name = "RhythmRide", action = "StartG2Ride", text = "9　G-2  3D", x = 0.72, y = 0.89, width = 0.19 }
-	)
+	for i, item in RhythmMenu.choices do
+		table.insert(modeChoices, {
+			name = item.name,
+			action = item.action,
+			text = RhythmMenu.title(item, false),
+			x = 0.09 + (i - 1) * 0.167,
+			y = 0.89,
+			width = 0.152,
+		})
+	end
 end
 
 local roleChoices = {
@@ -125,8 +121,8 @@ function Hud.setRhythmRoute(self: any, choice: string)
 	end
 	self.routeButton.Text = "0 / R1    " .. routeNames[choice] .. time .. "    ›"
 	self.rhythmGuide.Text = if choice == "standard"
-		then "6・7　固定練習（パッド2台）　 9　猫の足音（1台＋CPU ／ 2台）"
-		else "6・7　楽曲あり（パッド2台）　 9　G-2（1台＋CPU ／ 2台）"
+		then "2D　固定練習（2台）　　3D　糸巻きリレー ／ 猫の足音（1台＋CPU・2台）"
+		else "2D　楽曲あり（2台）　　3D　独立 ／ 共有（1台＋CPU・2台）"
 end
 
 function Hud.new(dispatch: Dispatch)
@@ -224,6 +220,7 @@ function Hud.new(dispatch: Dispatch)
 	if RunService:IsStudio() then
 		self.modeButtons.StartG1.BackgroundColor3 = Color3.fromRGB(16, 76, 85)
 		self.modeButtons.StartG2.BackgroundColor3 = Color3.fromRGB(16, 76, 85)
+		self.modeButtons.StartG1Ride.BackgroundColor3 = Color3.fromRGB(147, 44, 69)
 		self.modeButtons.StartG2Ride.BackgroundColor3 = Color3.fromRGB(157, 75, 27)
 		self.modeButtons.PreviewG2.BackgroundColor3 = Color3.fromRGB(84, 54, 100)
 		self.routeButton = button(
@@ -553,13 +550,21 @@ local function updateUtilityButtons(self: any, snapshot: any, choosing: boolean)
 		item.Visible = choosing
 	end
 	for action, item in self.modeButtons do
-		item.Visible = canConfigure
-			or (
-				choosing
-				and (action == "StartG1" or action == "StartG2" or action == "PreviewG2" or action == "StartG2Ride")
-			)
+		item.Visible = canConfigure or (choosing and RhythmMenu.actions[action] ~= nil)
 	end
 	if self.rhythmGuide then
+		-- Studio can discover the controller after the lobby has been built.
+		if choosing then
+			local pad = UserInputService:GetStringForKeyCode(Enum.KeyCode.ButtonA)
+			if pad ~= self.pad then
+				self.pad = pad
+				for _, item in RhythmMenu.choices do
+					if item.pad then
+						self.modeButtons[item.action].Text = RhythmMenu.title(item, pad == "ButtonCross")
+					end
+				end
+			end
+		end
 		self.rhythmGuide.Visible = choosing
 		self.routeButton.Visible = choosing
 	end

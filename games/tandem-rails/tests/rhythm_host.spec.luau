@@ -1,8 +1,25 @@
 --!strict
 local Host = require("../src/client/RhythmHost")
+local Menu = require("../src/client/RhythmMenu")
 local padControl = require("../src/client/RhythmPad")
 return function(test: (string, () -> ()) -> ())
-	test("only the manual 3D ride opts into Paws and keeps the first pad armed", function()
+	test("G-1 and G-2 share keyboard, gamepad and menu actions without stealing the preview", function()
+		assert(Menu.keys.G == "StartG1Ride" and Menu.keys.ButtonX == Menu.keys.G, "G-1 3D shortcut")
+		assert(Menu.keys.Nine == "StartG2Ride" and Menu.keys.ButtonY == Menu.keys.Nine, "G-2 3D shortcut")
+		assert(Menu.keys.Eight == "PreviewG2" and not Menu.keys.ButtonA, "preview and ready are separate")
+		assert(Menu.keys.Six == "StartG1" and Menu.keys.Seven == "StartG2", "2D shortcuts")
+		local seen = {}
+		for _, button in Menu.choices do
+			local key = Menu.keys[button.key]
+			assert(not seen[key] and Menu.actions[key] == button, "button and key disagree")
+			seen[key] = true
+			if button.pad then
+				local icon = if button.mode == "G-1" then "□" else "△"
+				assert(Menu.title(button, true):find(icon, 1, true), "PlayStation label")
+			end
+		end
+	end)
+	test("only the manual 3D rides select their songs on the standard route", function()
 		local song
 		local host = Host(function()
 			return true
@@ -11,6 +28,7 @@ return function(test: (string, () -> ()) -> ())
 			port.active = false
 		end)
 		assert(host.menu("G-2", "human", "3d", false) and song == "g2", "3D should select Paws")
+		assert(host.menu("G-1", "human", "3d", false) and song == "g1", "3D should select the relay")
 		assert(host.menu("G-2", "human") and song == nil, "G-2 comparison must stay fixed")
 		assert(host.menu("G-1", "human") and song == nil, "G-1 comparison must stay fixed")
 	end)
@@ -38,6 +56,15 @@ return function(test: (string, () -> ()) -> ())
 				"changed armed ride"
 			)
 			port.active = false
+			assert(host.menu("G-1", "human", "3d", false), "G-1 3D launch blocked")
+			assert(
+				trial.song == "g1"
+					and (trial.route or "standard") == choice
+					and port.readyPad == 1
+					and trial.controllers.Rear == "cpu",
+				"G-1 route or partner"
+			)
+			port.active = false
 			assert(host.menu("G-1", "human"), "independent launch blocked")
 			assert(
 				(trial.route or "standard") == choice and trial.song == (if choice == "standard" then nil else "g1"),
@@ -48,7 +75,7 @@ return function(test: (string, () -> ()) -> ())
 				host.invoke("start", "test", { variant = "G-1", controllers = { Front = "cpu", Rear = "cpu" } }),
 				"CLI blocked"
 			)
-			assert(not trial.route and not trial.song, "menu overrode CLI")
+			assert(not trial.route and not trial.song and port.presentation == "3d", "menu overrode CLI")
 			port.active = false
 		end
 	end)
@@ -74,7 +101,7 @@ return function(test: (string, () -> ()) -> ())
 		assert(not host.previewing() and host.invoke("start", "a", trial), "back to a real trial")
 		assert(not host.previewing() and not host.preview() and not host.dispatch("PreviewG2", true), "no override")
 	end)
-	test("G-2 routes manual, armed and replay trials through the requested view before starting a clock", function()
+	test("Studio routes manual, armed and replay trials through the requested view before starting a clock", function()
 		local port: any
 		local host = Host(function()
 			return true
@@ -112,7 +139,15 @@ return function(test: (string, () -> ()) -> ())
 		assert(not host.invoke("start", "bad", trial), "unknown presentation")
 		trial.presentation = "3d"
 		trial.variant = "G-1"
-		assert(not host.invoke("start", "other", trial) and not host.active(), "G-1 remains flat")
+		assert(host.invoke("start", "other", trial) and port.presentation == "3d", "G-1 3D replay")
+		port.active = false
+		assert(
+			host.menu("G-1", "human", "3d", true) and port.readyPad == 1 and port.controllers.Rear == "human",
+			"G-1 pads"
+		)
+		port.active = false
+		trial.variant = "Classic"
+		assert(not host.invoke("start", "non-rhythm", trial), "invalid mode")
 	end)
 	test("rhythm accepts the jump-bound cross button but respects menus and other processed keys", function()
 		local side, button = padControl("Gamepad1", "ButtonA", true, false)
