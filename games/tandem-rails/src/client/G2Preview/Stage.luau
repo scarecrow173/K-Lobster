@@ -110,7 +110,8 @@ return function(
 		local reduced = GuiService.ReducedMotionEnabled
 		local pitch = rail.draw(song, distance, reduced)
 		if not reduced then
-			scenery(distance)
+			local _, height = rail.course.point(music.at(song))
+			scenery(distance, pitch, height)
 		end
 		if music.track then
 			local follow = if reduced then 0 else pitch * 0.10

@@ -15,6 +15,13 @@ return function(parent: Instance, edge: number, clock: Transport.Clock)
 	local route = path(clock)
 	local span = route.course.studsPerBeat / 2
 	local pieces = {}
+	-- Bind density to a fixed span on the course, so the next speed is
+	-- already visible before the rider crosses its tempo marker.
+	local tiesPerSpan = {}
+	for slot = 0, clock.beats * 2 - 1 do
+		local id = clock.section(clock.slot(slot)).id
+		tiesPerSpan[slot] = if id == "Drop" then 4 elseif id == "Climb" then 2 else 3
+	end
 	for i = 1, 25 do
 		local model = Instance.new("Model")
 		model.Name = "RailSpan"
@@ -26,13 +33,14 @@ return function(parent: Instance, edge: number, clock: Transport.Clock)
 			p.part("Rail", cf(x, 0.05, 0), v(0.64, 0.26, span + 0.06), "d6c5b8", metal)
 			p.part("Polish", cf(x - 0.19, 0.19, 0), v(0.095, 0.03, span + 0.05), "fce5c9")
 		end
-		for j = -1, 1 do
-			p.part("Sleeper", cf(0, -1, j * span / 3), v(2 * edge + 2, 0.86, 2.7), timber[(i + j) % #timber + 1], wood)
+		local ties = {}
+		for j = 1, 4 do
+			ties[j] = p.part("Sleeper", cf(), v(2 * edge + 2, 0.86, 2.32), timber[(i + j) % #timber + 1], wood)
 		end
 		p.part("Crossbeam", cf(0, -4.15, 0), v(2 * edge + 3, 1.5, 2), "714333", wood)
 		local lights = {}
 		for _, side in { -1, 1 } do
-			p.part("Trestle", cf(side * 9, -21, 0), v(2, 34, 2), "814c34", wood)
+			p.part("Trestle", cf(side * 9, -32, 0), v(2, 56, 2), "814c34", wood)
 			p.line("Brace", v(side * 9, -5, 0), v(-side * 9, -24, 0), 1.2, "704130", wood)
 			p.part("Socket", cf(side * (edge + 1), -0.66, 0), v(1.22, 0.97, 2.3), "754335", metal)
 			table.insert(
@@ -41,7 +49,7 @@ return function(parent: Instance, edge: number, clock: Transport.Clock)
 			)
 		end
 		model.Parent = parent
-		pieces[i] = { model = model, lights = lights }
+		pieces[i] = { model = model, lights = lights, ties = ties, count = 0 }
 	end
 	local function draw(t: number, anchor: CFrame, reduced: boolean)
 		local beat, pitch = route.update(t, anchor)
@@ -56,7 +64,16 @@ return function(parent: Instance, edge: number, clock: Transport.Clock)
 		for n = start, start + #pieces - 1 do
 			local piece = pieces[n % #pieces + 1]
 			local offset = n / 2 + 0.25 - beat
-			piece.model:PivotTo(route.at(offset))
+			local pose = route.at(offset)
+			piece.model:PivotTo(pose)
+			local count = tiesPerSpan[n] or 3
+			if count ~= piece.count then
+				piece.count = count
+				for j, tie in piece.ties do
+					tie.Transparency = if j > count then 1 else 0
+					tie.CFrame = pose * cf(0, -1, ((j - 0.5) / count - 0.5) * span)
+				end
+			end
 			local tint = if offset > 0.3 and offset < 6.5 and n % 2 == 0 then light else dark
 			for _, lamp in piece.lights do
 				if lamp.Color ~= tint then

@@ -72,6 +72,25 @@ local function verify(song: string?)
 		for slot = 0, clock.beats * 2 do
 			local t = clock.slot(slot)
 			rail.draw(t, rail.course.distance(t) - rail.course.distance(-rhythm.countIn), false)
+			if song and slot < clock.beats * 2 then
+				local ties = 0
+				for _, segment in folder:GetChildren() do
+					if segment.Name ~= "RailSpan" then
+						continue
+					end
+					local depth = line.Z - segment:GetPivot().Position.Z
+					if depth < 0 or depth > rail.course.studsPerBeat / 2 then
+						continue
+					end
+					for _, part in segment:GetChildren() do
+						if part.Name == "Sleeper" and part:IsA("BasePart") and part.Transparency == 0 then
+							ties += 1
+						end
+					end
+				end
+				local expected = if t >= 12.8 and t < 28.16 then 2 elseif t >= 28.16 and t < 38.4 then 4 else 3
+				assert(ties == expected, "Sleeper density at slot " .. slot)
+			end
 			local live = 0
 			local heads, bands = {}, {}
 			local connection
