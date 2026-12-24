@@ -1,6 +1,6 @@
 # G　協力リズムアクション｜二人の音が一つの打撃になる
 
-[比較試作の起動・譜面・打点補正](prototype.md)
+[比較試作の起動・譜面・打点補正](prototype.md) · [共通グラフィック企画書](graphics.md) · [G-2の画面イメージ](../figures/g2-gameplay.png)
 
 [全案の比較](../README.md) · [G-1 独立機体型](g1-independent.md) · [G-2 入力分担型](g2-shared.md)
 
