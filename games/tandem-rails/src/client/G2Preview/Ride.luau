@@ -24,7 +24,8 @@ return function(
 	local owner = if controllers.Front == "human" then 1 elseif controllers.Rear == "human" then 2 else 0
 	local stage = scene(port, course, camera, round.notes, owner)
 	local overlay = hud(gui, controllers, round.stats, strike, dispatch)
-	local state = feedback(round, stage.markers)
+	local partnerPulse = workspace:GetAttribute("G2PartnerPulse") ~= false
+	local state = feedback(round, stage.markers, partnerPulse)
 	local cooperate = resonance(stage.scene, stage.origin, stage.kitten)
 	local move
 	stage.draw(-R.countIn)
@@ -49,6 +50,7 @@ return function(
 	local function finish(result: any)
 		result.layout = "SideBySide"
 		result.avatar = stage.avatar()
+		result.display.partnerPulse = partnerPulse
 		overlay.finish(result)
 	end
 	return {

@@ -26,7 +26,7 @@ local function hand()
 	}
 end
 export type Hand = typeof(hand())
-local function new(round: Round, markers: { Marker })
+local function new(round: Round, markers: { Marker }, partnerPulse: boolean)
 	local hands = { hand(), hand() }
 	local lanes: { { Marker } } = { {}, {} }
 	local byNote: { [Note]: Marker } = {}
@@ -89,7 +89,7 @@ local function new(round: Round, markers: { Marker })
 		if h.pressed then
 			h.contact = h.lane
 		end
-		if other.hold and other.hold.slot < n.slot and round.supported(3 - side) and n.key ~= "u" then
+		if partnerPulse and other.hold and other.hold.slot < n.slot and round.supported(3 - side) and n.key ~= "u" then
 			other.echoed = true
 		end
 		if n.link == "relay" and n.slot % 8 < 6 then
@@ -161,5 +161,5 @@ local function new(round: Round, markers: { Marker })
 	end
 	return { hands = hands, team = team, relay = relay, control = control, hit = hit, step = step }
 end
-export type State = typeof(new(Chart.run("G-2", Rhythm), {}))
+export type State = typeof(new(Chart.run("G-2", Rhythm), {}, true))
 return new

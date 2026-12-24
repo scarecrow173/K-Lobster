@@ -6,7 +6,7 @@ local Rail = require("../src/shared/G2RailFrame")
 local Bus = require("../../../packages/action-bus/src")
 local Journal = require("../../../packages/action-bus/src/InputJournal")
 
-local function rig()
+local function rig(partnerPulse: boolean?)
 	local state: Feedback.State
 	local session = Session(
 		Bus,
@@ -19,7 +19,7 @@ local function rig()
 			state.control(side, key, down)
 		end
 	)
-	state = Feedback(session.round, Rail(session.round.notes).markers)
+	state = Feedback(session.round, Rail(session.round.notes).markers, partnerPulse ~= false)
 	local function step(t: number)
 		session.step(t)
 		state.step(t)
@@ -58,6 +58,24 @@ return function(test: (string, () -> ()) -> ())
 		step(t + 0.22)
 		assert(front.hold == nil and front.event == "broken" and front.grade == "MISS", "lost direction")
 		assert(rear.grade == "PERFECT" and session.round.stats.points == 100 and f.team.count == 0, "independent hit")
+	end)
+	test("G-2 individual hold lights keep their grades and rewards without the partner pulse", function()
+		local f, session, step, edge = rig(false)
+		local t = R.time(9, 0)
+		edge(1, "RDown", t)
+		edge(1, "ADown", t)
+		step(t)
+		for _, slot in { 1, 2, 4, 6 } do
+			local at = t + slot / 5
+			edge(2, "ADown", at)
+			step(at)
+			assert(f.hands[2].grade == "PERFECT" and f.hands[1].hold, "individual feedback")
+			assert(f.hands[1].echoedAt == -math.huge, "partner pulse leaked into the holding ear")
+			edge(2, "AUp", at + 0.01)
+		end
+		edge(1, "AUp", t + 1.2)
+		step(t + 1.21)
+		assert(f.team.kind == "overlap" and session.round.stats.points == 700, "same score and award")
 	end)
 	test("G-2 switches do not retrigger a held button and overlap waits for both releases", function()
 		local f, session, step, edge = rig()
