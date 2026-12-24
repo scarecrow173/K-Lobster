@@ -150,7 +150,7 @@ local function new(round: Round, markers: { Marker }, partnerPulse: boolean)
 				continue
 			end
 			if a.link == "sync" then
-				local _, reason = Rhythm.sync(a.stamp, b.stamp, a.slot / 5)
+				local _, reason = Rhythm.sync(a.stamp, b.stamp, round.clock.slot(a.slot))
 				if reason then
 					team.failure, team.failedAt = reason, now
 				end

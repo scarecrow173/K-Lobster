@@ -98,10 +98,10 @@ return function(
 	end
 	local function draw(t: number, visual: number, dropped: number)
 		for i, n in round.notes do
-			local x = R.position(n.slot, visual)
+			local x = round.clock.position(n.slot, visual)
 			local tail = tails[i]
 			if tail and n.finish then
-				local stop = R.position(n.finish, visual)
+				local stop = round.clock.position(n.finish, visual)
 				local start = math.max(R.line, x)
 				tail.Visible = start < 1 and stop > start and n.result ~= "MISS"
 				if tail.Visible then
@@ -121,7 +121,7 @@ return function(
 		status.Text = string.format(
 			"%s    BAR %02d / 56    %d pts    LINK %d    ENERGY %d    DROP %d",
 			mode,
-			math.clamp(math.floor(t / R.bar) + 1, 0, 56),
+			math.clamp(math.floor(round.clock.at(t) / 4) + 1, 0, 56),
 			round.stats.points,
 			round.stats.links,
 			round.stats.gauge,

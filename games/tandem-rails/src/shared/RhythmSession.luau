@@ -16,6 +16,7 @@ local sources: { [string]: string } = {
 type Row = { seat: string, at: number, action: string }
 type Trial = {
 	variant: string,
+	song: string?,
 	controllers: { [string]: string },
 	recording: { Row }?,
 	players: { [string]: any }?,
@@ -24,7 +25,7 @@ type Trial = {
 type Hit = (number, string, Chart.Note, string?) -> ()
 type Control = (number, string, boolean) -> ()
 
-local function validateRecording(trial: Trial)
+local function validateRecording(trial: Trial, duration: number)
 	local previous = 0
 	local states: { [string]: boolean } = {}
 	for _, row in trial.recording or {} do
@@ -32,7 +33,7 @@ local function validateRecording(trial: Trial)
 			(row.seat == "Front" or row.seat == "Rear") and trial.controllers[row.seat] == "recorded",
 			"recorded input assigned to wrong seat"
 		)
-		assert(row.at >= previous and row.at <= R.countIn + R.duration + 0.5, "invalid rhythm input timestamp")
+		assert(row.at >= previous and row.at <= R.countIn + duration + 0.5, "invalid rhythm input timestamp")
 		previous = row.at
 		local control, edge = row.action:match("^([ALR])(%a+)$")
 		assert(control and (edge == "Down" or edge == "Up"), "invalid recorded rhythm input")
@@ -50,8 +51,9 @@ local function timestamp(now: number): number
 end
 
 local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?, onControl: Control?)
-	validateRecording(trial)
-	local round = Chart.run(trial.variant, R)
+	local round = Chart.run(trial.variant, R, trial.song)
+	local clock = round.clock
+	validateRecording(trial, clock.duration)
 	local bus =
 		Bus.new({ A1 = "button", L1 = "button", R1 = "button", A2 = "button", L2 = "button", R2 = "button" }, 173)
 	local journal = Journal.new()
@@ -111,7 +113,7 @@ local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?, onControl:
 	end
 	local function send(side: number, control: string, value: boolean, now: number)
 		now = timestamp(now) - R.countIn
-		if not roles[side] or not (now >= -R.countIn and now <= R.duration + 0.5) or now < checked[side] then
+		if not roles[side] or not (now >= -R.countIn and now <= clock.duration + 0.5) or now < checked[side] then
 			return false
 		end
 		at = now
@@ -121,8 +123,12 @@ local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?, onControl:
 
 	local function view(now: number)
 		local lanes: { [string]: { Motor.Symbol } } = { Front = {}, Rear = {} }
+		local beat = clock.at(now)
 		for i, n in round.notes do
-			local x = R.position(n.slot, now)
+			local x = clock.positionAtBeat(n.slot, beat)
+			if x >= 1 then
+				break
+			end
 			if R.visible(x) and not n.result then
 				table.insert(
 					lanes[roles[n.side]],
@@ -132,6 +138,9 @@ local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?, onControl:
 		end
 		return {
 			mode = trial.variant,
+			song = trial.song,
+			beat = beat,
+			bpm = 60 / clock.section(now).period,
 			elapsed = math.round(now * 1000) / 1000,
 			lanes = lanes,
 			score = round.stats.points,
@@ -151,7 +160,7 @@ local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?, onControl:
 				controller ~= "agent" or (profile and type(profile.reaction) == "number"),
 				"agent requires a motor profile"
 			)
-			motors[side] = Motor(profile, side * 991 + math.round((trial.offset or 0) * 1000))
+			motors[side] = Motor(profile, side * 991 + math.round((trial.offset or 0) * 1000), clock)
 		end
 		focus[role] = "Steady"
 	end
@@ -176,7 +185,7 @@ local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?, onControl:
 		local frame = nil
 		for side, role in roles do
 			local motor = motors[side]
-			if motor and now <= R.duration + 0.5 then
+			if motor and now <= clock.duration + 0.5 then
 				frame = frame or view(now)
 				for _, action in motor(frame.lanes[role], now, focus[role]) do
 					edge(side, action, now)
@@ -187,7 +196,7 @@ local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?, onControl:
 		end
 	end
 	local function result()
-		step(R.duration + 1)
+		step(clock.duration + 1)
 		assert(cursor > #recording, "recording extends past song end")
 		-- Pad calibration can reorder events from different seats. Keep stable ties.
 		local entries = journal.snapshot()

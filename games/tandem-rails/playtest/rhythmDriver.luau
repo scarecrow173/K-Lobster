@@ -13,11 +13,13 @@ if trial.validateOnly then
 end
 local session = Session(Bus, Journal, trial)
 local hz = 120
-local sectionTicks = math.round(8 * R.bar * hz)
-local endTick = math.round(R.duration * hz)
+local clock = session.round.clock
+local nextBeat = 0
+local endTick = math.round(clock.duration * hz)
 for tick = -math.round(R.countIn * hz), endTick + hz / 2 do
 	local t = tick / hz
-	if tick >= 0 and tick % sectionTicks == 0 and tick < endTick then
+	if nextBeat < clock.beats and t >= clock.time(nextBeat) then
+		nextBeat += 32
 		for _, role in { "Front", "Rear" } do
 			if trial.controllers[role] == "agent" then
 				print(serde.encode("json", { role = role, view = session.view(t) }))

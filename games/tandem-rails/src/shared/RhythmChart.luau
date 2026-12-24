@@ -1,5 +1,6 @@
 --!strict
 -- Eight slots per bar. d/u = held button edges, l/r = direction change.
+local transport = require("./RhythmTransport")
 local Chart = {}
 export type Note = {
 	slot: number,
@@ -82,7 +83,9 @@ function Chart.charge(kind: string): number
 end
 
 -- Separate judging from the quantized audio response.
-function Chart.run(mode: string, rules: any)
+function Chart.run(mode: string, rules: any, song: string?)
+	local clock = transport(song)
+	assert(clock.beats == 56 * 4, "expected a main track")
 	local notes = Chart.make(mode)
 	local holds: { [number]: Note } = {}
 	local groups: { [number]: { Note } } = {}
@@ -114,7 +117,7 @@ function Chart.run(mode: string, rules: any)
 			return
 		end
 		local required = h.key:upper()
-		local start = h.stamp or h.slot / 5
+		local start = h.stamp or clock.slot(h.slot)
 		if since and since >= now then
 			return
 		end
@@ -127,21 +130,21 @@ function Chart.run(mode: string, rules: any)
 				continue
 			end
 			if n.key == "<" or n.key == ">" then
-				if broken(n.slot / 5 - 0.1) then
+				if broken(clock.slot(n.slot) - 0.1) then
 					finishHold(side, false)
 					return
 				end
 				required = if n.key == "<" then "L" else "R"
-				start = n.slot / 5 + 0.1
+				start = clock.slot(n.slot) + 0.1
 			end
 		end
-		if broken(h.finish / 5 - 0.1) then
+		if broken(clock.slot(h.finish) - 0.1) then
 			finishHold(side, false)
 		end
 	end
 	local function advance(now: number, onlySide: number?)
 		for _, n in notes do
-			if (not onlySide or n.side == onlySide) and not n.result and now > n.slot / 5 + 0.100000001 then
+			if (not onlySide or n.side == onlySide) and not n.result and now > clock.slot(n.slot) + 0.100000001 then
 				n.result = "MISS"
 				if n.key == "u" then
 					finishHold(n.side, false)
@@ -160,7 +163,7 @@ function Chart.run(mode: string, rules: any)
 			end
 		end
 		local kind = group[1].link
-		if kind == "sync" and not rules.sync(group[1].stamp, group[2].stamp, group[1].slot / 5) then
+		if kind == "sync" and not rules.sync(group[1].stamp, group[2].stamp, clock.slot(group[1].slot)) then
 			return nil
 		end
 		groups[id] = nil
@@ -184,7 +187,7 @@ function Chart.run(mode: string, rules: any)
 		local best: Note? = nil
 		local distance = 0.100000001
 		for _, n in notes do
-			local gap = math.abs(now - n.slot / 5)
+			local gap = math.abs(now - clock.slot(n.slot))
 			if n.side ~= side or n.result or gap > distance then
 				continue
 			end
@@ -209,7 +212,7 @@ function Chart.run(mode: string, rules: any)
 		if not best then
 			return nil, nil
 		end
-		local result, points, delta = rules.judge(now, best.slot / 5)
+		local result, points, delta = rules.judge(now, clock.slot(best.slot))
 		best.result = result
 		best.points = points
 		best.delta = delta
@@ -225,6 +228,7 @@ function Chart.run(mode: string, rules: any)
 		supported = function(side: number)
 			return holds[side] ~= nil
 		end,
+		clock = clock,
 		notes = notes,
 		stats = stats,
 		awards = awards,

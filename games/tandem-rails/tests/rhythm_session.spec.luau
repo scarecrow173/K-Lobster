@@ -25,6 +25,29 @@ local function identical(a: any, b: any)
 end
 
 return function(test: (string, () -> ()) -> ())
+	for _, pair in { { "G-1", "g1" }, { "G-2", "g2" }, { "G-1", "common" }, { "G-2", "common" } } do
+		local mode, song = pair[1], pair[2]
+		test(mode .. " / " .. song .. " follows variable tempo and replays through every hold", function()
+			local ref =
+				play({ variant = mode, song = song, controllers = { Front = "fixed-policy", Rear = "cpu" } }, 120)
+			assert(
+				ref.song == song and ref.FrontMiss == 0 and ref.RearMiss == 0 and ref.scoreRate == 1,
+				"perfect reference"
+			)
+			identical(
+				ref,
+				play(
+					{
+						variant = mode,
+						song = song,
+						controllers = { Front = "recorded", Rear = "recorded" },
+						recording = ref.acceptedInputs,
+					},
+					7
+				)
+			)
+		end)
+	end
 	for _, mode in { "G-1", "G-2" } do
 		test(mode .. " independent controllers and a coarse-frame replay agree", function()
 			local a = play({ variant = mode, controllers = { Front = "fixed-policy", Rear = "cpu" } }, 120)

@@ -9,10 +9,11 @@ local function summarize(round: ReturnType, mode: string, entries: { Entry })
 	local stats = round.stats
 	local out: any = {
 		mode = mode,
+		song = round.clock.song,
 		score = stats.points,
 		links = stats.links,
 		burst = stats.burst,
-		elapsed = R.duration,
+		elapsed = round.clock.duration,
 		clear = true,
 	}
 	local opportunities: { [number]: Group } = {}
@@ -24,7 +25,7 @@ local function summarize(round: ReturnType, mode: string, entries: { Entry })
 		for _, entry in entries do
 			if entry.role == role then
 				local t = entry.elapsed - R.countIn
-				if t >= 0 and t <= R.duration then
+				if t >= 0 and t <= round.clock.duration then
 					count += 1
 					longest = math.max(longest, t - previous)
 					previous = t
@@ -32,8 +33,8 @@ local function summarize(round: ReturnType, mode: string, entries: { Entry })
 			end
 		end
 		-- Button transitions during the song, including direction changes and releases.
-		out[role .. "EdgesPerSecond"] = math.round(count / R.duration * 100) / 100
-		out[role .. "LongestGapMs"] = math.round(math.max(longest, R.duration - previous) * 1000)
+		out[role .. "EdgesPerSecond"] = math.round(count / round.clock.duration * 100) / 100
+		out[role .. "LongestGapMs"] = math.round(math.max(longest, round.clock.duration - previous) * 1000)
 		for _, n in round.notes do
 			if n.side ~= side then
 				continue
@@ -101,7 +102,7 @@ local function summarize(round: ReturnType, mode: string, entries: { Entry })
 				syncDelta += math.abs(a - b) * 1000
 				syncCount += 1
 			end
-			local _, reason = R.sync(a, b, group[1].slot / 5)
+			local _, reason = R.sync(a, b, round.clock.slot(group[1].slot))
 			if reason == "grade" then
 				out.syncGradeMiss += 1
 			elseif reason == "spread" then

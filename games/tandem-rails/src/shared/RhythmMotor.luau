@@ -1,11 +1,12 @@
 --!strict
 -- No chart dependency. The motor estimates travel time from the visible lane.
 local R = require("./Rhythm")
+local transport = require("./RhythmTransport")
 export type Symbol = { id: number, x: number, key: string, gold: boolean }
 type Edge = { at: number, action: string }
 type Profile = { reaction: number, recheck: boolean? }
 
-local function new(profile: Profile?, seed: number)
+local function new(profile: Profile?, seed: number, clock: transport.Clock?)
 	local seen: { [number]: boolean } = {}
 	local queue: { Edge } = {}
 	local function random()
@@ -22,7 +23,7 @@ local function new(profile: Profile?, seed: number)
 	local function plan(v: Symbol, now: number, focus: string)
 		-- These are prototype motor priors, not measured human timing distributions.
 		local reaction = if profile then profile.reaction else 0
-		local target = now + (v.x - R.line) / R.scroll
+		local target = if clock then clock.arrival(v.x, now) else now + (v.x - R.line) / R.scroll
 		local required = if v.key == "u" then true else focus ~= "Wait"
 		if not required then
 			return

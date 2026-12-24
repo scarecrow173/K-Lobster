@@ -31,12 +31,16 @@ local function new(song: string?)
 		local s = section(t)
 		return s.beat + (t - s.seconds) / s.period
 	end
+	local ticks = table.create(beats * 2 + 1)
+	for i = 0, beats * 2 do
+		ticks[i + 1] = time(i / 2)
+	end
 	local function slot(index: number): number
-		return time(index / 2)
+		return ticks[index + 1] or time(index / 2)
 	end
 	-- The lane coordinate is proportional to distance, including across a tempo change.
-	local function position(index: number, t: number): number
-		return R.line + (index / 2 - at(t)) * R.beat * R.scroll
+	local function position(index: number, beat: number): number
+		return R.line + (index / 2 - beat) * R.beat * R.scroll
 	end
 	local function arrival(x: number, t: number): number
 		return time(at(t) + (x - R.line) / (R.beat * R.scroll))
@@ -54,7 +58,10 @@ local function new(song: string?)
 		time = time,
 		at = at,
 		slot = slot,
-		position = position,
+		positionAtBeat = position,
+		position = function(index: number, t: number)
+			return position(index, at(t))
+		end,
 		arrival = arrival,
 		nextGrid = nextGrid,
 	})
