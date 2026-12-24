@@ -25,15 +25,41 @@ return function(test: (string, () -> ()) -> ())
 			near(flat, 0)
 			for i = clock.beats * 16, -8 * 16, -1 do
 				local beat = i / 16
-				local z, y, pitch = course.point(beat)
-				local nextZ, nextY, nextPitch = course.point(beat + 1 / 16)
-				near(math.sqrt((nextZ - z) ^ 2 + (nextY - y) ^ 2), d / 16)
+				local z, y, pitch, x, yaw = course.point(beat)
+				local nextZ, nextY, nextPitch, nextX, nextYaw = course.point(beat + 1 / 16)
+				near(math.sqrt((nextZ - z) ^ 2 + (nextY - y) ^ 2 + (nextX - x) ^ 2), d / 16)
 				near(course.distance(clock.time(beat)), d * beat)
 				assert(y <= peak and y >= valley and nextZ > z, "route overshot a turning point or reversed")
-				assert(math.abs(nextPitch - pitch) < 0.005, "discontinuous tangent")
+				-- The steepest roll-over is 42 degrees in six beats with cubic easing.
+				assert(math.abs(nextPitch - pitch) < math.rad(11 / 16), "pitch changed too abruptly")
+				assert(math.abs(nextYaw - yaw) < math.rad(9 / 16), "heading changed too abruptly")
 			end
 		end)
 	end
+	test("a slow winding lift crosses the crest on the downbeat and falls into a sweeping turn", function()
+		local clock = Transport("g2")
+		local course = Course(clock)
+		local _, entry, _, _, start = course.point(clock.at(12.8))
+		local _, _, climb = course.point(48)
+		local _, top, pitch, _, right = course.point(clock.at(28.16))
+		local _, _, dive = course.point(76)
+		local _, valley, _, _, left = course.point(clock.at(38.4))
+		assert(
+			top - entry > 220 and top - valley > 300 and math.abs(pitch) < 1e-6,
+			"climb and drop need a visible crest"
+		)
+		assert(climb > math.rad(24) and dive < math.rad(-38), "missing lift or plunge")
+		assert(right - start > math.rad(55) and right - left > math.rad(60), "S turn")
+		local _, _, _, x = course.point(16)
+		assert(x > 50, "first curve should be visible before the first tempo change")
+		for _, beat in { -8, 0, 32, 64, 96, 112, 128, 160, 192, 224 } do
+			local _, _, p, _, h = course.point(beat)
+			near(p, 0)
+			local _, _, again, _, heading = course.point(clock.at(clock.time(beat)))
+			near(again, p)
+			near(heading, h)
+		end
+	end)
 	test("incoming lights anticipate just the tempo changes by two bars", function()
 		local clock = Transport("g2")
 		local course = Course(clock)
