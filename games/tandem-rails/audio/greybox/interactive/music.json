@@ -1,0 +1,426 @@
+{
+  "sampleRate": 48000,
+  "ppq": 960,
+  "meter": [
+    4,
+    4
+  ],
+  "layers": [
+    {
+      "id": "core",
+      "gainLR": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "body",
+      "gainLR": [
+        1.06,
+        0.87
+      ]
+    },
+    {
+      "id": "spark",
+      "gainLR": [
+        0.83,
+        1.07
+      ]
+    }
+  ],
+  "vertical": {
+    "intervalBars": 4,
+    "raiseAt": 0.85,
+    "lowerBelow": 0.6,
+    "fadeMs": 40,
+    "initialLayers": 1
+  },
+  "junction": {
+    "fromTracks": [
+      "g1",
+      "g2",
+      "common"
+    ],
+    "lockAtBar": 29,
+    "insertBeforeBar": 33,
+    "scenes": [
+      "boss",
+      "cupboard"
+    ],
+    "fallback": "continue"
+  },
+  "tracks": {
+    "g1": {
+      "title": "糸巻きリレー",
+      "midi": "g1/g1.mid",
+      "mix": "g1/g1.wav",
+      "stems": {
+        "core": "g1/core.wav",
+        "body": "g1/body.wav",
+        "spark": "g1/spark.wav"
+      },
+      "bars": 56,
+      "frames": 4300800,
+      "startOffsetFrames": 0,
+      "sections": [
+        {
+          "id": "Dispatch",
+          "bar": 1,
+          "frame": 0,
+          "bpm": 150.0,
+          "key": "C",
+          "energy": 2,
+          "label": "並んで出発"
+        },
+        {
+          "id": "Climb",
+          "bar": 9,
+          "frame": 614400,
+          "bpm": 125.0,
+          "key": "C",
+          "energy": 1,
+          "label": "糸巻きの坂"
+        },
+        {
+          "id": "Drop",
+          "bar": 17,
+          "frame": 1351680,
+          "bpm": 187.5,
+          "key": "C",
+          "energy": 4,
+          "label": "すれ違う急降下"
+        },
+        {
+          "id": "Junction",
+          "bar": 25,
+          "frame": 1843200,
+          "bpm": 150.0,
+          "key": "D",
+          "energy": 2,
+          "label": "分岐の手前"
+        },
+        {
+          "id": "Lock",
+          "bar": 29,
+          "frame": 2150400,
+          "bpm": 150.0,
+          "key": "D",
+          "energy": 2,
+          "label": "進路確定"
+        },
+        {
+          "id": "Resume",
+          "bar": 33,
+          "frame": 2457600,
+          "bpm": 150.0,
+          "key": "D",
+          "energy": 2,
+          "label": "合流"
+        },
+        {
+          "id": "Sprint",
+          "bar": 41,
+          "frame": 3072000,
+          "bpm": 150.0,
+          "key": "Eb",
+          "energy": 3,
+          "label": "追い抜き"
+        },
+        {
+          "id": "Finish",
+          "bar": 49,
+          "frame": 3686400,
+          "bpm": 150.0,
+          "key": "C",
+          "energy": 4,
+          "label": "同時ゴール"
+        }
+      ]
+    },
+    "g2": {
+      "title": "猫の足音",
+      "midi": "g2/g2.mid",
+      "mix": "g2/g2.wav",
+      "stems": {
+        "core": "g2/core.wav",
+        "body": "g2/body.wav",
+        "spark": "g2/spark.wav"
+      },
+      "bars": 56,
+      "frames": 4300800,
+      "startOffsetFrames": 0,
+      "sections": [
+        {
+          "id": "Dispatch",
+          "bar": 1,
+          "frame": 0,
+          "bpm": 150.0,
+          "key": "D",
+          "energy": 2,
+          "label": "ふたりで発車"
+        },
+        {
+          "id": "Climb",
+          "bar": 9,
+          "frame": 614400,
+          "bpm": 125.0,
+          "key": "E",
+          "energy": 1,
+          "label": "身をかがめて上る"
+        },
+        {
+          "id": "Drop",
+          "bar": 17,
+          "frame": 1351680,
+          "bpm": 187.5,
+          "key": "E",
+          "energy": 4,
+          "label": "急降下"
+        },
+        {
+          "id": "Junction",
+          "bar": 25,
+          "frame": 1843200,
+          "bpm": 150.0,
+          "key": "D",
+          "energy": 2,
+          "label": "分岐の手前"
+        },
+        {
+          "id": "Lock",
+          "bar": 29,
+          "frame": 2150400,
+          "bpm": 150.0,
+          "key": "D",
+          "energy": 2,
+          "label": "進路確定"
+        },
+        {
+          "id": "Resume",
+          "bar": 33,
+          "frame": 2457600,
+          "bpm": 150.0,
+          "key": "D",
+          "energy": 2,
+          "label": "合流"
+        },
+        {
+          "id": "Sprint",
+          "bar": 41,
+          "frame": 3072000,
+          "bpm": 150.0,
+          "key": "F",
+          "energy": 3,
+          "label": "猫の足音"
+        },
+        {
+          "id": "Finish",
+          "bar": 49,
+          "frame": 3686400,
+          "bpm": 150.0,
+          "key": "F",
+          "energy": 4,
+          "label": "全力疾走"
+        }
+      ]
+    },
+    "common": {
+      "title": "工作台の冒険",
+      "midi": "common/common.mid",
+      "mix": "common/common.wav",
+      "stems": {
+        "core": "common/core.wav",
+        "body": "common/body.wav",
+        "spark": "common/spark.wav"
+      },
+      "bars": 56,
+      "frames": 4300800,
+      "startOffsetFrames": 0,
+      "sections": [
+        {
+          "id": "Dispatch",
+          "bar": 1,
+          "frame": 0,
+          "bpm": 150.0,
+          "key": "B",
+          "energy": 2,
+          "label": "机の上"
+        },
+        {
+          "id": "Climb",
+          "bar": 9,
+          "frame": 614400,
+          "bpm": 125.0,
+          "key": "B",
+          "energy": 1,
+          "label": "定規の上り坂"
+        },
+        {
+          "id": "Drop",
+          "bar": 17,
+          "frame": 1351680,
+          "bpm": 187.5,
+          "key": "B",
+          "energy": 4,
+          "label": "机の縁から急降下"
+        },
+        {
+          "id": "Junction",
+          "bar": 25,
+          "frame": 1843200,
+          "bpm": 150.0,
+          "key": "D",
+          "energy": 2,
+          "label": "分岐の手前"
+        },
+        {
+          "id": "Lock",
+          "bar": 29,
+          "frame": 2150400,
+          "bpm": 150.0,
+          "key": "D",
+          "energy": 2,
+          "label": "進路確定"
+        },
+        {
+          "id": "Resume",
+          "bar": 33,
+          "frame": 2457600,
+          "bpm": 150.0,
+          "key": "D",
+          "energy": 2,
+          "label": "合流"
+        },
+        {
+          "id": "Sprint",
+          "bar": 41,
+          "frame": 3072000,
+          "bpm": 150.0,
+          "key": "E",
+          "energy": 3,
+          "label": "木製の橋"
+        },
+        {
+          "id": "Finish",
+          "bar": 49,
+          "frame": 3686400,
+          "bpm": 150.0,
+          "key": "B",
+          "energy": 4,
+          "label": "ゴールへ"
+        }
+      ]
+    },
+    "boss": {
+      "title": "黒ひげの大追跡",
+      "midi": "boss/boss.mid",
+      "mix": "boss/boss.wav",
+      "stems": {
+        "core": "boss/core.wav",
+        "body": "boss/body.wav",
+        "spark": "boss/spark.wav"
+      },
+      "bars": 32,
+      "frames": 2150400,
+      "startOffsetFrames": 0,
+      "sections": [
+        {
+          "id": "Entrance",
+          "bar": 1,
+          "frame": 0,
+          "bpm": 150.0,
+          "key": "Dm",
+          "energy": 3,
+          "label": "前足が見えた"
+        },
+        {
+          "id": "Pounce",
+          "bar": 5,
+          "frame": 307200,
+          "bpm": 187.5,
+          "key": "Dm",
+          "energy": 4,
+          "label": "飛びかかる猫"
+        },
+        {
+          "id": "Claws",
+          "bar": 17,
+          "frame": 1044480,
+          "bpm": 187.5,
+          "key": "Gm",
+          "energy": 4,
+          "label": "二度目の猫パンチ"
+        },
+        {
+          "id": "Escape",
+          "bar": 25,
+          "frame": 1536000,
+          "bpm": 150.0,
+          "key": "D",
+          "energy": 3,
+          "label": "すり抜ける"
+        },
+        {
+          "id": "Return",
+          "bar": 29,
+          "frame": 1843200,
+          "bpm": 150.0,
+          "key": "Bm",
+          "energy": 2,
+          "label": "本線へ"
+        }
+      ]
+    },
+    "cupboard": {
+      "title": "ティーカップの抜け道",
+      "midi": "cupboard/cupboard.mid",
+      "mix": "cupboard/cupboard.wav",
+      "stems": {
+        "core": "cupboard/core.wav",
+        "body": "cupboard/body.wav",
+        "spark": "cupboard/spark.wav"
+      },
+      "bars": 32,
+      "frames": 2703360,
+      "startOffsetFrames": 0,
+      "sections": [
+        {
+          "id": "Entrance",
+          "bar": 1,
+          "frame": 0,
+          "bpm": 150.0,
+          "key": "D",
+          "energy": 2,
+          "label": "食器棚の入口"
+        },
+        {
+          "id": "Tea cups",
+          "bar": 9,
+          "frame": 614400,
+          "bpm": 125.0,
+          "key": "Eb",
+          "energy": 1,
+          "label": "カップの間"
+        },
+        {
+          "id": "Porcelain",
+          "bar": 17,
+          "frame": 1351680,
+          "bpm": 125.0,
+          "key": "E",
+          "energy": 1,
+          "label": "磁器の回廊"
+        },
+        {
+          "id": "Return",
+          "bar": 25,
+          "frame": 2088960,
+          "bpm": 150.0,
+          "key": "D",
+          "energy": 2,
+          "label": "本線へ"
+        }
+      ]
+    }
+  }
+}
