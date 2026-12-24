@@ -3,21 +3,21 @@
   "effects": {
     "tap-wood": {
       "file": "se/tap-wood.wav",
-      "policy": "immediate",
+      "policy": "eighth",
       "durationMs": 103,
-      "impactMs": null
+      "impactMs": 12
     },
     "tap-brass": {
       "file": "se/tap-brass.wav",
-      "policy": "immediate",
+      "policy": "eighth",
       "durationMs": 130,
-      "impactMs": null
+      "impactMs": 21
     },
     "tap-felt": {
       "file": "se/tap-felt.wav",
-      "policy": "immediate",
+      "policy": "eighth",
       "durationMs": 237,
-      "impactMs": null
+      "impactMs": 15
     },
     "hold": {
       "file": "se/hold.wav",
@@ -27,33 +27,35 @@
     },
     "release": {
       "file": "se/release.wav",
-      "policy": "immediate",
+      "policy": "eighth",
       "durationMs": 170,
-      "impactMs": null
+      "impactMs": 38
     },
     "switch": {
       "file": "se/switch.wav",
-      "policy": "immediate",
+      "policy": "eighth",
       "durationMs": 248,
-      "impactMs": null
+      "impactMs": 87
     },
     "retrigger": {
       "file": "se/retrigger.wav",
-      "policy": "immediate",
+      "policy": "eighth",
       "durationMs": 259,
-      "impactMs": null
+      "impactMs": 12
     },
     "link": {
       "file": "se/link.wav",
       "policy": "beat",
       "durationMs": 278,
-      "impactMs": 163
+      "impactMs": 163,
+      "minLeadBeats": 1
     },
     "relay": {
       "file": "se/relay.wav",
       "policy": "beat",
       "durationMs": 398,
-      "impactMs": 299
+      "impactMs": 299,
+      "minLeadBeats": 1
     },
     "burst": {
       "file": "se/burst.wav",
@@ -65,33 +67,33 @@
       "file": "se/miss.wav",
       "policy": "immediate",
       "durationMs": 265,
-      "impactMs": null
+      "impactMs": 13
     },
     "cat": {
       "file": "se/cat.wav",
       "policy": "cue",
       "durationMs": 946,
-      "impactMs": null
+      "impactMs": 386
     }
   },
   "tracks": {
     "g1": {
       "tapA": "tap-wood",
       "tapB": "tap-brass",
-      "reply": "relay",
-      "replyGainDb": -2
+      "cooperation": "relay",
+      "cooperationGainDb": -2
     },
     "g2": {
       "tapA": "tap-felt",
       "tapB": "tap-brass",
-      "reply": "link",
-      "replyGainDb": -3
+      "cooperation": "link",
+      "cooperationGainDb": -3
     },
     "common": {
       "tapA": "tap-wood",
       "tapB": "tap-felt",
-      "reply": "link",
-      "replyGainDb": -1
+      "cooperation": "link",
+      "cooperationGainDb": -1
     }
   }
 }
