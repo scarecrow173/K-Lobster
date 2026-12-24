@@ -27,12 +27,27 @@ local function hand()
 end
 export type Hand = typeof(hand())
 local function new(round: Round, markers: { Marker }, partnerPulse: boolean)
+	local independent = round.mode == "G-1"
 	local hands = { hand(), hand() }
 	local lanes: { { Marker } } = { {}, {} }
 	local byNote: { [Note]: Marker } = {}
 	local pairs: { { Note } } = {}
-	for _, marker in markers do
+	-- A relay travels only between consecutive, opposite hands in this phrase.
+	-- A detour can repeat a hand, or hand over on an eighth instead of the beat.
+	local passes: { [Note]: number } = {}
+	for i, marker in markers do
 		local n = marker.note
+		local following = markers[i + 1]
+		if n.link == "relay" and following then
+			local target = following.note
+			if
+				target.link == "relay"
+				and target.side ~= n.side
+				and math.floor(n.slot / 8) == math.floor(target.slot / 8)
+			then
+				passes[n] = round.clock.slot(target.slot)
+			end
+		end
 		byNote[n] = marker
 		table.insert(lanes[n.side], marker)
 		if n.link == "sync" or n.link == "burst" then
@@ -47,16 +62,16 @@ local function new(round: Round, markers: { Marker }, partnerPulse: boolean)
 	local nextPair = 1
 	local sent: { [number]: boolean } = {}
 	local team = { kind = "", at = -math.huge, count = 0, failure = "", failedAt = -math.huge }
-	local relay = { from = 0, at = -math.huge, pending = false }
+	local relay = { from = 0, at = -math.huge, arrival = -math.huge, pending = false }
 
 	local function control(side: number, key: string, down: boolean)
 		local h = hands[side]
 		if key == "A" then
 			if down then
 				h.pressed = true
-				h.contact = if side == 1 then h.direction else 0
+				h.contact = if independent then lanes[side][1].lane elseif side == 1 then h.direction else 0
 			end
-		else
+		elseif not independent then
 			local dir = if key == "L" then -1 else 1
 			if down then
 				h.direction = dir
@@ -95,8 +110,8 @@ local function new(round: Round, markers: { Marker }, partnerPulse: boolean)
 		if partnerPulse and other.hold and other.hold.slot < n.slot and round.supported(3 - side) and n.key ~= "u" then
 			other.echoed = true
 		end
-		if n.link == "relay" and n.slot % 8 < 6 then
-			relay.pending, relay.from = true, side
+		if passes[n] then
+			relay.pending, relay.from, relay.arrival = true, side, passes[n]
 		end
 	end
 

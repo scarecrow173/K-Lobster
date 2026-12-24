@@ -330,6 +330,7 @@ function Chart.run(mode: string, rules: any, song: string?, onMiss: ((Note) -> (
 		supported = function(side: number)
 			return holds[side] ~= nil
 		end,
+		mode = mode,
 		clock = clock,
 		notes = notes,
 		stats = stats,

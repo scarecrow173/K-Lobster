@@ -19,7 +19,7 @@ local function rig(partnerPulse: boolean?)
 			state.control(side, key, down)
 		end
 	)
-	state = Feedback(session.round, Rail(session.round.notes).markers, partnerPulse ~= false)
+	state = Feedback(session.round, Rail(session.round.mode, session.round.notes).markers, partnerPulse ~= false)
 	local function step(t: number)
 		session.step(t)
 		state.step(t)

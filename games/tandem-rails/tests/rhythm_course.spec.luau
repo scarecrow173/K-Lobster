@@ -158,7 +158,7 @@ return function(test: (string, () -> ()) -> ())
 	test("all Paws prompts reach their receivers on the authored beat across speed changes", function()
 		local clock = Transport("g2")
 		local notes = chart.make("G-2", "g2")
-		local rail = Rail(notes, clock)
+		local rail = Rail("G-2", notes, clock)
 		local early = rail.sample(28.16 - 0.48)
 		for _, m in early.markers do
 			near(m.beats, m.note.slot / 2 - 63)

@@ -91,7 +91,7 @@ return function(scene: Instance, origin: CFrame, notes: { Chart.Note }, clock: T
 	cues.WorldPivot = origin
 	cues.Parent = scene
 	local receivers, line = signs.receptors(cues, origin)
-	local chart = compile(notes, clock)
+	local chart = compile("G-2", notes, clock)
 	local reserve, place, finish, close = pool(cues, chart.horizon)
 	local heads, bands, bridges = {}, {}, {}
 	for _, m in chart.markers do

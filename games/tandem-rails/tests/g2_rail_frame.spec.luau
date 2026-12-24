@@ -9,7 +9,7 @@ end
 
 return function(test: (string, () -> ()) -> ())
 	local notes = Chart.make("G-2")
-	local rail = compile(notes)
+	local rail = compile("G-2", notes)
 	local frame = rail.sample
 	test("G-2 preview clips the active right hold and connects only the designated pair", function()
 		local preview = frame(Rhythm.time(33, 5))
@@ -97,7 +97,7 @@ return function(test: (string, () -> ()) -> ())
 			assert(cursor == head.finish, "sustain stops on its release")
 		end
 		assert(#rail.markers == 380 and holds == 54, "expected the complete G-2 practice score")
-		local sample = compile(Chart.make("G-2")).sample
+		local sample = compile("G-2", Chart.make("G-2")).sample
 		local held = sample(Rhythm.time(9, 2)).bands[1].note
 		held.result = "MISS"
 		for _, band in sample(Rhythm.time(9, 3)).bands do

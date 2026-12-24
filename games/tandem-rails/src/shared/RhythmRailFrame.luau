@@ -30,7 +30,16 @@ local function symbol(note: Chart.Note, lane: number, previous: Marker?): string
 	return "Direction"
 end
 
-return function(notes: { Chart.Note }, transport: Transport.Clock?)
+local function placement(mode: string, note: Chart.Note, prior: Marker?): (number, string)
+	if mode == "G-1" then
+		return if note.side == 1 then -1 else 1, if note.side == 1 then "Circle" else "Diamond"
+	end
+	local lane = directions[note.key]
+		or (if note.side == 2 then 0 elseif note.key == "u" then (prior :: Marker).lane else -1)
+	return lane, symbol(note, lane, prior)
+end
+
+return function(mode: string, notes: { Chart.Note }, transport: Transport.Clock?)
 	local clock = transport or Transport(nil)
 	local markers: { Marker } = {}
 	local bands: { Band } = {}
@@ -41,8 +50,8 @@ return function(notes: { Chart.Note }, transport: Transport.Clock?)
 	for _, note in notes do
 		local side = note.side
 		local prior = previous[side]
-		local lane = directions[note.key] or (if side == 2 then 0 elseif note.key == "u" then prior.lane else -1)
-		local marker = { note = note, lane = lane, glyph = symbol(note, lane, prior), beats = 0 }
+		local lane, glyph = placement(mode, note, prior)
+		local marker = { note = note, lane = lane, glyph = glyph, beats = 0 }
 		table.insert(markers, marker)
 		local hold = holds[side]
 		if hold then
