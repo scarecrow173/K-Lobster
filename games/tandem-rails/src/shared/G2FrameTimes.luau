@@ -1,6 +1,6 @@
 --!strict
 -- Elapsed render intervals, never a timing source for the game.
-local R = require("./Rhythm")
+local Transport = require("./RhythmTransport")
 local function summary(values: { number })
 	local n = #values
 	if n == 0 then
@@ -18,19 +18,21 @@ local function summary(values: { number })
 	}
 end
 
-return function()
+return function(transport: Transport.Clock?)
+	local clock = transport or Transport(nil)
 	local section: { number } = {}
 	local burst: { number } = {}
 	local count, since = 0, -math.huge
-	local first, last = R.time(33, 0), R.time(34, 0)
+	local first, last = clock.time(128), clock.time(132)
 	local function record(t: number, dt: number, awards: number)
 		if awards > count then
 			since, count = t, awards
 		end
-		if t >= first and t < last then
+		-- Decimal timestamps and beat multiples may differ by one floating point unit.
+		if t >= first - 1e-9 and t < last - 1e-9 then
 			table.insert(section, dt)
 		end
-		if t - since < 2 * R.beat then
+		if clock.at(t) - clock.at(since) < 2 - 1e-9 then
 			table.insert(burst, dt)
 		end
 	end

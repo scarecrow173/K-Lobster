@@ -128,6 +128,7 @@ return function(
 	end
 	return {
 		scene = scene,
+		course = rail.course,
 		origin = origin,
 		kitten = kitten,
 		coach = coach,

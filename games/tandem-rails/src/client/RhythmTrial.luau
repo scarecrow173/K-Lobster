@@ -58,7 +58,7 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 	end
 	local offsets = { workspace:GetAttribute("RhythmPad1Ms") or 0, workspace:GetAttribute("RhythmPad2Ms") or 0 }
 	local display = workspace:GetAttribute("RhythmDisplayMs") or 0
-	local samples = if trial.variant == "G-2" then frameTimes() else nil
+	local samples = if trial.variant == "G-2" then frameTimes(clock) else nil
 	repeat
 		run.RenderStepped:Wait()
 	until game:IsLoaded() or port.cancel

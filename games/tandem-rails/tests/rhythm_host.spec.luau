@@ -2,6 +2,18 @@
 local Host = require("../src/client/RhythmHost")
 local padControl = require("../src/client/RhythmPad")
 return function(test: (string, () -> ()) -> ())
+	test("only the manual 3D ride opts into Paws and keeps the first pad armed", function()
+		local song
+		local host = Host(function()
+			return true
+		end, function(trial, port)
+			song = trial.song
+			port.active = false
+		end)
+		assert(host.menu("G-2", "human", "3d", false) and song == "g2")
+		assert(host.menu("G-2", "human") and song == nil)
+		assert(host.menu("G-1", "human") and song == nil)
+	end)
 	test("the Studio framing preview never joins an armed, recorded or manual song", function()
 		local port: any
 		local available = false

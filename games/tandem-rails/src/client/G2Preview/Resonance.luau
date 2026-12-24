@@ -2,7 +2,7 @@
 -- Short, world-space strokes. The note field and camera never move with an award.
 local storage = game:GetService("ReplicatedStorage")
 local GuiService = game:GetService("GuiService")
-local R = require(storage.Shared.Rhythm)
+local Transport = require(storage.Shared.RhythmTransport)
 local Feedback = require(storage.Shared.G2Feedback)
 local Spring = require(storage.Packages.FractalitySpring)
 local parts = require(script.Parent.Parts)
@@ -61,19 +61,19 @@ local function handoff(parent: Instance, origin: CFrame)
 	end
 	local shown = false
 	return function(age: number, from: number, reduced: boolean)
-		if age >= R.beat and not shown then
+		if age >= 1 and not shown then
 			return
 		end
-		shown = age < R.beat
+		shown = age < 1
 		for i, dot in lights do
-			local t = age / R.beat - (i - 1) * 0.057
+			local t = age - (i - 1) * 0.057
 			if not shown or t < 0 or (reduced and i > 1) then
 				dot.Transparency = 1
 			else
 				local sign = if from == 1 then 1 else -1
 				local phase = if reduced then 1 else t
 				dot.CFrame = origin * cf(sign * (phase - 0.5) * 5.4, 2.91 + 1.05 * math.sin(phase * math.pi), 3.68)
-				dot.Transparency = math.max(0, (age / R.beat - 0.75) * 4)
+				dot.Transparency = math.max(0, (age - 0.75) * 4)
 			end
 		end
 	end
@@ -146,7 +146,7 @@ local function burst(parent: Instance, origin: CFrame, cat: Model)
 	end
 end
 
-return function(scene: Instance, origin: CFrame, kitten: Model)
+return function(scene: Instance, origin: CFrame, kitten: Model, clock: Transport.Clock)
 	local folder = Instance.new("Folder")
 	folder.Name = "TeamEffects"
 	folder.Parent = scene
@@ -161,7 +161,7 @@ return function(scene: Instance, origin: CFrame, kitten: Model)
 		local age = t - state.team.at
 		left(age, reduced)
 		right(age, reduced)
-		pass(t - state.relay.at, state.relay.from, reduced)
+		pass(clock.at(t) - clock.at(state.relay.at), state.relay.from, reduced)
 		rush(if state.team.kind == "burst" then age else math.huge, dt, reduced)
 	end
 end

@@ -33,7 +33,12 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 		local waitForPad = presentation == "3d" and controller == "human"
 		local rear = if waitForPad and not secondPad then "cpu" else controller
 		return launch(
-			{ variant = mode, presentation = presentation or "2d", controllers = { Front = controller, Rear = rear } },
+			{
+				variant = mode,
+				song = if presentation == "3d" then "g2" else nil,
+				presentation = presentation or "2d",
+				controllers = { Front = controller, Rear = rear },
+			},
 			nil,
 			if waitForPad then 1 else nil
 		)

@@ -2,6 +2,8 @@
 local GuiService = game:GetService("GuiService")
 local shared = game:GetService("ReplicatedStorage").Shared
 local R = require(shared.Rhythm)
+local Transport = require(shared.RhythmTransport)
+local Course = require(shared.RhythmCourse)
 local Feedback = require(shared.G2Feedback)
 local ui = require(script.Parent.Panels)
 local signs = require(script.Parent.RailSigns)
@@ -12,13 +14,18 @@ local colors = { orange, cyan }
 local grades: { [string]: Color3 } = {
 	PERFECT = Color3.fromHex("ffe371"),
 	GREAT = Color3.fromHex("71ffba"),
-	GOOD = Color3.fromHex("e2eaff"),
+	GOOD = Color3.fromHex("93c6ff"),
 	MISS = Color3.fromHex("ff94a4"),
 }
 local roles, names = { "Front", "Rear" }, { "方向", "打撃" }
 local events: { [string]: string } = { hold = "保持  ", switch = "切替  ", release = "解除  " }
-local awarded: { [string]: string } =
-	{ relay = "RELAY!", overlap = "重ね技  LINK!", sync = "同期  SYNC!", burst = "BURST!" }
+local awarded: { [string]: string } = {
+	interlock = "交互   LINK!",
+	relay = "RELAY!",
+	overlap = "重ね技  LINK!",
+	sync = "同期  SYNC!",
+	burst = "BURST!",
+}
 local failures: { [string]: string } = {
 	missing = "同期   未入力",
 	spread = "同期   打点差",
@@ -39,29 +46,38 @@ end
 local function verdict(gui: ScreenGui, camera: Camera, line: BasePart, role: string)
 	local word = Instance.new("TextLabel")
 	word.Name = role .. "Grade"
-	word.BackgroundTransparency = 1
-	word.AnchorPoint = v(0.5, 0.5)
+	word.BackgroundColor3 = Color3.fromHex("201426")
+	round(word, 7)
+	word.AnchorPoint = v(0.5, 0)
 	word.TextScaled = true
 	word.Font = Enum.Font.GothamBlack
 	word.Visible = false
 	local outline = Instance.new("UIStroke")
-	outline.Color = Color3.fromHex("23152a")
+	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	outline.Parent = word
 	word.Parent = gui
 	return function(hand: Feedback.Hand, age: number)
 		local tint = grades[hand.grade]
-		word.Visible = tint ~= nil and age < 0.36
+		word.Visible = tint ~= nil and age < 0.53
 		if not word.Visible then
 			return
 		end
 		-- WorldToViewportPoint shares the DeviceSafeInsets origin of this ScreenGui.
-		local point = camera:WorldToViewportPoint(line.CFrame * Vector3.new(hand.lane * signs.outer, -1.32, 0))
-		local height = math.clamp(gui.AbsoluteSize.Y * 0.032, 15, 40)
-		word.Position, word.Size = xy(point.X, point.Y), xy(6 * height, height)
-		outline.Thickness = math.clamp(height / 15, 1, 2)
-		word.Text, word.TextColor3 = hand.grade, tint
-		local fade = math.clamp((age - 0.26) / 0.10, 0, 1)
+		local point = camera:WorldToViewportPoint(line.CFrame * Vector3.new(hand.lane * signs.outer, 0, 0))
+		local right = camera:WorldToViewportPoint(line.CFrame * Vector3.new(signs.outer, 0, 0))
+		local center = camera:WorldToViewportPoint(line.Position)
+		local spacing = math.abs(right.X - center.X)
+		local height = math.clamp(gui.AbsoluteSize.Y * 0.041, 18, 46)
+		local accent = if hand.grade == "PERFECT" then 1.12 elseif hand.grade == "GREAT" then 1.04 else 1
+		local bump = if GuiService.ReducedMotionEnabled then 0 else 0.09 * math.clamp(1 - age / 0.12, 0, 1)
+		height *= accent + bump
+		word.Position = xy(point.X, point.Y + height * 0.26)
+		word.Size = xy(math.min(5.1 * height, 0.90 * spacing), height)
+		outline.Thickness = if hand.grade == "PERFECT" then 2.6 else 1.4
+		word.Text, word.TextColor3, outline.Color = hand.grade, tint, tint
+		local fade = math.clamp((age - 0.4) / 0.13, 0, 1)
 		word.TextTransparency, outline.Transparency = fade, fade
+		word.BackgroundTransparency = 0.1 + 0.9 * fade
 	end
 end
 
@@ -90,13 +106,21 @@ return function(
 	controllers: { [string]: string },
 	stats: { points: number, links: number, burst: number, gauge: number },
 	strike: string,
-	dispatch: (string) -> ()
+	dispatch: (string) -> (),
+	clock: Transport.Clock,
+	course: Course.Course
 )
 	local panel, scale = ui.cards(gui)
 	local track = panel("Track", 0, 0, 228, 103)
 	local title = label(track, "Tandem Rails", v(16, 6), 204, 30, ivory)
 	title.Font = Enum.Font.FredokaOne
-	local info = label(track, string.format("G-2    /    %d BPM", 60 / R.beat), v(17, 44), 201, 16, gold)
+	if clock.track then
+		title.Text = clock.track.title
+		title.TextSize = 24
+		title.Font = Enum.Font.GothamBold
+	end
+	local info =
+		label(track, string.format("G-2    /    %g BPM", 60 / clock.section(0).period), v(17, 44), 201, 16, gold)
 	local bar = label(track, "全 56 小節", v(17, 69), 201, 17, ivory)
 	local board = panel("Score", 1, 0, 215, 90)
 	local score = center(board, "0000000", 1, 215, 42, ivory)
@@ -113,7 +137,7 @@ return function(
 		feedback[side] = label(card, "", v(16, 30), 207, 21, ivory)
 		captions[side] = label(
 			card,
-			if side == 1 then "共鳴     0 / 100" else "ゴールまで    " .. R.duration .. " 秒",
+			if side == 1 then "共鳴     0 / 100" else "ゴールまで    " .. clock.duration .. " 秒",
 			v(17, 57),
 			209,
 			15,
@@ -239,13 +263,24 @@ return function(
 			readout.TextColor3 = Color3.fromHex(colors[side])
 		end
 	end
+	local approaches = { Climb = "上り", Drop = "急降下", Junction = "水平へ" }
 	local function draw(t: number, state: Feedback.State)
 		for side, hand in state.hands do
 			response(side, hand, t)
 		end
-		local progress = math.clamp(t / R.duration, 0, 1)
-		local measure = math.clamp(math.floor(t / R.bar) + 1, 1, 56)
-		bar.Text = if t < 0 then "予備拍   /   8" else string.format("BAR   %02d   /   56", measure)
+		local progress = math.clamp(t / clock.duration, 0, 1)
+		local beat = clock.at(t)
+		local section = clock.section(t)
+		local measure = math.clamp(math.floor(beat / 4) + 1, 1, 56)
+		info.Text = string.format("G-2  /  %g BPM   %s", 60 / section.period, section.key)
+		local upcoming, left = course.warning(t)
+		if upcoming and left then
+			bar.Text = string.format("%s   あと %d 拍", approaches[upcoming], math.ceil(left))
+			bar.TextColor3 = Color3.fromHex(gold)
+		else
+			bar.Text = if t < 0 then "予備拍   /   8" else string.format("BAR   %02d   /   56", measure)
+			bar.TextColor3 = Color3.fromHex(ivory)
+		end
 		score.Text = string.format("%07d", stats.points)
 		totals.Text = string.format("LINK  %d     BURST  %d", stats.links, stats.burst)
 		meters[1].Size = UDim2.fromScale(stats.gauge / 100, 1)
@@ -253,17 +288,17 @@ return function(
 		captions[1].Text = if stats.gauge >= 100
 			then "共鳴     BURST READY"
 			else "共鳴     " .. stats.gauge .. " / 100"
-		captions[2].Text = string.format("ゴールまで    %.1f 秒", math.max(0, R.duration - math.max(0, t)))
+		captions[2].Text = string.format("ゴールまで    %.1f 秒", math.max(0, clock.duration - math.max(0, t)))
 		if t < -R.countIn then
 			noticeText("READY", gold)
 		elseif t < 0 then
-			noticeText("カウント     " .. math.ceil(-t / R.beat), gold)
+			noticeText("カウント     " .. math.ceil(-beat), gold)
 		elseif
 			t - state.team.at < 0.72
 			and (
 				state.team.kind == "burst"
 				or state.team.kind == "sync"
-				or math.floor(t / R.bar) == math.floor(state.team.at / R.bar)
+				or math.floor(beat / 4) == math.floor(clock.at(state.team.at) / 4)
 			)
 		then
 			noticeText(awarded[state.team.kind], if state.team.kind == "burst" then gold else violet)
