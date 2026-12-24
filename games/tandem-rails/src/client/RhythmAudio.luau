@@ -126,28 +126,50 @@ function Audio.prepare(clips: { [string]: Clip }, music: any?)
 		end
 		return false
 	end
-	local samples, spread, drift, missing = 0, 0, 0, 0
+	local spreads, drifts = {}, {}
+	local missing, maximum, worstAt, longest, late = 0, 0, 0, 0, 0
 	local function measure(t: number)
 		if #stems == 0 or t < 0.2 or t > stems[1].TimeLength - 0.2 then
 			return
 		end
-		local first = stems[1].TimePosition
+		local first, last = math.huge, -math.huge
 		for _, a in stems do
 			if not a.IsPlaying then
 				missing += 1
 			end
-			spread = math.max(spread, math.abs(first - a.TimePosition))
-			drift = math.max(drift, math.abs(t - a.TimePosition))
+			local value = a.TimePosition
+			first = math.min(first, value)
+			last = math.max(last, value)
 		end
-		samples += 1
+		local drift = math.max(math.abs(t - first), math.abs(t - last))
+		table.insert(spreads, last - first)
+		table.insert(drifts, drift)
+		if drift > maximum then
+			maximum, worstAt = drift, t
+		end
+		late = if drift > 0.03 then late + 1 else 0
+		longest = math.max(longest, late)
+	end
+	local function milliseconds(seconds: number)
+		return math.round(seconds * 100000) / 100
+	end
+	local function percentile(list: { number }, ratio: number)
+		return milliseconds(list[math.ceil(#list * ratio)] or 0)
 	end
 	return {
 		measure = measure,
 		report = function()
+			table.sort(spreads)
+			table.sort(drifts)
 			return {
-				samples = samples,
-				maxSpreadMs = math.round(spread * 1000),
-				maxDriftMs = math.round(drift * 1000),
+				samples = #drifts,
+				maxSpreadMs = percentile(spreads, 1),
+				p95SpreadMs = percentile(spreads, 0.95),
+				maxDriftMs = percentile(drifts, 1),
+				p95DriftMs = percentile(drifts, 0.95),
+				medianDriftMs = percentile(drifts, 0.5),
+				longestOver30MsFrames = longest,
+				worstAt = math.round(worstAt * 1000) / 1000,
 				missing = missing,
 			}
 		end,

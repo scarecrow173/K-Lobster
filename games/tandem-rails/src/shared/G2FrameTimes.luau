@@ -21,10 +21,22 @@ end
 return function(transport: Transport.Clock?)
 	local clock = transport or Transport(nil)
 	local section: { number } = {}
+	local song: { number } = {}
+	local climb: { number } = {}
+	local drop: { number } = {}
 	local burst: { number } = {}
 	local count, since = 0, -math.huge
 	local first, last = clock.time(128), clock.time(132)
 	local function record(t: number, dt: number, awards: number)
+		if t >= 0 and t < clock.duration then
+			table.insert(song, dt)
+			local id = clock.section(t).id
+			if id == "Climb" then
+				table.insert(climb, dt)
+			elseif id == "Drop" then
+				table.insert(drop, dt)
+			end
+		end
 		if awards > count then
 			since, count = t, awards
 		end
@@ -39,7 +51,13 @@ return function(transport: Transport.Clock?)
 	return {
 		record = record,
 		summary = function()
-			return { bar33 = summary(section), burst = summary(burst) }
+			return {
+				song = summary(song),
+				climb = summary(climb),
+				drop = summary(drop),
+				bar33 = summary(section),
+				burst = summary(burst),
+			}
 		end,
 	}
 end
