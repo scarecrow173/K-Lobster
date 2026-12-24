@@ -17,6 +17,7 @@ type Row = { seat: string, at: number, action: string }
 type Trial = {
 	variant: string,
 	song: string?,
+	legacyChord: boolean?,
 	controllers: { [string]: string },
 	recording: { Row }?,
 	players: { [string]: any }?,
@@ -60,6 +61,10 @@ local function new(
 )
 	local round = Chart.run(trial.variant, R, trial.song, onMiss)
 	local clock = round.clock
+	local steer = trial.variant == "G-2" and not trial.legacyChord
+	if trial.legacyChord then
+		assert(trial.variant == "G-2" and trial.controllers.Front == "recorded", "chords are for old recordings only")
+	end
 	validateRecording(trial, clock.duration)
 	local bus =
 		Bus.new({ A1 = "button", L1 = "button", R1 = "button", A2 = "button", L2 = "button", R2 = "button" }, 173)
@@ -80,7 +85,8 @@ local function new(
 			return false
 		end
 		if onHit then
-			onHit(side, action, note, link)
+			local event = if note.key == "u" then "up" elseif note.key == "<" or note.key == ">" then "turn" else "down"
+			onHit(side, event, note, link)
 		end
 		return true
 	end
@@ -92,6 +98,21 @@ local function new(
 				if onControl then
 					onControl(side, control, value)
 				end
+				if steer and side == 1 then
+					if control == "A" then
+						if value then
+							strike(side, "button")
+						end
+					elseif value then
+						dirs[side] = control
+						strike(side, "steer")
+					elseif dirs[side] == control then
+						dirs[side] = ""
+						strike(side, "lift")
+					end
+					return
+				end
+				-- Button lanes and pre-D-pad G-2 recordings use button edges.
 				local action = "turn"
 				if control == "A" then
 					held[side] = value
@@ -211,6 +232,9 @@ local function new(
 			return a.elapsed < b.elapsed or (a.elapsed == b.elapsed and a.sequence < b.sequence)
 		end)
 		local out = summarize(round, trial.variant, entries)
+		if steer then
+			out.steering = "dpad"
+		end
 		out.acceptedInputs = {}
 		for _, entry in entries do
 			table.insert(out.acceptedInputs, { seat = entry.role, at = entry.elapsed, action = entry.action })

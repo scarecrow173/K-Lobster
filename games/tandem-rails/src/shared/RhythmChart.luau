@@ -1,5 +1,5 @@
 --!strict
--- Eight slots per bar. d/u = held button edges, l/r = direction change.
+-- Eight slots per bar. d = hold button, l/r = hold direction, </> = switch, u = lift.
 local transport = require("./RhythmTransport")
 local paws = require("./RhythmPaws")
 local Chart = {}
@@ -70,6 +70,7 @@ function Chart.validateRow(mode: string, a: string, b: string, kind: string?)
 			else
 				assert(held == "", "tap inside a hold")
 				if k == "d" then
+					assert(not steer, "direction seat needs a directional hold")
 					held = k
 				elseif k == "l" or k == "r" then
 					assert(steer, "wrong seat")
@@ -248,18 +249,26 @@ function Chart.run(mode: string, rules: any, song: string?, onMiss: ((Note) -> (
 				continue
 			end
 			local k = n.key
-			local matches = if action == "up"
+			local turn = (k == "<" and dir == "L") or (k == ">" and dir == "R")
+			local matches = if action == "up" or action == "lift"
 				then k == "u"
-				elseif action == "turn" then (k == "<" and dir == "L") or (k == ">" and dir == "R")
+				elseif action == "steer" then k:upper() == dir or turn
+				elseif action == "button" then k == "x"
+				elseif action == "turn" then turn
 				else k == "x" or k == "d" or k:upper() == dir
 			if matches and (not best or gap < distance) then
 				best = n
 				distance = gap
 			end
 		end
-		if action == "up" then
+		if action == "up" or action == "lift" then
 			local h = holds[side]
 			local valid = h ~= nil and best ~= nil and h.finish == best.slot
+			-- The pad can pass through neutral during a switch. The direction
+			-- interval check above still breaks an early lift outside that window.
+			if action == "lift" and not valid then
+				return nil, nil
+			end
 			finishHold(side, valid)
 			if not valid then
 				return nil, nil

@@ -43,7 +43,7 @@ return function(
 		feedback[i] = label(0.5, 0.16 + i * 0.29, 0.6, 0.044, "P" .. i, colors[i])
 	end
 	local controls = if mode == "G-2"
-		then strike .. " = HIT    L/R = " .. strike .. " + D-pad    + HOLD    < > SWITCH    ^ RELEASE"
+		then "L/R = D-pad    " .. strike .. " = HIT    + HOLD    < > SWITCH    ^ RELEASE"
 		else strike .. " = HIT     |     Play your lane and answer your partner"
 	label(0.5, 0.88, 0.9, 0.045, controls, white)
 	label(

@@ -111,6 +111,9 @@ class Exchange:
     def validate(self, trial):
         if set(trial["controllers"]) != set(ROLES):
             raise ValueError("rhythm requires Front and Rear only")
+        if trial["variant"] == "G-2" and trial["controllers"]["Front"] != "recorded":
+            # A replacement Front uses today's controls even if Rear is from an old run.
+            trial.setdefault("recordingContext", {})["steering"] = "dpad"
         for role, controller in trial["controllers"].items():
             if controller == "agent":
                 profile = trial["players"][role]
@@ -130,8 +133,11 @@ class Exchange:
         payload = dict(variant=trial["variant"], controllers=trial["controllers"], offset=trial["offset"],
                        players={role: dict(reaction=trial["players"][role]["reaction"] + trial["offset"])
                                 for role in ROLES if trial["controllers"][role] == "agent"})
-        if "recordingContext" in trial:
-            payload["song"] = trial["recordingContext"]["song"]
+        context = trial.get("recordingContext", {})
+        if "song" in context:
+            payload["song"] = context["song"]
+        if trial["variant"] == "G-2" and trial["controllers"]["Front"] == "recorded" and "steering" not in context:
+            payload["legacyChord"] = True
         if "presentation" in trial:
             payload["presentation"] = trial["presentation"]
         if "recording" in trial:

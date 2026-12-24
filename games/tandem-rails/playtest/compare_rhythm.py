@@ -31,8 +31,13 @@ def replay_data(folder, *, replay):
     if mode not in ("G-1", "G-2") or journal["variant"] != mode or result["clear"] is not True:
         raise ValueError(f"{folder}: expected a complete rhythm session and its input record")
     song = result.get("song")
-    if journal.get("context") != ({"song": song} if song else None):
-        raise ValueError(f"{folder}: input context disagrees with the selected song")
+    context = {"song": song} if song else {}
+    if "steering" in result:
+        if mode != "G-2" or result["steering"] != "dpad":
+            raise ValueError(f"{folder}: unknown steering scheme")
+        context["steering"] = result["steering"]
+    if journal.get("context") != (context or None):
+        raise ValueError(f"{folder}: input context disagrees with the selected song or steering")
     controllers = {k: v["controller"] for k, v in session["seats"].items()}
     if replay and (controllers != {"Front": "recorded", "Rear": "recorded"} or not session.get("recording")):
         raise ValueError(f"{folder}: both replay seats must be recorded")
@@ -49,6 +54,8 @@ def replay_data(folder, *, replay):
     if "metrics" in session["observers"] and read(folder / "metrics.json") != metrics:
         raise ValueError(f"{folder}: metrics.json disagrees with result.json")
     chart = f"{mode}/{song}" if song else mode
+    if "steering" in context:
+        chart += "/dpad"
     return chart, rows, {k: v for k, v in metrics.items() if k not in AUDIO}
 
 
@@ -81,6 +88,15 @@ def load(path):
     mode = trial.pop("variant")
     if mode not in ("G-1", "G-2") or result["mode"] != mode or result["id"] != trial["id"]:
         raise ValueError(f"{folder}: expected a matching rhythm result")
+    # D-pad steering is intrinsic to G-2, like the chart variant. Keep the
+    # selected song and all other conditions in the cross-variant comparison.
+    context = trial.get("recordingContext", {})
+    if "steering" in context or "steering" in result:
+        if mode != "G-2" or context.get("steering") != "dpad" or result.get("steering") != "dpad":
+            raise ValueError(f"{folder}: inconsistent steering scheme")
+        del context["steering"]
+        if not context:
+            del trial["recordingContext"]
     if identity["driver"] != "rhythm-" + session["runtime"] or not result["clear"]:
         raise ValueError(f"{folder}: need a complete rhythm session")
     if session["runtime"] == "studio" and result.get("dropped") != 0:

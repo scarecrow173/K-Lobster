@@ -60,6 +60,9 @@ local function new(round: Round, markers: { Marker }, partnerPulse: boolean)
 			local dir = if key == "L" then -1 else 1
 			if down then
 				h.direction = dir
+				if side == 1 and not round.supported(side) then
+					h.pressed, h.contact = true, dir
+				end
 			elseif h.direction == dir then
 				h.direction = 0
 			end

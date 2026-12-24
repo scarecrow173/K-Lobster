@@ -116,15 +116,11 @@ local function grades()
 		song = "g2",
 		controllers = { Front = "recorded", Rear = "recorded" },
 		recording = {
-			{ seat = "Front", at = 3.15, action = "LDown" },
-			{ seat = "Front", at = 3.20, action = "ADown" },
-			{ seat = "Front", at = 3.28, action = "AUp" },
+			{ seat = "Front", at = 3.20, action = "LDown" },
 			{ seat = "Front", at = 3.28, action = "LUp" },
 			{ seat = "Rear", at = 3.65, action = "ADown" },
 			{ seat = "Rear", at = 3.71, action = "AUp" },
-			{ seat = "Front", at = 3.96, action = "RDown" },
-			{ seat = "Front", at = 4.08, action = "ADown" },
-			{ seat = "Front", at = 4.18, action = "AUp" },
+			{ seat = "Front", at = 4.08, action = "RDown" },
 			{ seat = "Front", at = 4.20, action = "RUp" },
 		},
 	}

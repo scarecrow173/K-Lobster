@@ -172,9 +172,9 @@ return function(
 		round(tag, 8)
 		label(guide, text, v(167, y), 477, 21, ivory)
 	end
-	legend(97, "P1   ←   →", "外側の矢印    十字キーの左右 ＋ " .. strike, orange)
+	legend(97, "P1   ←   →", "外側の矢印    十字キーの左右だけ", orange)
 	legend(136, "P2     ◇", "中央のひし形    " .. strike .. " を押す", cyan)
-	legend(175, "長い帯", "押し続ける。二重矢印は方向だけ切替", gold)
+	legend(175, "長い帯", "押したまま。二重矢印で反対側へ", gold)
 	legend(214, "切れ目", "離す。輪付きの矢印は押し直す", gold)
 	legend(253, "紫の鎖", "相棒とそろえる。丸印は方向なしで " .. strike, violet)
 
@@ -222,7 +222,7 @@ return function(
 				name = if avatar == "Loading" then "読込中" elseif avatar == "StandIn" then "仮人形" else "本人"
 			end
 			players[side].Text = "P" .. side .. "   " .. names[side] .. "      " .. (name or "ゲスト")
-			feedback[side].Text = if side == 1 then "左右  ＋  " .. strike else "中央    " .. strike
+			feedback[side].Text = if side == 1 then "十字キー  ←  →" else "中央    " .. strike
 		end
 	end
 	local function ready(side: number)
@@ -253,7 +253,7 @@ return function(
 			readout.Text = if hand.hold
 				then "保持中"
 				elseif nextMarker and nextMarker.glyph == "Button" then "丸印    " .. strike .. " のみ"
-				elseif side == 1 then "左右  ＋  " .. strike
+				elseif side == 1 then "十字キー  ←  →"
 				else "中央    " .. strike
 			readout.TextColor3 = Color3.fromHex(colors[side])
 		end

@@ -385,8 +385,22 @@ return log.Value
 
 def session_transport(args, trial):
     song = getattr(args, "rhythm_song", None)
+    context = {}
     if song:
         if song not in ("common", {"G-1": "g1", "G-2": "g2"}[trial["variant"]]):
             raise ValueError("--rhythm-song must match the variant or be common")
-        trial["recordingContext"] = {"song": song}
+        context["song"] = song
+    if trial["variant"] == "G-2":
+        path = args.session_config.recording
+        # Pre-D-pad recordings have no steering field. The common reader still
+        # checks the complete context, including the selected song.
+        if path:
+            record = json.loads(Path(path).read_text(encoding="utf-8"))
+            original = record.get("context") if isinstance(record, dict) else None
+            if isinstance(original, dict) and "steering" in original:
+                context["steering"] = "dpad"
+        else:
+            context["steering"] = "dpad"
+    if context:
+        trial["recordingContext"] = context
     return runpy.run_path(str(Path(__file__).with_name("rhythm_session.py")))["Exchange"](args)

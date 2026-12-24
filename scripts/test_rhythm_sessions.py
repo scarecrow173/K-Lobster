@@ -54,7 +54,10 @@ class RhythmTest(unittest.TestCase):
         for mode, song in (("G-1", "g1"), ("G-2", "g2"), ("G-2", "common")):
             with self.subTest(mode=mode, song=song):
                 original = self.run_fixed(mode, song, FIXED, song)
-                self.assertEqual(playtest.read(original / "inputs.json")["context"], {"song": song})
+                context = {"song": song}
+                if mode == "G-2":
+                    context["steering"] = "dpad"
+                self.assertEqual(playtest.read(original / "inputs.json")["context"], context)
                 self.assertEqual(playtest.read(original / "result.json")["song"], song)
                 replay = dict(FIXED, seats={r: {"controller": "recorded"} for r in FIXED["seats"]},
                               recording=str(original / "inputs.json"))
@@ -64,6 +67,26 @@ class RhythmTest(unittest.TestCase):
                     self.run_fixed(mode, "other", replay)
         with self.assertRaisesRegex(ValueError, "match the variant"):
             self.run_fixed("G-1", "wrong", FIXED, "g2")
+
+    def test_legacy_steering_is_scoped_to_replayed_front(self):
+        source = self.run_fixed("G-2", "source", FIXED, "g2")
+        path = source / "inputs.json"
+        journal = playtest.read(path)
+        journal["context"].pop("steering")
+        playtest.save(path, journal)
+        replay = dict(FIXED, seats={r: {"controller": "recorded"} for r in FIXED["seats"]},
+                      recording=str(path))
+        old = self.run_fixed("G-2", "old", replay, "g2")
+        self.assertNotIn("steering", playtest.read(old / "result.json"))
+        self.assertGreater(playtest.read(old / "result.json")["FrontMiss"], 0)
+        replay["seats"]["Front"] = {"controller": "fixed-policy"}
+        mixed = self.run_fixed("G-2", "mixed", replay, "g2")
+        self.assertEqual(playtest.read(mixed / "inputs.json")["context"], {"song": "g2", "steering": "dpad"})
+        self.assertEqual(playtest.read(mixed / "result.json")["FrontMiss"], 0)
+        journal["context"]["steering"] = "other"
+        playtest.save(path, journal)
+        with self.assertRaisesRegex(ValueError, "context mismatch"):
+            self.run_fixed("G-2", "unknown", replay, "g2")
 
     def test_focus_follows_eight_bars_instead_of_a_fixed_number_of_seconds(self):
         args, _, trial, adapter = setup("G-2", AGENT)

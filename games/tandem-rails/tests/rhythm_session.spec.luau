@@ -81,6 +81,70 @@ return function(test: (string, () -> ()) -> ())
 		assert(hits == 1, "repeated mixer times do not repeat hits")
 		identical(source, replay.result())
 	end)
+	test("P1 taps directions and saves the button for standalone circles", function()
+		local hits = {}
+		local session = Session(
+			Bus,
+			Journal,
+			{ variant = "G-2", controllers = { Front = "human", Rear = "human" } },
+			function(_, _, note)
+				table.insert(hits, note.key)
+			end
+		)
+		local function tap(key: string, t: number)
+			session.send(1, key, true, t)
+			session.send(1, key, false, t + 0.03)
+		end
+		tap("L", 0)
+		tap("A", R.time(1, 4))
+		tap("L", R.time(48, 0))
+		tap("A", R.time(48, 6))
+		assert(table.concat(hits) == "Lx" and session.result().FrontPerfect == 2, "independent controls")
+		assert(
+			not pcall(
+				Session,
+				Bus,
+				Journal,
+				{ variant = "G-2", legacyChord = true, controllers = { Front = "human", Rear = "cpu" } }
+			)
+		)
+	end)
+	test("directional holds tolerate neutral and overlapping switch edges within the timing window", function()
+		local session = Session(Bus, Journal, { variant = "G-2", controllers = { Front = "human", Rear = "human" } })
+		local t = R.time(10, 0)
+		session.send(1, "L", true, t)
+		session.send(1, "L", false, t + 0.32)
+		session.step(t + 0.36)
+		session.send(1, "R", true, t + 0.4)
+		session.send(1, "L", true, t + 0.8)
+		session.send(1, "R", false, t + 0.84)
+		session.send(1, "L", false, t + 1.2)
+		local result = session.result()
+		assert(result.FrontPerfect == 4 and #result.acceptedInputs == 6, "two switches, one lift, no synthetic button")
+		identical(
+			result,
+			play(
+				{ variant = "G-2", controllers = { Front = "recorded", Rear = "recorded" }, recording = result.acceptedInputs },
+				5
+			)
+		)
+	end)
+	test("old G-2 records still require the separate button strike", function()
+		local t = R.countIn
+		local rows = {
+			{ seat = "Front", action = "LDown", at = t },
+			{ seat = "Front", action = "LUp", at = t + 0.05 },
+			{ seat = "Front", action = "RDown", at = t + 0.78 },
+			{ seat = "Front", action = "ADown", at = t + 0.8 },
+			{ seat = "Front", action = "AUp", at = t + 0.835 },
+			{ seat = "Front", action = "RUp", at = t + 0.86 },
+		}
+		local trial =
+			{ variant = "G-2", controllers = { Front = "recorded", Rear = "recorded" }, recording = rows, legacyChord = true }
+		assert(play(trial, 10).FrontPerfect == 1, "historical chord")
+		trial.legacyChord = false
+		assert(play(trial, 10).FrontPerfect == 2, "both arrows now count")
+	end)
 	test("rhythm calibration and short direction loss survive replay", function()
 		local session = Session(Bus, Journal, { variant = "G-2", controllers = { Front = "human", Rear = "human" } })
 		local t = R.time(9, 0)

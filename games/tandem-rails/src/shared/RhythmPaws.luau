@@ -3,7 +3,7 @@
 -- The chart describes a shared cart; musical time comes from RhythmTransport.
 type Row = { string }
 local rows: { Row } = {
-	-- Dispatch: learn the direction chord, then leave an opening for the partner.
+	-- Dispatch: learn the D-pad taps, then leave an opening for the partner.
 	{ "L...R...", "..x...x." },
 	{ "R...L...", "..x...x." },
 	{ "L.....R.", "..xx...." },

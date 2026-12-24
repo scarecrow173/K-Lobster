@@ -9,6 +9,7 @@ type Profile = { reaction: number, recheck: boolean? }
 local function new(profile: Profile?, seed: number, clock: transport.Clock?)
 	local seen: { [number]: boolean } = {}
 	local queue: { Edge } = {}
+	local heldDirection: string? = nil
 	local function random()
 		seed = seed * 16807 % 2147483647
 		return seed / 2147483647
@@ -36,19 +37,24 @@ local function new(profile: Profile?, seed: number, clock: transport.Clock?)
 		local hit = math.max(now + reaction, target + (random() * 2 - 1) * spread)
 		local key = v.key
 		if key == "u" then
-			enqueue(hit, "AUp")
-		elseif key == "<" or key == ">" then
-			enqueue(hit, if key == "<" then "RUp" else "LUp")
-			enqueue(hit, if key == "<" then "LDown" else "RDown")
-		else
-			local dir = key:upper()
-			if dir == "L" or dir == "R" then
-				enqueue(hit - 0.015, if dir == "L" then "RUp" else "LUp")
-				enqueue(hit - 0.015, dir .. "Down")
-			end
+			enqueue(hit, (heldDirection or "A") .. "Up")
+			heldDirection = nil
+		elseif key == "x" or key == "d" then
 			enqueue(hit, "ADown")
-			if key == "L" or key == "R" or key == "x" then
+			if key == "x" then
 				enqueue(hit + 0.035, "AUp")
+			end
+		else
+			local dir = if key == "<" then "L" elseif key == ">" then "R" else key:upper()
+			if heldDirection then
+				enqueue(hit, heldDirection .. "Up")
+			end
+			enqueue(hit, dir .. "Down")
+			if key == "L" or key == "R" then
+				enqueue(hit + 0.035, dir .. "Up")
+				heldDirection = nil
+			else
+				heldDirection = dir
 			end
 		end
 	end
