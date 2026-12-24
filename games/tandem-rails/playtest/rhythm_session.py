@@ -175,10 +175,7 @@ class Exchange:
                 profile = trial["players"][role]
                 trial["players"][role] = dict(reaction=profile["reaction"], style=STYLES[trial["team"][role]])
         if self.studio:
-            view = self.view or ("3d" if trial["variant"] == "G-2" else "2d")
-            if view == "3d" and trial["variant"] != "G-2":
-                raise ValueError("--rhythm-view 3d requires G-2")
-            trial["presentation"] = view
+            trial["presentation"] = self.view or "3d"
         if "recording" in trial:
             status = run_driver(DRIVER, None, initial=dict(self.payload(trial), validateOnly=True))
             if not status.get("valid"):

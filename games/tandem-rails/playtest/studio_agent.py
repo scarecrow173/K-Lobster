@@ -33,7 +33,7 @@ def add_arguments(parser):
     parser.add_argument("--rhythm-mix", choices=("adaptive", "full"),
                         help="score-driven arrangement (default) or all three layers")
     parser.add_argument("--rhythm-view", choices=("2d", "3d"),
-                        help="Studio lanes (2d) or the G-2 rail camera (3d, default for G-2)")
+                        help="Studio lanes (2d) or the rail camera (3d, default for G-1 and G-2)")
     parser.add_argument("--wait-for-pad", action="store_true",
                         help="wait for the first human pad to press and release A before the rhythm count-in")
     parser.add_argument('--cat-persona', default='cat-regular')

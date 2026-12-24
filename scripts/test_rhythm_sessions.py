@@ -345,7 +345,9 @@ class RhythmTest(unittest.TestCase):
             compare(one, two)
 
     def test_rhythm_presentation_is_a_studio_setting_independent_of_the_seats(self):
-        for mode, view, expected in [("G-1", None, "2d"), ("G-2", None, "3d"), ("G-2", "2d", "2d")]:
+        for mode, view, expected in [
+                ("G-1", None, "3d"), ("G-1", "3d", "3d"), ("G-1", "2d", "2d"),
+                ("G-2", None, "3d"), ("G-2", "3d", "3d"), ("G-2", "2d", "2d")]:
             args, _, trial, adapter = setup(mode, playtest.read(FOLDER / "rhythm-studio.json"), ["one"])
             trial["controllers"] = args.session_config.controllers
             args.rhythm_view = view
@@ -353,12 +355,17 @@ class RhythmTest(unittest.TestCase):
             driver.validate(trial)
             self.assertEqual(driver.payload(trial)["presentation"], expected)
             self.assertIn("../src/client/RhythmRide/init.luau", driver.game_sources)
+            self.assertIn("../src/client/RhythmRide/Layout.luau", driver.game_sources)
+            self.assertIn("../src/shared/RhythmRailFrame.luau", driver.game_sources)
             self.assertTrue(all((FOLDER / source).is_file() for source in driver.game_sources))
         args, _, trial, adapter = setup("G-1", playtest.read(FOLDER / "rhythm-pads.json"), ["one"])
         trial["controllers"] = args.session_config.controllers
         args.rhythm_view = "3d"
-        with self.assertRaisesRegex(ValueError, "requires G-2"):
-            adapter.session_transport(args, trial).validate(trial)
+        driver = adapter.session_transport(args, trial)
+        driver.validate(trial)
+        payload = driver.payload(trial)
+        self.assertEqual(payload["presentation"], "3d")
+        self.assertEqual(payload["controllers"], {"Front": "human", "Rear": "human"})
         args, _, trial, adapter = setup("G-2", FIXED)
         args.rhythm_view = "3d"
         with self.assertRaisesRegex(ValueError, "requires Studio"):
