@@ -86,7 +86,7 @@ local function gap(scene: Instance, rider: Instance)
 	return math.floor(top) - math.ceil(edge)
 end
 
-local function compare()
+local function verify()
 	press("PreviewG2")
 	local start = waitFor("Preview", "SideBySide")
 	assert(start.mode == "G-2" and start.song == 52.2, "Expected bar 33 before beat four")
@@ -98,18 +98,15 @@ local function compare()
 		course and not course.Parent and not gui:FindFirstChild("RhythmTrial"),
 		"Regular course or song still visible"
 	)
-	local side = gap(scene, rider)
-	press("PreviewG2")
-	local second = waitFor("Preview", "Tandem")
-	assert(
-		rider.Parent == scene and start.avatar == second.avatar and start.song == second.song,
-		"Comparison changed rider or song"
-	)
-	assert(camera.CFrame == position and cues.Judgment.CFrame == line, "Comparison moved the camera or cues")
-	local tandem = gap(scene, rider)
-	return { avatar = start.avatar, viewport = tostring(camera.ViewportSize), sideBySidePx = side, tandemPx = tandem }
+	local left, right = rider:GetPivot().Position, scene.Partner:GetPivot().Position
+	assert(left.X < line.X and right.X > line.X and math.abs(left.Z - right.Z) < 0.01, "Expected side-by-side seats")
+	assert(not bridge:Invoke("dispatch", "PreviewG2", true), "Repeated preview action accepted")
+	Run.Heartbeat:Wait()
+	assert(camera.CFrame == position and cues.Judgment.CFrame == line, "Preview moved the camera or cues")
+	assert(rider.Parent == scene and rider:GetPivot().Position == left, "Preview moved the rider")
+	return { avatar = start.avatar, viewport = tostring(camera.ViewportSize), sideBySidePx = gap(scene, rider) }
 end
-local ok, result = pcall(compare)
+local ok, result = pcall(verify)
 if bridge:Invoke("observe").states.rhythm.status == "Preview" then
 	press("StopRhythm")
 	waitFor("Idle", nil)

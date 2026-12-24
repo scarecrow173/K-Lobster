@@ -49,9 +49,7 @@ return function(port: any, course: Folder, camera: Camera, dispatch: (string) ->
 	scene.Name = "G2Preview"
 	workbench(scene, origin)
 	local fit = rails(scene, origin, song)
-	local layout = port.layout
-	local arrange, leading = cart(scene, origin)
-	local front, rear = arrange(layout)
+	local left, right = cart(scene, origin)
 	course.Parent = nil
 	scene.Parent = workspace
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
@@ -84,24 +82,18 @@ return function(port: any, course: Folder, camera: Camera, dispatch: (string) ->
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local update = overlay(gui, song, dispatch)
 	local avatar = "Loading"
-	update(layout, avatar)
-	local move = riders(scene, front, rear, function()
+	update(avatar)
+	riders(scene, left, right, function()
 		return Players:CreateHumanoidModelFromUserIdAsync(Players.LocalPlayer.UserId)
-	end, function(kind, rider, seat)
-		-- Use one framing for both arrangements, even if the player switched during loading.
-		fit(eye, rider, leading.Position - seat.Position)
+	end, function(kind, rider)
+		fit(eye, rider)
 		avatar = kind
-		update(layout, avatar)
+		update(avatar)
 	end)
 	port.view = function()
-		return { status = "Preview", mode = "G-2", layout = layout, song = song, avatar = avatar }
+		return { status = "Preview", mode = "G-2", layout = "SideBySide", song = song, avatar = avatar }
 	end
 	while not port.cancel do
-		if layout ~= port.layout then
-			layout = port.layout
-			move(arrange(layout))
-			update(layout, avatar)
-		end
 		RunService.RenderStepped:Wait()
 	end
 end

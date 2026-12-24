@@ -72,30 +72,15 @@ local function seated(model: Model)
 	return human.RigType.Name
 end
 
-return function(
-	parent: Instance,
-	front: CFrame,
-	rear: CFrame,
-	load: () -> Model,
-	changed: (string, Model, CFrame) -> ()
-)
+return function(parent: Instance, left: CFrame, right: CFrame, load: () -> Model, changed: (string, Model) -> ())
 	local standIn, partner = toy(parent, false), toy(parent, true)
-	local rider: Model? = nil
-	local function place(a: CFrame, b: CFrame)
-		front = a
-		if rider then
-			rider:PivotTo(a * hip)
-		else
-			standIn:PivotTo(a)
-		end
-		partner:PivotTo(b)
-	end
-	place(front, rear)
+	standIn:PivotTo(left)
+	partner:PivotTo(right)
 	local loading = true
 	local function fallback()
 		if loading and parent.Parent then
 			loading = false
-			changed("StandIn", standIn, front)
+			changed("StandIn", standIn)
 		end
 	end
 	task.delay(10, fallback)
@@ -110,7 +95,7 @@ return function(
 			end
 			-- Assemble the rig out of view before replacing the visible stand-in.
 			local kind = seated(model)
-			model:PivotTo(front * cf(0, 0, 48))
+			model:PivotTo(left * cf(0, 0, 48))
 			model.Parent = parent
 			ContentProvider:PreloadAsync({ model })
 			RunService.PreRender:Wait()
@@ -118,8 +103,7 @@ return function(
 				model:Destroy()
 				return nil
 			end
-			model:PivotTo(front * hip)
-			rider = model
+			model:PivotTo(left * hip)
 			return kind
 		end)
 		if not ok then
@@ -130,8 +114,7 @@ return function(
 		elseif rig then
 			loading = false
 			standIn:Destroy()
-			changed(rig, rider :: Model, front)
+			changed(rig, avatar :: Model)
 		end
 	end)
-	return place
 end

@@ -114,7 +114,7 @@ local function sign(parent: Instance, at: CFrame, key: string, lane: number, sec
 end
 
 -- On the straight, the smallest slope from the eye to a rider is the top
--- of their silhouette. Measure in the foremost seat, including accessories.
+-- of their silhouette, including accessories in their actual seat.
 local function topSlope(eye: Vector3, rider: Model): number
 	local slope = math.huge
 	for _, part in rider:GetDescendants() do
@@ -156,8 +156,8 @@ return function(scene: Instance, origin: CFrame, song: number)
 		end
 		sign(parent, origin * cf(x, 0.93, z), marker.note.key, marker.lane, marker.seconds)
 	end
-	return function(eye: Vector3, rider: Model, seatOffset: Vector3)
-		local slope = topSlope(eye - seatOffset, rider)
+	return function(eye: Vector3, rider: Model)
+		local slope = topSlope(eye, rider)
 		local box, size = parent:GetBoundingBox()
 		local nearest = box.Position + v(0, -size.Y / 2, size.Z / 2)
 		-- Move the entire chart together, without pushing it beyond the last sleeper.

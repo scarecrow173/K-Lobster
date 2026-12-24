@@ -170,7 +170,7 @@ end, function(trial, port)
 	hud.gui.Enabled = false
 	task.spawn(function()
 		local ok, err = pcall(function()
-			if port.layout then
+			if port.preview then
 				require(script.Parent.G2Preview)(port, world.folder, camera, dispatchAction)
 			else
 				require(script.Parent.RhythmTrial)(trial.variant, trial, port)
@@ -192,11 +192,12 @@ for name in schema do
 		if value ~= true or (source ~= "human" and source ~= "agent") then
 			return
 		end
-		if name == "PreviewG2" or name == "StopRhythm" then
+		if name == "PreviewG2" then
+			rhythm.preview()
+			return
+		elseif name == "StopRhythm" then
 			if rhythm.previewing() then
 				rhythm.dispatch(name, value)
-			elseif name == "PreviewG2" then
-				rhythm.preview()
 			end
 			return
 		end
@@ -252,7 +253,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		return
 	end
 	if RunService:IsStudio() and not gameProcessed then
-		if input.KeyCode == Enum.KeyCode.Eight and (not rhythm.active() or rhythm.previewing()) then
+		if input.KeyCode == Enum.KeyCode.Eight and not rhythm.active() then
 			dispatchAction("PreviewG2")
 			return
 		elseif input.KeyCode == Enum.KeyCode.Backspace and rhythm.previewing() then

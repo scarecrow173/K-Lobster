@@ -79,15 +79,9 @@ return function(parent: Instance, origin: CFrame)
 	local seats = Instance.new("Folder")
 	seats.Name = "Seats"
 	seats.Parent = parent
-	local leading = origin * cf(0, 2.75, -1.65)
-	local function arrange(layout: string)
-		local tandem = layout == "Tandem"
-		local front = if tandem then leading else origin * cf(-1.96, 2.75, 0.4)
-		local rear = origin * (if tandem then cf(0, 2.75, 1.28) else cf(1.96, 2.75, 0.4))
-		seats:ClearAllChildren()
-		bucket(seats, front, "ff9626")
-		bucket(seats, rear, "53ecff")
-		return front, rear
-	end
-	return arrange, leading
+	local left = origin * cf(-1.96, 2.75, 0.4)
+	local right = origin * cf(1.96, 2.75, 0.4)
+	bucket(seats, left, "ff9626")
+	bucket(seats, right, "53ecff")
+	return left, right
 end

@@ -7,10 +7,7 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 		if port.active or not available() or (trial.variant ~= "G-1" and trial.variant ~= "G-2") then
 			return false
 		end
-		port = { id = id, active = true, controllers = trial.controllers, readyPad = readyPad }
-		if preview then
-			port.layout = "SideBySide"
-		end
+		port = { id = id, active = true, controllers = trial.controllers, readyPad = readyPad, preview = preview }
 		start(trial, port)
 		return true
 	end
@@ -80,11 +77,8 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 		if not port.active or port.cancel then
 			return false
 		end
-		if port.layout then
-			if name == "PreviewG2" and value == true then
-				port.layout = if port.layout == "SideBySide" then "Tandem" else "SideBySide"
-				return true
-			elseif name == "StopRhythm" and value == true then
+		if port.preview then
+			if name == "StopRhythm" and value == true then
 				port.cancel = true
 				return true
 			end
@@ -129,7 +123,7 @@ local function new(available: () -> boolean, start: (any, any) -> ())
 			return port.active == true
 		end,
 		previewing = function(): boolean
-			return port.active == true and port.layout ~= nil
+			return port.active == true and port.preview == true
 		end,
 		preview = preview,
 		menu = menu,

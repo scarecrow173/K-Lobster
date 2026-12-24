@@ -94,7 +94,7 @@ if RunService:IsStudio() then
 	)
 	table.insert(
 		modeChoices,
-		{ name = "RhythmPreview", action = "PreviewG2", text = "8　G-2 構図比較", x = 0.65, y = 0.89 }
+		{ name = "RhythmPreview", action = "PreviewG2", text = "8　G-2 3Dプレビュー", x = 0.65, y = 0.89 }
 	)
 end
 
