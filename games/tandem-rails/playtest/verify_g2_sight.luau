@@ -20,7 +20,7 @@ local function check()
 	local filter = RaycastParams.new()
 	filter.FilterType = Enum.RaycastFilterType.Include
 	filter.FilterDescendantsInstances = { scene }
-	local wind = {}
+	local wind, arches = {}, {}
 	local shelf = scene:FindFirstChild("PassingToys")
 	assert(shelf and shelf:IsA("Model"), "missing passing scenery")
 	for _, part in scene:GetDescendants() do
@@ -28,6 +28,9 @@ local function check()
 			if part.Name == "Rush" then
 				table.insert(wind, part)
 			else
+				if part.Name == "Lintel" and part:FindFirstAncestor("TimberArch") then
+					table.insert(arches, part)
+				end
 				part.CanQuery = true
 			end
 		end
@@ -38,6 +41,17 @@ local function check()
 		local t = clock.time(beat)
 		rail.draw(t, rail.course.distance(t), reduced)
 		draw(rail.ride.motion, rail.at, reduced)
+		local visible = 0
+		for _, lintel in arches do
+			if lintel.Transparency < 1 then
+				visible += 1
+			end
+		end
+		if reduced or beat == 48 or beat == 64 or beat == 110 then
+			assert(visible == 0, "expected open sightline")
+		elseif beat == 26 or beat == 90 then
+			assert(visible == 4, "missing gate approach")
+		end
 		local eye = chase(base, rail.ride, 1.7, reduced).Position
 		for i = 0, math.ceil(horizon * 2) do
 			local plane = rail.at(math.min(i / 2, horizon))
