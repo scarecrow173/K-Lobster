@@ -20,6 +20,10 @@ local function identical(a: any, b: any)
 					assert(b[key][i][field] == expected, key .. ": " .. i .. " / " .. field)
 				end
 			end
+		elseif key == "layout" then
+			for field, expected in value do
+				assert(b.layout[field] == expected, "changed course: " .. field)
+			end
 		elseif key ~= "acceptedInputs" then
 			assert(value == b[key], "changed metric: " .. key)
 		end

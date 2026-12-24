@@ -136,8 +136,8 @@ local function expand(mode: string, clock: transport.Clock): { Note }
 	end
 	return notes
 end
-function Chart.make(mode: string, song: string?, route: string?): { Note }
-	return expand(mode, transport(song, route))
+function Chart.make(mode: string, song: string?, route: string?, seed: number?): { Note }
+	return expand(mode, transport(song, route, seed))
 end
 
 -- The reference score and the two seats use the same gauge and bonus rules.
@@ -153,8 +153,8 @@ local function bonus(kind: string, gauge: number): (number, number)
 end
 
 -- Separate judging from the quantized audio response.
-function Chart.run(mode: string, rules: any, song: string?, onMiss: ((Note) -> ())?, route: string?)
-	local clock = transport(song, route)
+function Chart.run(mode: string, rules: any, song: string?, onMiss: ((Note) -> ())?, route: string?, seed: number?)
+	local clock = transport(song, route, seed)
 	local notes = expand(mode, clock)
 	local holds: { [number]: Note } = {}
 	local groups: { [number]: { Note } } = {}

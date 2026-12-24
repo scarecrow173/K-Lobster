@@ -1,5 +1,6 @@
 --!strict
 local Transport = require("../src/shared/RhythmTransport")
+local Course = require("../src/shared/RhythmCourse")
 local Chart = require("../src/shared/RhythmChart")
 local Session = require("../src/shared/RhythmSession")
 local Bus = require("../../../packages/action-bus/src")
@@ -48,11 +49,12 @@ return function(test: (string, () -> ()) -> ())
 			test(mode .. " / " .. scene .. " keeps main prompts and clears both seams in a coarse replay", function()
 				local song = if mode == "G-2" then "g2" else "g1"
 				local original = Chart.make(mode, song)
-				local s = Session(
-					Bus,
-					Journal,
-					{ variant = mode, song = song, route = scene, controllers = { Front = "fixed-policy", Rear = "cpu" } }
-				)
+				local s = Session(Bus, Journal, {
+					variant = mode,
+					song = song,
+					route = scene,
+					controllers = { Front = "fixed-policy", Rear = "cpu" },
+				})
 				local i = 1
 				for _, note in s.round.notes do
 					if note.slot < 256 or note.slot >= 512 then
@@ -83,17 +85,13 @@ return function(test: (string, () -> ()) -> ())
 					out.route == scene and out.scoreRate == 1 and out.FrontMiss == 0 and out.RearMiss == 0,
 					"reference failed"
 				)
-				local replay = Session(
-					Bus,
-					Journal,
-					{
-						variant = mode,
-						song = song,
-						route = scene,
-						controllers = { Front = "recorded", Rear = "recorded" },
-						recording = out.acceptedInputs,
-					}
-				)
+				local replay = Session(Bus, Journal, {
+					variant = mode,
+					song = song,
+					route = scene,
+					controllers = { Front = "recorded", Rear = "recorded" },
+					recording = out.acceptedInputs,
+				})
 				for tick = 0, math.ceil(finish * 3) do
 					replay.step(tick / 3)
 				end
@@ -112,6 +110,49 @@ return function(test: (string, () -> ()) -> ())
 			end)
 		end
 	end
+	test("one sealed seed selects the same scenery, turn direction and music in both variants", function()
+		local seen, directions = {}, {}
+		for seed = 1, 12 do
+			local a, b = Transport("g1", "shuffle", seed), Transport("g2", "shuffle", seed)
+			local layout = b.track.layout
+			local replay = Transport("g2", b.track.route, seed)
+			seen[b.track.route] = true
+			directions[layout.mirror] = true
+			assert(a.track.route == b.track.route and b.beats == a.beats, "variants drew different routes")
+			assert(
+				a.track.layout.mirror == layout.mirror and a.track.layout.decoration == layout.decoration,
+				"variants drew different scenery"
+			)
+			assert(
+				replay.track.layout.decoration == layout.decoration and replay.track.layout.mirror == layout.mirror,
+				"layout changed on replay"
+			)
+			assert(layout.seed == seed and layout.version == 1, "missing reconstruction data")
+		end
+		assert(
+			seen.continue and seen.boss and seen.cupboard and directions[true] and directions[false],
+			"no layout variety"
+		)
+		for _, key in { "continue", "boss", "cupboard" } do
+			local base = Transport("g2", key)
+			local other = Transport("g2", key, 1)
+			assert(other.track.layout.mirror, "expected a reflected course")
+			local one, two = Course(base), Course(other)
+			for beat = 0, base.beats do
+				local d, h, p, x, y = one.point(beat)
+				local d2, h2, p2, x2, y2 = two.point(beat)
+				near(d, d2)
+				near(h, h2)
+				near(p, p2)
+				near(x, -x2)
+				near(y, -y2)
+			end
+		end
+		for _, bad in { 0, -1, 0.5, 2147483647 } do
+			assert(not pcall(Transport, "g1", "shuffle", bad), "invalid seed")
+		end
+		assert(not pcall(Transport, "g1", "shuffle"), "unseeded random route")
+	end)
 	test("only a compatible main song can accept a declared detour", function()
 		assert(not pcall(Transport, nil, "boss"), "exercise selected a scene")
 		assert(not pcall(Transport, "cupboard", "boss"), "nested scene")

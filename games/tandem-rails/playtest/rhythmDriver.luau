@@ -6,6 +6,20 @@ local Session = require("../src/shared/RhythmSession")
 local Bus = require("../../../packages/action-bus/src")
 local Journal = require("../../../packages/action-bus/src/InputJournal")
 local trial = serde.decode("json", io.readLine())
+if trial.planOnly then
+	local transport = require("../src/shared/RhythmTransport")
+	local ok, clock = pcall(transport, trial.song, trial.route, trial.seed)
+	local result = if ok
+		then {
+			duration = clock.duration,
+			beats = clock.beats,
+			route = if clock.track then clock.track.route else nil,
+			layout = if clock.track then clock.track.layout else nil,
+		}
+		else { error = tostring(clock) }
+	print(serde.encode("json", { result = result }))
+	return
+end
 if trial.validateOnly then
 	local valid, err = pcall(Session, Bus, Journal, trial)
 	print(serde.encode("json", { result = { valid = valid, error = if valid then nil else tostring(err) } }))

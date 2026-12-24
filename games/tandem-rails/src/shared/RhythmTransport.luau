@@ -14,9 +14,9 @@ type Section = {
 }
 local fixed = { beat = 0, seconds = 0, period = R.beat, key = "", id = "Fixed" }
 
-local function new(song: string?, route: string?)
-	assert(song or not route, "a rhythm route requires a song")
-	local track = if song then program(song, route) else nil
+local function new(song: string?, route: string?, seed: number?)
+	assert(song or (not route and not seed), "a rhythm route requires a song")
+	local track = if song then program(song, route, seed) else nil
 	local sections: { Section } = if track then track.sections else { fixed }
 	local beats = if track then track.beats else math.round(R.duration / R.beat)
 	local function section(t: number): Section

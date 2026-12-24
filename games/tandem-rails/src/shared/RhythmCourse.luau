@@ -40,6 +40,7 @@ end
 
 local function new(clock: Transport.Clock)
 	local sections = if clock.track then clock.track.sections else {}
+	local handedness = if clock.track and clock.track.layout.mirror then -1 else 1
 	local shapes = {}
 	for i, section in sections do
 		local shape = section.id
@@ -72,7 +73,7 @@ local function new(clock: Transport.Clock)
 				local a, b = knots[j - 1], knots[j]
 				if at <= b[1] then
 					local u = smooth((at - a[1]) / (b[1] - a[1]))
-					return math.rad(a[2] + u * (b[2] - a[2])), math.rad(a[3] + u * (b[3] - a[3]))
+					return math.rad(a[2] + u * (b[2] - a[2])), handedness * math.rad(a[3] + u * (b[3] - a[3]))
 				end
 			end
 		end

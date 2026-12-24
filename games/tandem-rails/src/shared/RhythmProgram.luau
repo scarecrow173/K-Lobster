@@ -19,7 +19,32 @@ local function onFrame(seconds: number)
 	return math.round(seconds * catalog.sampleRate) / catalog.sampleRate
 end
 
-local function program(song: string, route: string?)
+-- Freeze the whole itinerary before any geometry, prompts or sound can
+-- enter the lookahead window. No global RNG or platform-specific noise.
+local function selectCourse(route: string?, seed: number?)
+	local choice = route or junction.fallback
+	local layout = { version = 1, seed = seed, mirror = false, decoration = 0 }
+	assert(choice ~= "shuffle" or seed, "shuffle requires a rhythm seed")
+	if seed ~= nil then
+		local modulus = 2147483647
+		assert(type(seed) == "number" and seed % 1 == 0 and seed >= 1 and seed < modulus, "invalid rhythm seed")
+		-- Skip the correlated first draws for small consecutive seeds.
+		local value = ((seed * 48271) % modulus * 48271) % modulus
+		local function draw(count: number)
+			value = (value * 48271) % modulus
+			return math.floor(value / modulus * count)
+		end
+		local index = draw(1 + #junction.scenes)
+		if choice == "shuffle" then
+			choice = if index == 0 then junction.fallback else junction.scenes[index]
+		end
+		layout.mirror = draw(2) == 1
+		layout.decoration = draw(12)
+	end
+	return choice, layout
+end
+
+local function program(song: string, route: string?, seed: number?)
 	local main = assert(tracks[song], "unknown song")
 	local track = table.clone(main)
 	local legs: { Leg } = {}
@@ -52,7 +77,8 @@ local function program(song: string, route: string?)
 		beat += endBeat - head.beat
 		seconds = finish
 	end
-	local choice = route or junction.fallback
+	local choice, layout = selectCourse(route, seed)
+	track.layout = layout
 	if choice == junction.fallback then
 		append(song, 1, #main.sections)
 	else
