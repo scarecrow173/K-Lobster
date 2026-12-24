@@ -1,30 +1,41 @@
 --!strict
+local Layout = require(script.Parent.Layout)
 local parts = require(script.Parent.Parts)
 local cf, v, angles = CFrame.new, Vector3.new, CFrame.Angles
 local neon = Enum.Material.Neon
 local Signs = {}
 local judgment = -17
--- Only the side lanes widen. The middle rails still sit under the cart's wheels.
-local edgeRail = 13
-local thresholdWidth = 2 * edgeRail + 1
-local outer = edgeRail - 3.25
 local halfBand = 1.8
 local orange, cyan = "ff661a", "05cdea"
 
-Signs.judgment, Signs.outer, Signs.edgeRail = judgment, outer, edgeRail
+Signs.judgment = judgment
 
-function Signs.receptors(parent: Instance, origin: CFrame)
+function Signs.receptors(parent: Instance, origin: CFrame, layout: Layout.CrossSection)
+	local thresholdWidth = 2 * layout.edge + 1
 	local p = parts(parent, origin * cf(0, 0.5, judgment))
 	p.part("ThresholdShadow", cf(0, -0.08, 0), v(thresholdWidth, 0.13, 0.62), "4f342c")
 	local line = p.part("Judgment", cf(), v(thresholdWidth, 0.09, 0.23), "fff9db", neon)
 	local receivers = {}
 	for lane = -1, 1 do
-		local x = outer * lane
+		if layout.split and lane == 0 then
+			continue
+		end
+		local x = layout.laneX * lane
 		local edges: { Part } = {}
 		receivers[lane] = edges
+		if layout.split and lane == -1 then
+			local last = v(x + 1.84, 0.05, 0)
+			for i = 1, 16 do
+				local theta = math.pi * i / 8
+				local at = v(x + 1.84 * math.cos(theta), 0.05, 1.84 * math.sin(theta))
+				table.insert(edges, p.line("Receiver", last, at, 0.15, "fff7e6", neon))
+				last = at
+			end
+			continue
+		end
 		for _, s in { -1, 1 } do
 			local left, right = v(x + s * halfBand, 0.05, 0), v(x - s * halfBand, 0.05, 0)
-			local tip = v(x, 0.05, s * 1.15)
+			local tip = v(x, 0.05, s * (if layout.split then halfBand else 1.15))
 			table.insert(edges, p.line("Receiver", left, tip, 0.15, "fff7e6", neon))
 			table.insert(edges, p.line("Receiver", right, tip, 0.15, "fff7e6", neon))
 		end
@@ -52,10 +63,10 @@ function Signs.band(parent: Instance, center: boolean, overlap: boolean)
 	end
 end
 
-function Signs.link(parent: Instance, burst: boolean)
+function Signs.link(parent: Instance, burst: boolean, width: number)
 	local p = parts(parent, cf())
 	if burst then
-		p.part("Burst", cf(), v(outer, 0.14, 0.55), "ffc454", neon)
+		p.part("Burst", cf(), v(width, 0.14, 0.55), "ffc454", neon)
 		local badge = parts(parent, angles(0.48, 0, 0))
 		badge.oval("Sun", cf(), v(3.2, 0.32, 3.2), "e66c21", neon)
 		for i = 0, 3 do
@@ -69,9 +80,9 @@ function Signs.link(parent: Instance, burst: boolean)
 		end
 		return
 	end
-	p.part("Sync", cf(), v(outer, 0.15, 1.65), "bc42fa", neon).Transparency = 0.25
+	p.part("Sync", cf(), v(width, 0.15, 1.65), "bc42fa", neon).Transparency = 0.25
 	for _, edge in { -1, 1 } do
-		p.part("Seam", cf(0, 0.04, edge * 0.83), v(outer, 0.12, 0.13), "ed99ff", neon)
+		p.part("Seam", cf(0, 0.04, edge * 0.83), v(width, 0.12, 0.13), "ed99ff", neon)
 	end
 	-- A chain sits only in the gap between the two targets of this sync.
 	local badge = parts(parent, cf(0, 0.28, 0) * angles(0.34, 0.5, 0))
@@ -87,20 +98,29 @@ function Signs.link(parent: Instance, burst: boolean)
 	end
 end
 
-function Signs.marker(parent: Instance, glyph: string, lane: number)
+function Signs.marker(parent: Instance, glyph: string, lane: number, relay: boolean)
 	local p = parts(parent, cf())
-	if glyph == "Release" then
+	if relay then
+		-- One gold stud facing the partner identifies the pass without an extra button.
+		p.oval("RelayStud", cf(-lane * 3.35, 0.2, 0), v(0.92, 0.66, 0.92), "ffcf35", neon)
+	end
+	if glyph == "Circle" then
+		local up = angles(0, 0, math.pi / 2)
+		p.disc("Circle", up, 0.32, 5, Layout.paint[1].glow, neon)
+		p.disc("Edge", cf(0, 0.18, 0) * up, 0.15, 4.53, "fff0df", neon)
+		p.disc("Inlay", cf(0, 0.28, 0) * up, 0.12, 3.82, "dd102b", neon)
+	elseif glyph == "Release" then
 		local width = halfBand - 0.15
 		for _, side in { -1, 1 } do
 			local x = side * (width / 2 + 0.3)
 			p.part("Release", cf(x, 0, 0), v(width, 0.26, 0.73), if lane == 0 then cyan else orange, neon)
 			p.part("Break", cf(x, 0.15, 0), v(width, 0.07, 0.34), "fffae5", neon)
 		end
-	elseif lane == 0 then
+	elseif glyph == "Diamond" then
 		local rotate = angles(0, math.pi / 4, 0)
-		p.part("Diamond", rotate, v(4, 0.32, 4), cyan, neon)
+		p.part("Diamond", rotate, v(4, 0.32, 4), if lane == 0 then cyan else Layout.paint[2].glow, neon)
 		p.part("Edge", cf(0, 0.18, 0) * rotate, v(3.65, 0.15, 3.65), "ddffff", neon)
-		p.part("Inlay", cf(0, 0.28, 0) * rotate, v(3.26, 0.12, 3.26), "0088ae", neon)
+		p.part("Inlay", cf(0, 0.28, 0) * rotate, v(3.26, 0.12, 3.26), if lane == 0 then "0088ae" else "1054dc", neon)
 	else
 		local switch = glyph == "Switch"
 		p.oval("Direction", cf(), v(5.35, 0.61, 4.5), orange, neon)

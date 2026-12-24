@@ -7,7 +7,7 @@ local preview = game:GetService("Players").LocalPlayer.PlayerScripts.TandemRails
 local shared = game:GetService("ReplicatedStorage").Shared
 local Transport = require(shared.RhythmTransport)
 local horizon = require(shared.Rhythm).horizon
-local signs = require(preview.RailSigns)
+local layout = require(preview.Layout).forMode("G-2")
 local chase = require(preview.Chase)
 local base = CFrame.new(0, 2600, 0)
 local function verify(choice: string?, seed: number?)
@@ -17,8 +17,13 @@ local function verify(choice: string?, seed: number?)
 	scene.Parent = workspace
 
 	local function check()
-		local rail =
-			require(preview.Rails)(scene, base, require(shared.RhythmChart).make("G-2", "g2", choice, seed), clock)
+		local rail = require(preview.Rails)(
+			scene,
+			base,
+			require(shared.RhythmChart).make("G-2", "g2", choice, seed),
+			clock,
+			layout
+		)
 		local draw = require(preview.Workshop)(scene, base, clock)
 		local filter = RaycastParams.new()
 		filter.FilterType = Enum.RaycastFilterType.Include
@@ -60,7 +65,7 @@ local function verify(choice: string?, seed: number?)
 			local eye = chase(base, rail.ride, 1.7, reduced).Position
 			for i = 0, math.ceil(horizon * 2) do
 				local plane = rail.at(math.min(i / 2, horizon))
-				for _, x in { -signs.outer, 0, signs.outer } do
+				for _, x in { -layout.laneX, 0, layout.laneX } do
 					local target = plane * Vector3.new(x, 0.93, 0)
 					local hit = workspace:Raycast(eye, target - eye, filter)
 					if hit then

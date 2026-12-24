@@ -6,7 +6,7 @@ local Transport = require(shared.RhythmTransport)
 local Course = require(shared.RhythmCourse)
 local Feedback = require(shared.RhythmFeedback)
 local ui = require(script.Parent.Panels)
-local signs = require(script.Parent.RailSigns)
+local Layout = require(script.Parent.Layout)
 local label, round, ivory = ui.label, ui.round, ui.ivory
 local v, xy = Vector2.new, UDim2.fromOffset
 local orange, cyan, gold, violet = "ffb558", "72eeff", "ffdb94", "eab4ff"
@@ -39,7 +39,7 @@ end
 
 -- Anchor to the fitted line so avatar height and screen insets cannot move the
 -- reading relative to its lane. Reuse one label per hand even on rapid eighths.
-local function verdict(gui: ScreenGui, camera: Camera, line: BasePart, role: string)
+local function verdict(gui: ScreenGui, camera: Camera, line: BasePart, role: string, layout: Layout.CrossSection)
 	local word = Instance.new("TextLabel")
 	word.Name = role .. "Grade"
 	word.BackgroundColor3 = Color3.fromHex("201426")
@@ -59,10 +59,10 @@ local function verdict(gui: ScreenGui, camera: Camera, line: BasePart, role: str
 			return
 		end
 		-- WorldToViewportPoint shares the DeviceSafeInsets origin of this ScreenGui.
-		local point = camera:WorldToViewportPoint(line.CFrame * Vector3.new(hand.lane * signs.outer, 0, 0))
-		local right = camera:WorldToViewportPoint(line.CFrame * Vector3.new(signs.outer, 0, 0))
+		local point = camera:WorldToViewportPoint(line.CFrame * Vector3.new(hand.lane * layout.laneX, 0, 0))
+		local right = camera:WorldToViewportPoint(line.CFrame * Vector3.new(layout.laneX, 0, 0))
 		local midpoint = camera:WorldToViewportPoint(line.Position)
-		local spacing = math.abs(right.X - midpoint.X)
+		local spacing = math.abs(right.X - midpoint.X) * (if layout.split then 2 else 1)
 		local height = math.clamp(gui.AbsoluteSize.Y * 0.041, 18, 46)
 		local accent = if hand.grade == "PERFECT" then 1.12 elseif hand.grade == "GREAT" then 1.04 else 1
 		local bump = if GuiService.ReducedMotionEnabled then 0 else 0.09 * math.clamp(1 - age / 0.12, 0, 1)
@@ -104,7 +104,8 @@ return function(
 	strike: string,
 	dispatch: (string) -> (),
 	clock: Transport.Clock,
-	course: Course.Course
+	course: Course.Course,
+	layout: Layout.CrossSection
 )
 	local panel, scale = ui.cards(gui)
 	local track = panel("Track", 0, 0, 228, 103)
@@ -140,7 +141,7 @@ return function(
 	local totals = center(board, "LINK  0     BURST  0", 54, 215, 17, violet)
 
 	local seats, feedback, players, meters, captions = {}, {}, {}, {}, {}
-	local verdicts = { verdict(gui, camera, line, roles[1]), verdict(gui, camera, line, roles[2]) }
+	local verdicts = { verdict(gui, camera, line, roles[1], layout), verdict(gui, camera, line, roles[2], layout) }
 	for side = 1, 2 do
 		local card = panel(roles[side], side - 1, 1, 236, 108)
 		seats[side] = card

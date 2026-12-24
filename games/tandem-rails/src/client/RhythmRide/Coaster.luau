@@ -3,6 +3,7 @@ local shared = game:GetService("ReplicatedStorage").Shared
 local Transport = require(shared.RhythmTransport)
 local path = require(script.Parent.Parent.RhythmPath)
 local parts = require(script.Parent.Parts)
+local Layout = require(script.Parent.Layout)
 local signals = require(script.Parent.Signals)
 local gantry = require(script.Parent.Gantry)
 local cf, v = CFrame.new, Vector3.new
@@ -49,16 +50,17 @@ local function beam(move: Move, part: Part, from: Vector3, to: Vector3, up: Vect
 	move(part, CFrame.lookAt((from + to) * 0.5, to, up))
 end
 
-local function span(parent: Instance, edge: number, length: number, beats: number, index: number)
+local function span(parent: Instance, layout: Layout.CrossSection, length: number, beats: number, index: number)
+	local edge = layout.edge
 	local close = beats == 0.5
 	local model = Instance.new("Model")
 	model.Name = if close then "RailSpan" else "Viaduct"
 	model.WorldPivot = cf()
 	local p = parts(model, cf())
 	local rails = {}
-	for _, x in { -edge, -3.8, 3.8, edge } do
+	for _, x in layout.rails do
 		local outer = math.abs(x) == edge
-		if beats == 2 and not outer then
+		if beats == 2 and not outer and not layout.split then
 			continue
 		end
 		local base = if close or outer then p.part("Stringer", cf(), v(1.75, 2.5, length), "633828", wood) else nil
@@ -66,17 +68,21 @@ local function span(parent: Instance, edge: number, length: number, beats: numbe
 		local polish = if close then p.part("Polish", cf(), v(0.14, 0.045, length), "fff2d0") else nil
 		table.insert(rails, { x = x, base = base, rail = rail, polish = polish })
 	end
-	local ties = {}
-	for j = 1, (if beats == 2 then 0 else 4) do
-		ties[j] = p.part(
-			"Sleeper",
-			cf(),
-			v(2 * edge + 2, 0.86, if close then 2.32 else 3.1),
-			timber[(index + j) % #timber + 1],
-			wood
-		)
+	local beds = {}
+	for _, x in layout.beds do
+		local ties = {}
+		for j = 1, (if beats == 2 then 0 else 4) do
+			ties[j] = p.part(
+				"Sleeper",
+				cf(),
+				v(layout.deckWidth + 2, 0.86, if close then 2.32 else 3.1),
+				timber[(index + j) % #timber + 1],
+				wood
+			)
+		end
+		local deck = if beats == 2 then p.part("Deck", cf(), v(layout.deckWidth, 1.6, length), "965d44", wood) else nil
+		table.insert(beds, { x = x, deck = deck, ties = ties })
 	end
-	local deck = if beats == 2 then p.part("Deck", cf(), v(2 * edge, 1.6, length), "965d44", wood) else nil
 	local fixed = {}
 	local function attach(part: Part)
 		table.insert(fixed, { part = part, offset = part.CFrame })
@@ -100,26 +106,22 @@ local function span(parent: Instance, edge: number, length: number, beats: numbe
 	model.Parent = parent
 	return {
 		model = model,
-		deck = deck,
+		beds = beds,
 		fixed = fixed,
 		rails = rails,
-		ties = ties,
 		count = 0,
 		lights = lights,
 		feet = feet,
 	}
 end
 
-type Span = typeof(span(workspace, 13, 11, 0.5, 1))
+type Span = typeof(span(workspace, Layout.forMode("G-2"), 11, 0.5, 1))
 local function place(move: Move, piece: Span, a: CFrame, b: CFrame, count: number, tint: Color3)
 	local up = a.UpVector + b.UpVector
 	local pose = CFrame.lookAt((a.Position + b.Position) * 0.5, b.Position, up)
 	piece.model.WorldPivot = pose
 	for _, part in piece.fixed do
 		move(part.part, pose * part.offset)
-	end
-	if piece.deck then
-		beam(move, piece.deck, a * v(0, -1.2, 0), b * v(0, -1.2, 0), up)
 	end
 	for side, leg in piece.feet do
 		move(leg, cf(pose * v(9 * side, -4, 0) - v(0, leg.Size.Y / 2, 0)))
@@ -135,12 +137,18 @@ local function place(move: Move, piece: Span, a: CFrame, b: CFrame, count: numbe
 			beam(move, r.polish, left + a:VectorToWorldSpace(shine), right + b:VectorToWorldSpace(shine), up)
 		end
 	end
-	for j, tie in piece.ties do
-		if count ~= piece.count then
-			tie.Transparency = if j > count then 1 else 0
+	for _, bed in piece.beds do
+		if bed.deck then
+			local offset = v(bed.x, -1.2, 0)
+			beam(move, bed.deck, a * offset, b * offset, up)
 		end
-		if j <= count then
-			move(tie, a:Lerp(b, (j - 0.5) / count) * cf(0, -1, 0))
+		for j, tie in bed.ties do
+			if count ~= piece.count then
+				tie.Transparency = if j > count then 1 else 0
+			end
+			if j <= count then
+				move(tie, a:Lerp(b, (j - 0.5) / count) * cf(bed.x, -1, 0))
+			end
 		end
 	end
 	piece.count = count
@@ -151,7 +159,8 @@ local function place(move: Move, piece: Span, a: CFrame, b: CFrame, count: numbe
 	end
 end
 
-return function(parent: Instance, edge: number, clock: Transport.Clock)
+return function(parent: Instance, layout: Layout.CrossSection, clock: Transport.Clock)
+	local edge = layout.edge
 	local route = path(clock)
 	local length = route.course.studsPerBeat
 	local beacons = signals(parent, edge, clock)
@@ -160,7 +169,7 @@ return function(parent: Instance, edge: number, clock: Transport.Clock)
 	local function pool(total: number, beats: number)
 		local spans = {}
 		for i = 1, total / beats do
-			spans[i] = span(parent, edge, length * beats, beats, i)
+			spans[i] = span(parent, layout, length * beats, beats, i)
 		end
 		return spans
 	end

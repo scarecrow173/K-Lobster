@@ -2,6 +2,7 @@
 local shared = game:GetService("ReplicatedStorage").Shared
 local Chart = require(shared.RhythmChart)
 local compile = require(shared.RhythmRailFrame)
+local Layout = require(script.Parent.Layout)
 local signs = require(script.Parent.RailSigns)
 local Cart = require(script.Parent.Cart)
 local track = require(script.Parent.Track)
@@ -81,27 +82,35 @@ local function pool(cues: Model, horizon: number)
 	return reserve, place, finish, close
 end
 
-return function(scene: Instance, origin: CFrame, notes: { Chart.Note }, clock: Transport.Clock)
-	local coaster = if clock.track then Coaster(scene, signs.edgeRail, clock) else nil
-	local slide = if coaster then nil else track(scene, origin, signs.edgeRail)
+return function(
+	scene: Instance,
+	origin: CFrame,
+	notes: { Chart.Note },
+	clock: Transport.Clock,
+	layout: Layout.CrossSection
+)
+	local coaster = if clock.track then Coaster(scene, layout, clock) else nil
+	local slide = if coaster then nil else track(scene, origin, layout)
 	local course = if coaster then coaster.course else Course(clock)
 	local scale = course.studsPerBeat
 	local cues = Instance.new("Model")
 	cues.Name = "Cues"
 	cues.WorldPivot = origin
 	cues.Parent = scene
-	local receivers, line = signs.receptors(cues, origin)
-	local chart = compile("G-2", notes, clock)
+	local receivers, line = signs.receptors(cues, origin, layout)
+	local chart = compile(layout.mode, notes, clock)
 	local reserve, place, finish, close = pool(cues, chart.horizon)
 	local heads, bands, bridges = {}, {}, {}
 	for _, m in chart.markers do
 		local note = m.note
-		heads[m] = reserve(m.glyph .. m.lane, note.slot, note.slot, function(model)
-			signs.marker(model, m.glyph, m.lane)
+		local relay = layout.split and note.link == "relay"
+		local shape = m.glyph .. m.lane .. (if relay then "Relay" else "")
+		heads[m] = reserve(shape, note.slot, note.slot, function(model)
+			signs.marker(model, m.glyph, m.lane, relay)
 		end)
 		if note.side == 1 and (note.link == "sync" or note.link == "burst") then
 			bridges[m] = reserve(note.link, note.slot, note.slot, function(model)
-				signs.link(model, note.link == "burst")
+				signs.link(model, note.link == "burst", layout.linkWidth)
 			end)
 		end
 	end
@@ -160,7 +169,7 @@ return function(scene: Instance, origin: CFrame, notes: { Chart.Note }, clock: T
 					continue
 				end
 				local from, to = at(start), at(stop)
-				local offset = v(strip.lane * signs.outer, 0.4, 0)
+				local offset = v(strip.lane * layout.laneX, 0.4, 0)
 				local a, b = from * offset, to * offset
 				local length = (b - a).Magnitude
 				for _, part in piece.strips do
@@ -174,12 +183,12 @@ return function(scene: Instance, origin: CFrame, notes: { Chart.Note }, clock: T
 		end
 		for _, m in frame.markers do
 			local position = at(m.beats)
-			local x = m.lane * signs.outer
+			local x = m.lane * layout.laneX
 			if bridges[m] then
-				place(bridges[m], position * cf(x / 2, 0.66, 0))
+				place(bridges[m], position * cf(if layout.split then 0 else x / 2, 0.66, 0))
 			end
 			-- Lower the far diamonds so the intervening eighths stay distinct.
-			local tilt = if m.lane == 0 then 0.12 * math.clamp(1 - m.beats / 2.5, 0, 1) else 0.13
+			local tilt = if layout.split or m.lane == 0 then 0.12 * math.clamp(1 - m.beats / 2.5, 0, 1) else 0.13
 			place(heads[m], position * cf(x, 0.93, 0) * CFrame.Angles(tilt, 0, 0))
 		end
 		finish()

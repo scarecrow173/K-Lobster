@@ -8,6 +8,7 @@ local shared = game:GetService("ReplicatedStorage").Shared
 local Rhythm = require(shared.Rhythm)
 local Transport = require(shared.RhythmTransport)
 local Chart = require(shared.RhythmChart)
+local Layout = require(script.Parent.Layout)
 local rails = require(script.Parent.Rails)
 local chase = require(script.Parent.Chase)
 local workbench = require(script.Parent.Workbench)
@@ -22,6 +23,7 @@ return function(
 	camera: Camera,
 	notes: { Chart.Note },
 	seat: number,
+	layout: Layout.CrossSection,
 	transport: Transport.Clock?
 )
 	local music = transport or Transport(nil)
@@ -65,14 +67,14 @@ return function(
 		end
 	end
 
-	scene.Name = if port.preview then "G2Preview" else "G2Ride"
+	scene.Name = if port.preview then "G2Preview" elseif layout.split then "G1Ride" else "G2Ride"
 	local scenery, kitten
 	if music.track then
 		scenery, kitten = workshop(scene, origin, music)
 	else
 		scenery, kitten = workbench(scene, origin)
 	end
-	rail = rails(scene, origin, notes, music)
+	rail = rails(scene, origin, notes, music, layout)
 	local left, right, coach = cart(scene, origin)
 	course.Parent = nil
 	scene.Parent = workspace

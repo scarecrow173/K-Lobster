@@ -8,7 +8,7 @@ local shared = storage.Shared
 assert(run:IsStudio() and run:IsClient(), "Use Studio Play / Client")
 local preview = player.PlayerScripts.TandemRailsClient.RhythmRide
 local chase = require(preview.Chase)
-local signs = require(preview.RailSigns)
+local layout = require(preview.Layout).forMode("G-2")
 local r = require(shared.Rhythm)
 local scene = Instance.new("Folder")
 scene.Name = "RiderSightTest"
@@ -19,7 +19,7 @@ local function check(seat: number)
 	local round = require(shared.RhythmChart).run("G-2", r, "g2")
 	local clock = round.clock
 	local route = require(preview.Parent.RhythmPath)(clock)
-	local rail = require(preview.Rails)(scene, origin, round.notes, clock)
+	local rail = require(preview.Rails)(scene, origin, round.notes, clock, layout)
 	local frame = require(shared.RhythmFeedback)(round, rail.markers, true)
 	local actors = Instance.new("Folder")
 	actors.Parent = scene
@@ -59,7 +59,7 @@ local function check(seat: number)
 			local y = cart.body:GetPivot().Y - origin.Y
 			low, high = math.min(low, y), math.max(high, y)
 			local eye = chase(origin, route.ride, 1.7, reduced).Position
-			for _, lane in { -signs.outer, 0, signs.outer } do
+			for _, lane in { -layout.laneX, 0, layout.laneX } do
 				for dx = -1, 1 do
 					local target = line * Vector3.new(lane + dx * 1.65, 0.34, 2.9)
 					local obstruction = workspace:Raycast(eye, target - eye, filter)

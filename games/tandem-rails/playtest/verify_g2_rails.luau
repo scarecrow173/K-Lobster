@@ -6,6 +6,7 @@ local client = game:GetService("Players").LocalPlayer.PlayerScripts.TandemRailsC
 local shared = game:GetService("ReplicatedStorage").Shared
 local chart = require(shared.RhythmChart)
 local rhythm = require(shared.Rhythm)
+local layout = require(client.RhythmRide.Layout).forMode("G-2")
 local rails = require(client.RhythmRide.Rails)
 local Transport = require(shared.RhythmTransport)
 local path = require(client.RhythmPath)
@@ -67,7 +68,7 @@ local function checkProjection(choice: string?, seed: number?)
 				for j = 0, last do
 					frames[j] = camera:ToObjectSpace(route.at(math.min(j / 8, rhythm.horizon)))
 				end
-				for _, x in { -signs.outer, 0, signs.outer } do
+				for _, x in { -layout.laneX, 0, layout.laneX } do
 					local prior = 1
 					for j = 0, last do
 						local p = frames[j] * Vector3.new(x, 0.93, 0)
@@ -128,7 +129,7 @@ local function verify(song: string?, choice: string?)
 	local clock = Transport(song, choice)
 	local notes = chart.make("G-2", song, choice)
 	local folder = Instance.new("Folder")
-	local rail = rails(folder, CFrame.new(), notes, clock)
+	local rail = rails(folder, CFrame.new(), notes, clock, layout)
 	local cues = folder.Cues
 	local line = cues.Judgment.Position
 	local seen: { [Model]: boolean } = {}

@@ -6,6 +6,7 @@ local Chart = require(shared.RhythmChart)
 local feedback = require(shared.RhythmFeedback)
 local handling = require(script.Handling)
 local resonance = require(script.Resonance)
+local Layout = require(script.Layout)
 local scene = require(script.Stage)
 local hud = require(script.RideHud)
 
@@ -22,8 +23,10 @@ return function(
 	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	gui.ResetOnSpawn = false
 	local owner = if controllers.Front == "human" then 1 elseif controllers.Rear == "human" then 2 else 0
-	local stage = scene(port, course, camera, round.notes, owner, round.clock)
-	local overlay = hud(gui, camera, stage.line, controllers, round.stats, strike, dispatch, round.clock, stage.course)
+	local layout = Layout.forMode(round.mode)
+	local stage = scene(port, course, camera, round.notes, owner, layout, round.clock)
+	local overlay =
+		hud(gui, camera, stage.line, controllers, round.stats, strike, dispatch, round.clock, stage.course, layout)
 	local partnerPulse = workspace:GetAttribute("G2PartnerPulse") ~= false
 	local state = feedback(round, stage.markers, partnerPulse)
 	local cooperate = resonance(stage.scene, stage.origin, stage.kitten, round.clock)
@@ -49,7 +52,7 @@ return function(
 		overlay.draw(t, state)
 	end
 	local function finish(result: any)
-		result.layout = "SideBySide"
+		result.layout = layout.name
 		result.avatar = stage.avatar()
 		result.display.partnerPulse = partnerPulse
 		overlay.finish(result)

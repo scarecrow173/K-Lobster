@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local shared = game:GetService("ReplicatedStorage").Shared
 local Chart = require(shared.RhythmChart)
 local Rhythm = require(shared.Rhythm)
+local Layout = require(script.Parent.Layout)
 local stage = require(script.Parent.Stage)
 local overlay = require(script.Parent.Overlay)
 local song = Rhythm.time(33, 5)
@@ -15,7 +16,7 @@ return function(port: any, course: Folder, camera: Camera, dispatch: (string) ->
 		gui:Destroy()
 		port.view = nil
 	end
-	local scene = stage(port, course, camera, Chart.make("G-2"), 1)
+	local scene = stage(port, course, camera, Chart.make("G-2"), 1, Layout.forMode("G-2"))
 	scene.draw(song)
 	gui.Name = "G2Framing"
 	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
