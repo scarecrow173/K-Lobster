@@ -6,6 +6,7 @@ local guiService = game:GetService("GuiService")
 local run = game:GetService("RunService")
 local padControl = require(script.Parent.RhythmPad)
 local R = require(storage.Shared.Rhythm)
+local frameTimes = require(storage.Shared.G2FrameTimes)
 local Audio = require(script.Parent.RhythmAudio)
 local Bus = require(storage.ActionBus)
 
@@ -50,6 +51,7 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 	end
 	local offsets = { workspace:GetAttribute("RhythmPad1Ms") or 0, workspace:GetAttribute("RhythmPad2Ms") or 0 }
 	local display = workspace:GetAttribute("RhythmDisplayMs") or 0
+	local samples = if trial.variant == "G-2" then frameTimes() else nil
 	repeat
 		run.RenderStepped:Wait()
 	until game:IsLoaded() or port.cancel
@@ -180,7 +182,10 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 		end
 		session.step(t, offsets)
 		view.draw(t, t + display / 1000, dropped)
-		run.RenderStepped:Wait()
+		local dt = run.RenderStepped:Wait()
+		if samples then
+			samples.record(t, dt, round.stats.burst)
+		end
 	end
 	for _, connection in connections do
 		connection:Disconnect()
@@ -190,6 +195,14 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 	if not port.cancel then
 		port.result = session.result()
 		port.result.presentation = port.presentation
+		port.result.display = {
+			frameTimes = if samples then samples.summary() else nil,
+			viewport = { width = camera.ViewportSize.X, height = camera.ViewportSize.Y },
+			reducedMotion = guiService.ReducedMotionEnabled,
+			displayMs = display,
+			pad1Ms = offsets[1],
+			pad2Ms = offsets[2],
+		}
 		port.result.dropped = dropped
 		port.result.audioScheduled = scheduled
 		port.result.audioDeferred = deferred
