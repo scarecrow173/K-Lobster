@@ -19,6 +19,8 @@ G-2 は二人が一台に乗り、P1（`Front`）が方向、P2（`Rear`）が�
 
 ## G-2 の3Dで一曲遊ぶ
 
+初回と Studio の更新後は、Play を始める前に[ローカル音源を配置する](../../../../../games/tandem-rails/audio/greybox/interactive/README.md#studio-のローカル音源を準備する)。**9** では「猫の足音」と曲専用の譜面を使う。音源が不足すると Output に対象が出て、演奏を開始せずに選択画面に戻る。
+
 1. パッドを接続して Studio で Play を開始する。コース選択画面で **9** または「G-2 3D」を選ぶ。パッド2台で試すときは選ぶ前に両方をつなぐ。
 2. P1 は左席の「本人」。外観を取得できなければ「仮人形」と表示する。右席はパッド1台なら「CPU」、2台なら「ゲスト」。AI との収録は[別の入口](#studio-で収録する)を使う。
 3. 開始案内が出たらゲーム画面を一度クリックし、P1 が **×（DualShock 4）または A（Xbox）を押して離す**。8拍の予備拍が始まる。十字キーの左を構え、最初のオレンジが白線に来たら同じボタンを押す。
@@ -33,9 +35,22 @@ G-2 は二人が一台に乗り、P1（`Front`）が方向、P2（`Rear`）が�
 | 紫の鎖 | つながった二つの入力をそろえる。追加ボタンは不要。成立すると車両の両側に波が広がる |
 | 矢印のない丸印 | P1 も方向不要の単打。ゲージが満ちたら金色でつながった組を二人で決める |
 
-**9・10小節目**は、保持中の耳やランプに返る相棒の色を見る。**33小節目**は、左右の切替と解除を挟む押し直しの違いを見る。
+**9・10小節目**は、保持中の耳やランプに返る相棒の色を見る。**17小節目**の急降下を、上りの終わりから予測できるか試す。レール脇の灯りは速度が変わる2小節前から次のテンポを刻む。**33小節目**は、左右の切替と解除を挟む押し直しの違いを見る。
 
-白線のすぐ下に、打った位置ごとの判定が最長約0.36秒出る。P1 は左右、P2 は中央を見る。**PERFECT** は打点との差が30 ms以内、30 msを超えて65 ms以内なら **GREAT**、65 msを超えて100 ms以内なら **GOOD**。判定外や保持の失敗は **MISS** になる。長押しは最初に成功しても途中で途切れると開始分を失う。左右の席の欄で保持・切替・解除の区別を、上中央で二人の成否を確認する。終了後は個人別の成功率と4段階の件数が並ぶ。
+白線のすぐ下に、打った位置ごとの判定が最長約0.46秒出る。P1 は左右、P2 は中央を見る。**PERFECT** は打点との差が30 ms以内、30 msを超えて65 ms以内なら **GREAT**、65 msを超えて100 ms以内なら **GOOD**。判定外や保持の失敗は **MISS** になる。長押しは最初に成功しても途中で途切れると開始分を失う。左右の席の欄で保持・切替・解除の区別を、上中央で二人の成否を確認する。終了後は個人別の成功率と4段階の件数が並ぶ。
+
+## 曲を指定する
+
+可変テンポを試すときは、`session` または `studio-agent` で曲を指定する。`flow` は決められた条件のまま実行する。Lune も Studio と同じ秒数・拍・操作譜面を使う。Lune では WAV の配置は不要。
+
+| 追加する引数 | 使える方式 | 試せること |
+|---|---|---|
+| `--rhythm-song g2` | G-2 | **9** と同じ「猫の足音」の専用譜面 |
+| `--rhythm-song g1` | G-1 | 「糸巻きリレー」で上下二段の練習譜面を演奏 |
+| `--rhythm-song common` | 両方 | 「工作台の冒険」で曲をそろえて操作を比較 |
+| 指定なし | 両方 | 以前の記録と照合できる150 BPMの練習譜面 |
+
+入力を再生するときも同じ選曲を指定する。`inputs.json` の `context.song` と一致しない場合は、再生前に停止する。旧形式の入力には曲指定を加えない。
 
 ## G-2 の3Dプレビューを開く
 
@@ -53,6 +68,8 @@ G-2 は二人が一台に乗り、P1（`Front`）が方向、P2（`Rear`）が�
 mise run playtest -- doctor tandem-rails
 mise run playtest -- flow tandem-rails check-g2 --flow g2-smoke
 mise run playtest -- flow tandem-rails check-g1 --flow g1-smoke
+mise run playtest -- session tandem-rails check-paws --variant G-2 --rhythm-song g2 --trial 10 --session games/tandem-rails/playtest/rhythm-fixed.json
+mise run playtest -- session tandem-rails check-relay --variant G-1 --rhythm-song g1 --trial 10 --session games/tandem-rails/playtest/rhythm-fixed.json
 ```
 
 AI の例では、ローカルの `llama-server` を `127.0.0.1:18087`、モデル別名 `local` で起動しておく。階層型は既定で `build/deciders/d3-lite` も使う。用意するモデルと起動引数は [Agentic Playtest](../../../../../.apm/skills/agentic-playtest/SKILL.md) を参照。
@@ -79,7 +96,7 @@ uv run games/tandem-rails/playtest/compare_rhythm.py reverse-g1 reverse-g2
 
 ```sh
 mise run playtest -- session tandem-rails pads-g2 --variant G-2 --trial 10 --session games/tandem-rails/playtest/rhythm-pads.json --clients STUDIO_ID
-mise run playtest -- session tandem-rails partner-g2 --variant G-2 --trial 10 --session games/tandem-rails/playtest/rhythm-studio.json --clients STUDIO_ID --wait-for-pad
+mise run playtest -- session tandem-rails partner-g2 --variant G-2 --rhythm-song g2 --trial 10 --session games/tandem-rails/playtest/rhythm-studio.json --clients STUDIO_ID --wait-for-pad
 mise run playtest -- studio-agent tandem-rails studio-g2 --variant G-2 --trial 10 --preset local-hierarchical --clients STUDIO_ID
 ```
 
@@ -89,13 +106,13 @@ Studio 収録では G-2 は3D、G-1 は2Dで始まる。G-2 を2Dで収録する
 
 `--wait-for-pad` は人間席を含む Studio のリズム試行で使える。両席が人間なら P1、P2 だけが人間なら P2 のパッドで開始する。音を事前ロードして待ち、開始操作は演奏記録に含めない。この指定を省くと準備が済み次第、予備拍が始まる。
 
-G-1 では `--variant G-1` と新しい試行名を使う。CLI 収録では両方式とも曲の終了後に結果を3秒間表示してから記録を書き出す。待機中や演奏中に Backspace を押すと中断になり、完走結果は保存されない。パッドを2台接続した場合、担当を交換するときは持ち替える。各パッドの補正は機器に合わせておく。
+G-1 の専用曲を収録するときは、試行名を変え、`--variant G-1 --rhythm-song g1` を指定する。同じ曲で両方式を比較する場合は双方で `--rhythm-song common` を使う。CLI 収録では両方式とも曲の終了後に結果を3秒間表示してから記録を書き出す。待機中や演奏中に Backspace を押すと中断になり、完走結果は保存されない。パッドを2台接続した場合、担当を交換するときは持ち替える。各パッドの補正は機器に合わせておく。
 
 ## AI が決めること
 
 8小節ごとに7回、各席が `Steady`（通常ノーツも打つ）、`Link`（協力対象を優先）、`Wait`（新たな打撃を控える）から選ぶ。選んだ方針は、モーターがこれから見つける記号に効く。すでに予約した動作や長押しの解除は残る。曲頭は `Steady` で予備拍中に見えた記号を準備する。
 
-モデルに渡すのは得点、経過時間、ゲージ、連携数、自席の表示記号と位置、相手側の協力対象の数。モーターは見えている位置と移動速度から押す時刻を見積もる。反応時間に応じた揺らぎと見送りは仮定値。モデルは音や画素を認識していない。毎打の成否はモデルの反射神経を表さない。
+モデルに渡すのは得点、経過時間、ゲージ、連携数、自席の表示記号と位置、相手側の協力対象の数。選曲時は曲ID、現在の拍と BPM も渡す。モーターは見えている位置とテンポマップから押す時刻を見積もる。反応時間に応じた揺らぎと見送りは仮定値。モデルは音や画素を認識していない。毎打の成否はモデルの反射神経を表さない。
 
 - Lune は120 Hzで判定を進める。階層型の実時間設定では方針決定に期限がある。停止時計の `local-direct` も選べる。
 - Studio は音声ミキサーの時計で進み、同じクライアントで両席を処理する。CPU は `{"controller":"cpu","host":"studio-client"}`、固定 BOT は `{"controller":"fixed-policy"}` と指定する。この試作では両方とも同じ基準モーターで、反応のばらつきがない。
@@ -132,6 +149,10 @@ uv run games/tandem-rails/playtest/compare_rhythm.py --replay agents-g2 review-g
 ### 同じ入力で表示を比べる
 
 Studio の両席再生を、別の試行名で `--rhythm-view 2d` と `--rhythm-view 3d` の2回行う。上の `--replay` で両方の受理入力とゲーム指標を照合する。音の予約件数や表示条件は `result.json` で確認する。
+
+- `dropped` は予約失敗と即時音の空き不足の合計。`audioDeferred` は衝撃点を次の刻みに移した件数。`effects` は個人音、保持、協力音の内訳。
+- `stems` は曲の始終端各0.2秒を除き、描画フレームで音源の再生位置を取得した結果。`p95SpreadMs` は3本の位置差、`p95DriftMs` は曲時計との差の95パーセンタイル。`missing` は再生中でなかった音源の延べ検出回数。スピーカーから耳までの遅延は含まない。
+- G-2 の `display.frameTimes` は本編全体、上り、下り、33小節目、バースト直後2拍の描画間隔。該当区間がなければその項目は出ない。
 
 G-2 の保持中に返る相棒の光だけを比較するには、3Dで同じ記録をもう一度再生する。試行前に Studio の Workspace の真偽値属性 `G2PartnerPulse` を `false` にし、比較後は元の値に戻す。未設定時はオン。切り替わるのは耳と中央ランプの縁に返る色だけで、打撃、個人判定、協力報酬、音は同じ。
 
