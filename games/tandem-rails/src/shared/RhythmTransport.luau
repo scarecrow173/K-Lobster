@@ -1,13 +1,14 @@
 --!strict
 -- One immutable mapping per run. Song time excludes the count-in. Beats are zero-based.
-local Music = require("./RhythmMusic")
+local program = require("./RhythmProgram")
 local R = require("./Rhythm")
-type Section = { beat: number, seconds: number, period: number, key: string, id: string }
-local tracks: { [string]: any } = Music.tracks
+type Section =
+	{ beat: number, seconds: number, period: number, key: string, id: string, song: string?, energy: number? }
 local fixed = { beat = 0, seconds = 0, period = R.beat, key = "", id = "Fixed" }
 
-local function new(song: string?)
-	local track = if song then assert(tracks[song], "unknown song") else nil
+local function new(song: string?, route: string?)
+	assert(song or not route, "a rhythm route requires a song")
+	local track = if song then program(song, route) else nil
 	local sections: { Section } = if track then track.sections else { fixed }
 	local beats = if track then track.beats else math.round(R.duration / R.beat)
 	local function section(t: number): Section
@@ -31,6 +32,19 @@ local function new(song: string?)
 		local s = section(t)
 		return s.beat + (t - s.seconds) / s.period
 	end
+	local function sourceBar(bar: number): (string?, number)
+		local beat = (bar - 1) * 4
+		if track then
+			local legs: { program.Leg } = track.legs
+			for i = #legs, 1, -1 do
+				local leg = legs[i]
+				if beat >= leg.beat then
+					return leg.song, (beat - leg.beat + leg.sourceBeat) / 4 + 1
+				end
+			end
+		end
+		return song, bar
+	end
 	local ticks = table.create(beats * 2 + 1)
 	for i = 0, beats * 2 do
 		ticks[i + 1] = time(i / 2)
@@ -52,6 +66,7 @@ local function new(song: string?)
 	return table.freeze({
 		song = song,
 		track = track,
+		sourceBar = sourceBar,
 		beats = beats,
 		duration = time(beats),
 		section = section,

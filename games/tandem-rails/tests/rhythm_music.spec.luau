@@ -11,6 +11,7 @@ local rebuild = " — review the source and run uv run " .. root .. "interactive
 return function(test: (string, () -> ()) -> ())
 	test("the G clock reaches the frame and key of every authored section without gaps", function()
 		local data = serde.decode("json", fs.readFile(root .. "interactive/music.json"))
+		assert(music.sampleRate == data.sampleRate, "sample rate" .. rebuild)
 		for key, value in data.vertical do
 			assert(music.vertical[key] == value, "mix rule: " .. key .. rebuild)
 		end

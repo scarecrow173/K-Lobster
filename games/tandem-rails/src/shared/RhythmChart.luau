@@ -2,6 +2,7 @@
 -- Eight slots per bar. d = hold button, l/r = hold direction, </> = switch, u = lift.
 local transport = require("./RhythmTransport")
 local paws = require("./RhythmPaws")
+local detour = require("./RhythmDetours")
 local Chart = {}
 export type Note = {
 	slot: number,
@@ -87,18 +88,24 @@ function Chart.validateRow(mode: string, a: string, b: string, kind: string?)
 	end
 end
 
-function Chart.make(mode: string, song: string?): { Note }
+local function expand(mode: string, clock: transport.Clock): { Note }
+	local song = clock.song
 	assert(mode == "G-1" or mode == "G-2", "unknown chart")
 	assert(
 		song == nil or song == "common" or song == (if mode == "G-1" then "g1" else "g2"),
 		"song has no chart for this mode"
 	)
 	local notes: { Note } = {}
-	for bar = 1, 56 do
-		local a, b, kind = pattern(mode, bar)
-		if mode == "G-2" and song == "g2" then
-			local row = paws[bar]
+	for bar = 1, clock.beats / 4 do
+		local source, measure = clock.sourceBar(bar)
+		local a, b, kind
+		if source and source ~= song then
+			a, b, kind = detour(mode, source, measure)
+		elseif mode == "G-2" and song == "g2" then
+			local row = paws[measure]
 			a, b, kind = row[1], row[2], row[3]
+		else
+			a, b, kind = pattern(mode, measure)
 		end
 		Chart.validateRow(mode, a, b, kind)
 		for i = 1, 8 do
@@ -129,6 +136,10 @@ function Chart.make(mode: string, song: string?): { Note }
 	end
 	return notes
 end
+function Chart.make(mode: string, song: string?, route: string?): { Note }
+	return expand(mode, transport(song, route))
+end
+
 -- The reference score and the two seats use the same gauge and bonus rules.
 local function bonus(kind: string, gauge: number): (number, number)
 	if kind == "burst" then
@@ -142,10 +153,9 @@ local function bonus(kind: string, gauge: number): (number, number)
 end
 
 -- Separate judging from the quantized audio response.
-function Chart.run(mode: string, rules: any, song: string?, onMiss: ((Note) -> ())?)
-	local clock = transport(song)
-	assert(clock.beats == 56 * 4, "expected a main track")
-	local notes = Chart.make(mode, song)
+function Chart.run(mode: string, rules: any, song: string?, onMiss: ((Note) -> ())?, route: string?)
+	local clock = transport(song, route)
+	local notes = expand(mode, clock)
 	local holds: { [number]: Note } = {}
 	local groups: { [number]: { Note } } = {}
 	for _, n in notes do

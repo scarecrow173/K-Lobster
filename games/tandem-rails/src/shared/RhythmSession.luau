@@ -19,6 +19,7 @@ type Trial = {
 	variant: string,
 	song: string?,
 	mix: string?,
+	route: string?,
 	legacyChord: boolean?,
 	controllers: { [string]: string },
 	recording: { Row }?,
@@ -61,7 +62,7 @@ local function new(
 	onControl: Control?,
 	onMiss: ((Chart.Note) -> ())?
 )
-	local round = Chart.run(trial.variant, R, trial.song, onMiss)
+	local round = Chart.run(trial.variant, R, trial.song, onMiss, trial.route)
 	local clock = round.clock
 	assert(clock.track or not trial.mix, "a rhythm mix requires a song")
 	local arrangement = if clock.track then Arrangement(clock, round.bars, trial.mix or "adaptive") else nil
@@ -174,6 +175,7 @@ local function new(
 		return {
 			mode = trial.variant,
 			song = trial.song,
+			playing = clock.section(now).song,
 			beat = beat,
 			bpm = 60 / clock.section(now).period,
 			elapsed = math.round(now * 1000) / 1000,
@@ -245,6 +247,8 @@ local function new(
 		end)
 		local out = summarize(round, trial.variant, entries)
 		if arrangement then
+			out.route = clock.track.route
+			out.legs = clock.track.legs
 			out.mix = arrangement.mode
 			out.arrangement = arrangement.events
 		end
