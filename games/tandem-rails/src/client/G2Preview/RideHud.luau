@@ -11,12 +11,7 @@ local label, round, ivory = ui.label, ui.round, ui.ivory
 local v, xy = Vector2.new, UDim2.fromOffset
 local orange, cyan, gold, violet = "ffb558", "72eeff", "ffdb94", "eab4ff"
 local colors = { orange, cyan }
-local grades: { [string]: Color3 } = {
-	PERFECT = Color3.fromHex("ffe371"),
-	GREAT = Color3.fromHex("71ffba"),
-	GOOD = Color3.fromHex("93c6ff"),
-	MISS = Color3.fromHex("ff94a4"),
-}
+local grades = require(script.Parent.Parent.RhythmGrades)
 local roles, names = { "Front", "Rear" }, { "方向", "打撃" }
 local events: { [string]: string } = { hold = "保持  ", switch = "切替  ", release = "解除  " }
 local awarded: { [string]: string } = {

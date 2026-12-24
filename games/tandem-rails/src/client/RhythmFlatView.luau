@@ -2,6 +2,7 @@
 -- The flat chart owns the entire play surface. Trial timing, audio and input stay with RhythmTrial.
 local storage = game:GetService("ReplicatedStorage")
 local R = require(storage.Shared.Rhythm)
+local grades = require(script.Parent.RhythmGrades)
 local Chart = require(storage.Shared.RhythmChart)
 type Round = typeof(Chart.run("G-2", R))
 local roles = { "Front", "Rear" }
@@ -28,6 +29,11 @@ return function(
 		v.Parent = gui
 		return v
 	end
+	local clock = round.clock
+	local function tempo(t: number)
+		local section = clock.section(t)
+		return string.format("%g BPM %s", 60 / section.period, section.key)
+	end
 	local white = Color3.new(1, 1, 1)
 	local colors = { Color3.fromRGB(72, 231, 221), Color3.fromRGB(255, 173, 84) }
 	label(0.5, 0.5, 1, 1, "", white)
@@ -46,9 +52,10 @@ return function(
 		0.9,
 		0.034,
 		string.format(
-			"P1 %s   /   P2 %s      GOLD = LINK      150 BPM      Backspace = EXIT",
+			"P1 %s   /   P2 %s      GOLD = LINK      %s      Backspace = EXIT",
 			controllers.Front,
-			controllers.Rear
+			controllers.Rear,
+			if clock.track then clock.track.title else "PRACTICE"
 		),
 		white
 	)
@@ -78,7 +85,7 @@ return function(
 		local prompt =
 			label(0.5, 0.445, 0.85, 0.086, "[ " .. strike .. " ]  準備できたらスタート", colors[side])
 		local hint = label(0.5, 0.56, 0.85, 0.043, "8拍のカウント後、白い線に合わせて演奏", white)
-		status.Text = mode .. "     /     150 BPM     /     56 BARS"
+		status.Text = mode .. "     /     " .. tempo(0) .. "     /     56 BARS"
 		local upper = feedback[1].Position
 		feedback[1].Position = UDim2.fromScale(0.5, 0.26)
 		for i, role in roles do
@@ -92,16 +99,22 @@ return function(
 			line.Visible = true
 		end
 	end
+	local function miss(side: number)
+		feedback[side].Text = "P" .. side .. "  MISS"
+		feedback[side].TextColor3 = grades.MISS
+	end
 	local function hit(side: number, note: Chart.Note, link: string?)
+		feedback[side].TextColor3 = grades[note.result :: string]
 		feedback[side].Text =
 			string.format("P%d  %s  %+.0f ms  %s", side, note.result or "", note.delta or 0, link or "")
 	end
 	local function draw(t: number, visual: number, dropped: number)
+		local visualBeat = clock.at(visual)
 		for i, n in round.notes do
-			local x = round.clock.position(n.slot, visual)
+			local x = clock.positionAtBeat(n.slot, visualBeat)
 			local tail = tails[i]
 			if tail and n.finish then
-				local stop = round.clock.position(n.finish, visual)
+				local stop = clock.positionAtBeat(n.finish, visualBeat)
 				local start = math.max(R.line, x)
 				tail.Visible = start < 1 and stop > start and n.result ~= "MISS"
 				if tail.Visible then
@@ -119,8 +132,9 @@ return function(
 			end
 		end
 		status.Text = string.format(
-			"%s    BAR %02d / 56    %d pts    LINK %d    ENERGY %d    DROP %d",
+			"%s    %s    BAR %02d / 56    %d pts    LINK %d    ENERGY %d    DROP %d",
 			mode,
+			tempo(t),
 			math.clamp(math.floor(round.clock.at(t) / 4) + 1, 0, 56),
 			round.stats.points,
 			round.stats.links,
@@ -139,14 +153,17 @@ return function(
 			result.dropped
 		)
 		for i, role in roles do
+			feedback[i].TextColor3 = colors[i]
 			feedback[i].Text = string.format(
-				"P%d   PERFECT %d   MISS %d   HIT %.1f%%",
+				"P%d   PERFECT %d   GREAT %d   GOOD %d   MISS %d   HIT %.1f%%",
 				i,
 				result[role .. "Perfect"],
+				result[role .. "Great"],
+				result[role .. "Good"],
 				result[role .. "Miss"],
 				result[role .. "Accuracy"] * 100
 			)
 		end
 	end
-	return { ready = ready, hit = hit, draw = draw, finish = finish }
+	return { ready = ready, hit = hit, miss = miss, draw = draw, finish = finish }
 end

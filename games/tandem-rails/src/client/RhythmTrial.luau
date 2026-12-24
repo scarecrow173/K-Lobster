@@ -27,6 +27,9 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 			view.control(side, control, down)
 		end
 	end, function(note)
+		if view.miss then
+			view.miss(note.side)
+		end
 		if effects then
 			effects.miss(note)
 		end
