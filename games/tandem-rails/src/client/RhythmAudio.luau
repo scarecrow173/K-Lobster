@@ -106,7 +106,7 @@ function Audio.prepare(clips: { [string]: Clip }, music: any?, arrangement: Arra
 	local function position()
 		return Sound:GetMixerTime() - origin()
 	end
-	local function schedule(key: string, target: number, grid: number?)
+	local function schedule(key: string, target: number, grid: number?, gain: number?)
 		local clip = bank[key]
 		local now = position()
 		local start, hit = R.plan(now, target, clip.impact, clip.rate, grid)
@@ -115,6 +115,7 @@ function Audio.prepare(clips: { [string]: Clip }, music: any?, arrangement: Arra
 		end
 		for _, v in pools[key] do
 			if v.free <= now and not v.player.IsPlaying then
+				v.player.Volume = gain or clip.gain
 				v.player.TimePosition = 0
 				v.player:Play(origin() + start)
 				v.free = start + v.player.TimeLength / clip.rate + 0.02

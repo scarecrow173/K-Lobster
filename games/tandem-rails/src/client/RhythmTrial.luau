@@ -130,8 +130,8 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 	local beat = 0
 	local dropped, scheduled, maxDelay = 0, 0, 0
 	local deferrals = {}
-	local function cue(key: string, at: number, grid: number?, requested: number?)
-		local ok, reason, impact, observed = audio.schedule(key, at, grid)
+	local function cue(key: string, at: number, grid: number?, requested: number?, gain: number?)
+		local ok, reason, impact, observed = audio.schedule(key, at, grid, gain)
 		if not ok then
 			dropped += 1
 			warn("rhythm", key, at, reason)

@@ -118,6 +118,18 @@
       "tapB": "tap-felt",
       "cooperation": "link",
       "cooperationGainDb": -1
+    },
+    "boss": {
+      "tapA": "tap-wood",
+      "tapB": "tap-brass",
+      "cooperation": "relay",
+      "cooperationGainDb": -2
+    },
+    "cupboard": {
+      "tapA": "tap-wood",
+      "tapB": "tap-felt",
+      "cooperation": "link",
+      "cooperationGainDb": -3
     }
   }
 }

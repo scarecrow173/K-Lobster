@@ -82,6 +82,43 @@ return function(test: (string, () -> ()) -> ())
 			)
 		end
 	end)
+	test("scene attacks follow the note across both cuts and cat cues land once on their downbeats", function()
+		for _, choice in { "boss", "cupboard" } do
+			local clock = transport("g2", choice)
+			local bank = Effects.bank(clock.track)
+			local hits, cats = {}, {}
+			local now = 0
+			local fx = Effects.new(clock, {
+				immediate = function(key, gain)
+					assert(bank[key] and math.abs(gain - 0.52) < 1e-7, "missing seat gain or clip")
+					table.insert(hits, key)
+					return true
+				end,
+				mix = function() end,
+			}, function(key, target)
+				if key == "cat" then
+					local start = R.plan(now, target, bank.cat.impact, 1, nil)
+					assert(start and math.abs(start + 0.386 - target) < 1e-7, "late cat attack")
+					table.insert(cats, clock.section(target).id)
+				end
+			end)
+			for _, slot in { 254, 256, 510, 512 } do
+				now = clock.slot(slot) - 0.045
+				fx.hit(1, "down", { slot = slot, result = "PERFECT" } :: any, nil)
+			end
+			assert(table.concat(hits, ",") == "tap-felt,tap-wood,tap-wood,tap-felt", "wrong sound palette")
+			for tick = 0, math.ceil(clock.duration * 10) do
+				now = tick / 10
+				fx.step(now)
+				fx.step(now)
+			end
+			if choice == "boss" then
+				assert(table.concat(cats, ",") == "Entrance,Pounce,Claws" and fx.stats.catCues == 3, "wrong cat cues")
+			else
+				assert(not bank.cat and #cats == 0, "cat leaked into the tea room")
+			end
+		end
+	end)
 	test("unquantized attacks, separate sustain voices and no reward for a dropped hold", function()
 		local clock = transport("g2")
 		local active = { false, false }

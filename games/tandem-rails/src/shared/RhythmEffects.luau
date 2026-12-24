@@ -5,7 +5,9 @@ local Transport = require("./RhythmTransport")
 local Course = require("./RhythmCourse")
 local Motion = require("./RhythmMotion")
 local Chart = require("./RhythmChart")
-local clips: { [string]: any } = require("./RhythmMusic").effects
+local music = require("./RhythmMusic")
+local clips: { [string]: any } = music.effects
+local tracks: { [string]: any } = music.tracks
 local grades = {
 	PERFECT = { 1, 1 },
 	GREAT = { 0.75, 0.91 },
@@ -20,16 +22,23 @@ function Effects.bank(track: any)
 		bank[key] =
 			{ asset = row.asset, impact = row.impact, duration = row.duration, rate = 1, voices = voices, gain = gain }
 	end
-	add(track.tapA, 4, 0.52)
-	add(track.tapB, 4, 0.47)
+	for _, leg in track.legs do
+		local palette = tracks[leg.song]
+		-- A shared sound can belong to either seat. Apply seat and phrase
+		-- gains to each voice when it is used, independent of preload order.
+		add(palette.tapA, 4, 1)
+		add(palette.tapB, 4, 1)
+		add(palette.cooperation, 3, 0.6)
+		if leg.song == "boss" then
+			add("cat", 1, 0.31)
+		end
+	end
 	add("hold", 2, 0.18)
 	add("switch", 3, 0.57)
 	add("release", 4, 0.39)
 	add("retrigger", 4, 0.49)
 	add("miss", 6, 0.24)
-	local gain = 0.6 * 10 ^ (track.cooperationGainDb / 20)
-	add(track.cooperation, 3, gain)
-	add("relay", 3, gain)
+	add("relay", 3, 0.6)
 	add("burst", 2, 0.51)
 	add("joint", 2, 0.29)
 	for name, level in { wind = 0.19, wheel = 0.13, flange = 0.04 } do
@@ -51,13 +60,12 @@ end
 function Effects.new(
 	clock: Transport.Clock,
 	audio: any,
-	cue: (string, number, number?, number?) -> (),
+	cue: (string, number, number?, number?, number?) -> (),
 	path: Course.Course?
 )
-	local track = clock.track
 	local lastRelease = { -2, -2 }
 	local lastMiss = { -math.huge, -math.huge }
-	local stats = { immediate = 0, busy = 0, replies = 0, holds = 0, coalesced = 0, liftJoints = 0 }
+	local stats = { immediate = 0, busy = 0, replies = 0, holds = 0, coalesced = 0, liftJoints = 0, catCues = 0 }
 	local rail = path or Course(clock)
 	local motion = Motion(clock, rail)
 	local burstAt: number? = nil
@@ -66,10 +74,20 @@ function Effects.new(
 		-- Schedule from the mixer clock, independent of display calibration.
 		-- Each lift joint belongs to exactly one beat. Never defer it to a
 		-- different sleeper if a slow frame misses the scheduling window.
-		while beat < clock.beats and clock.time(beat) <= t + 0.4 do
+		-- Include the 386 ms pickup of the longest cue while leaving a
+		-- pair of voices enough time to alternate on the 480 ms lift.
+		while beat < clock.beats and clock.time(beat) <= t + 0.65 do
 			local target = clock.time(beat)
-			if clock.section(target).id == "Climb" then
-				cue("joint", target, nil, nil)
+			local section = clock.section(target)
+			if
+				section.song == "boss"
+				and beat == section.beat
+				and (section.id == "Entrance" or section.id == "Pounce" or section.id == "Claws")
+			then
+				cue("cat", target, nil, nil, nil)
+				stats.catCues += 1
+			elseif section.id == "Climb" then
+				cue("joint", target, nil, nil, nil)
 				stats.liftJoints += 1
 			end
 			beat += 1
@@ -87,6 +105,8 @@ function Effects.new(
 		end
 	end
 	local function hit(side: number, action: string, note: Chart.Note, link: string?)
+		-- Even an early hit on the first beat belongs to the incoming phrase.
+		local track = tracks[clock.section(clock.slot(note.slot)).song :: string]
 		local key = if side == 1 then track.tapA else track.tapB
 		if action == "up" then
 			audio.sustain(side, false)
@@ -98,7 +118,8 @@ function Effects.new(
 			key = "retrigger"
 		end
 		local grade = grades[note.result :: string]
-		play(key, grade[1], grade[2])
+		local gain = if key == track.tapA then 0.52 elseif key == track.tapB then 0.47 else 1
+		play(key, gain * grade[1], grade[2])
 		if note.finish then
 			audio.sustain(side, true)
 			stats.holds += 1
@@ -109,7 +130,8 @@ function Effects.new(
 		if link then
 			local reply = if link == "burst" then "burst" elseif link == "relay" then "relay" else track.cooperation
 			local target, requested = Effects.reply(clock, reply, note.slot, audio.position())
-			cue(reply, target, nil, requested)
+			local level = if reply == "burst" then nil else 0.6 * 10 ^ (track.cooperationGainDb / 20)
+			cue(reply, target, nil, requested, level)
 			stats.replies += 1
 		end
 	end

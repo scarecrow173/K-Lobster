@@ -338,6 +338,10 @@ return {
 					["impact"] = 0,
 				},
 			},
+			["tapA"] = "tap-wood",
+			["tapB"] = "tap-brass",
+			["cooperation"] = "relay",
+			["cooperationGainDb"] = -2,
 		},
 		["cupboard"] = {
 			["title"] = "ティーカップの抜け道",
@@ -393,6 +397,10 @@ return {
 					["impact"] = 0,
 				},
 			},
+			["tapA"] = "tap-wood",
+			["tapB"] = "tap-felt",
+			["cooperation"] = "link",
+			["cooperationGainDb"] = -3,
 		},
 	},
 	["effects"] = {
