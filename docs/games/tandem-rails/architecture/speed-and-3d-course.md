@@ -18,7 +18,9 @@ Studio の **9** で[「猫の足音」を走る](../playtest/reports/g2-coaster
 - **約1.75〜4拍先**　[カメラ](../../../../games/tandem-rails/src/client/G2Preview/Chase.luau)はここを見ながら、白線が動き過ぎないよう視線を調整する。通常の垂直画角は49°。原案の75°では白線とノーツが小さくなったため、上りでさらに絞り、急降下では広げる。BURST でも追加は最大4°に抑える。
 - **最大38拍先まで**　手前に枕木と灯り、中距離に支柱、奥に[高架の輪郭](../../../../games/tandem-rails/src/client/G2Preview/Coaster.luau)を描く。遠方は部品数を減らす。上りで見えていた右カーブの向こうが頂上になる。
 
-G-1・G-2 は[弧長表と曲線](../../../../games/tandem-rails/src/shared/RhythmCourse.luau)、[速度と荷重の計算](../../../../games/tandem-rails/src/shared/RhythmMotion.luau)、[走行音](../../../../games/tandem-rails/src/client/RhythmAudio.luau)を共有する。G-2 の3D版は車体、カメラ、背景にもこの計算を使う。G-1 の比較版は二段の2D表示。二台を追う3Dカメラ、スコアに応じた編成変更、途中で別の曲へつなぐ分岐は今後の検証対象とする。
+G-1・G-2 は[弧長表と曲線](../../../../games/tandem-rails/src/shared/RhythmCourse.luau)、[速度と荷重の計算](../../../../games/tandem-rails/src/shared/RhythmMotion.luau)、[走行音](../../../../games/tandem-rails/src/client/RhythmAudio.luau)を共有する。G-2 の3D版は車体、カメラ、背景にもこの計算を使う。G-1 の比較版は二段の2D表示。[編成と分岐](music-driven-course.md#1回の走行で何が変わるか)は両方式で動作する。G-1 の二台を追う3Dカメラは未実装。
+
+G-2 の大追跡では、猫が近づく上りから2回の急降下に入り、太鼓と肉球の紋章の間を抜ける。食器棚では金縁のカップと絵皿の間を縫う。入口と出口は水平で、本線に合わせた同じ向きにする。左右反転時も曲順や入力方向は変えない。棚は2拍ごとの位置に割り当て、手前のノーツを隠さない範囲で先の風景を見せる。動きを減らす設定では、棚とカメラを固定したまま場面を切り替える。
 
 ## 1. 上りの先に、何を見せるか
 

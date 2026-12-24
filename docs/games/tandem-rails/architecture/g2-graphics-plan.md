@@ -2,7 +2,7 @@
 
 [共通グラフィック企画書](../design/concepts/g-rhythm-action/graphics.md) · [G-2 企画書](../design/concepts/g-rhythm-action/g2-shared.md) · [現在の比較試作](../design/concepts/g-rhythm-action/prototype.md) · [試遊手順](../playtest/guides/rhythm.md)
 
-現在の **9** は[音楽とコースの試作 A〜E](music-driven-course.md#今回の試作範囲)を使う。⑤では[立体コースと速度演出](speed-and-3d-course.md#試遊版への適用)を加え、上りの先のカーブ、頂上からの見下ろし、急降下の風と谷底の荷重を一曲で試せる。⑤の残りは[音楽の展開を先に見せる地形](../design/concepts/g-rhythm-action/graphics.md#7-ステージレール)と[共通オーディオ企画書](../design/concepts/g-rhythm-action/audio.md)を参照する。以下の固定テンポと直線走行は③・④の比較基準として残す。
+現在の **9** は[音楽とコースの試作 A〜H](music-driven-course.md#今回の試作範囲)を使う。⑤では[立体コースと速度演出](speed-and-3d-course.md#試遊版への適用)を加え、上りの先のカーブ、頂上からの見下ろし、急降下の風と谷底の荷重を一曲で試せる。⑤ではさらに「黒ひげの大追跡」と「ティーカップの抜け道」の曲、地形、背景を接続した。構想全体は[音楽の展開を先に見せる地形](../design/concepts/g-rhythm-action/graphics.md#7-ステージレール)と[共通オーディオ企画書](../design/concepts/g-rhythm-action/audio.md)を参照する。以下の固定テンポと直線走行は③・④の比較基準として残す。
 
 **最初の目標は、方向を押し続けている人が、相棒の一打を自分たちの車体に感じられること。** 左の耳が傾いたまま、打撃のたびに中央のランプが弾む。二人が指定の拍をそろえると、一度だけ紫の波が両側まで広がる。次の入力はその間も読める。
 
