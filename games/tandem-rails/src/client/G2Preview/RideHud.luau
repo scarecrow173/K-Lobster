@@ -87,7 +87,8 @@ return function(
 	back.TextSize = 16
 	back.Font = Enum.Font.GothamBold
 	back.Selectable = false
-	back.Position, back.Size = xy(76, -48), xy(160, 41)
+	back.AnchorPoint = v(1, 0)
+	back.Position = UDim2.new(1, 0, 0, -48)
 	back.BackgroundTransparency = 0.17
 	back.BackgroundColor3 = Color3.fromHex("2c1e2a")
 	round(back, 14, "e2c4a5")
@@ -102,14 +103,14 @@ return function(
 	guide.BackgroundTransparency = 0.07
 	guide.Visible = false
 	local prompt = center(guide, "", 12, 654, 28, ivory)
-	center(guide, "白い線に合わせよう    /    カウント 8 拍", 53, 654, 18, gold)
+	center(guide, "白い線に合わせよう    /    カウント 8 拍", 53, 654, 20, gold)
 	local function legend(y: number, icon: string, text: string, tint: string)
-		local tag = label(guide, icon, v(22, y), 126, 18, tint)
+		local tag = label(guide, icon, v(22, y), 126, 20, tint)
 		tag.TextXAlignment = Enum.TextXAlignment.Center
 		tag.BackgroundColor3 = Color3.fromHex("120e1a")
 		tag.BackgroundTransparency = 0.23
 		round(tag, 8)
-		label(guide, text, v(167, y), 477, 18, ivory)
+		label(guide, text, v(167, y), 477, 21, ivory)
 	end
 	legend(97, "P1   ←   →", "外側の矢印    十字キーの左右 ＋ " .. strike, orange)
 	legend(136, "P2     ◇", "中央のひし形    " .. strike .. " を押す", cyan)
@@ -124,6 +125,8 @@ return function(
 		local size = gui.AbsoluteSize
 		local small = size.Y < 490 or size.X < 940
 		local gap = if small then 10 else 22
+		local showStats = not result.Visible and not (small and guide.Visible)
+		track.Visible, board.Visible = showStats, showStats
 		track.Position = xy(gap, math.max(12, GuiService.TopbarInset.Max.Y + 6))
 		board.Position = UDim2.new(1, -gap, 0, if small then 8 else 16)
 		notice.Position = UDim2.new(0.5, 0, 0, if small then 8 else 16)
@@ -142,6 +145,7 @@ return function(
 		track.Size = xy(if small then 182 else 228, if small then 70 else 103)
 		info.Position = xy(17, if small then 7 else 44)
 		bar.Position = xy(17, if small then 34 else 69)
+		back.Size = xy(if size.Y < 490 then 108 else 160, 41)
 		back.Text = if size.Y < 490 then "戻る" else "Backspace    戻る"
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
@@ -165,8 +169,10 @@ return function(
 		prompt.Text = "P" .. side .. "     [ " .. strike .. " ]  でスタート"
 		notice.Visible = false
 		guide.Visible = true
+		resize()
 		return function()
 			guide.Visible = false
+			resize()
 		end
 	end
 	local function noticeText(text: string, color: string)
