@@ -22,6 +22,7 @@ type Trial = {
 	offset: number?,
 }
 type Hit = (number, string, Chart.Note, string?) -> ()
+type Control = (number, string, boolean) -> ()
 
 local function validateRecording(trial: Trial)
 	local previous = 0
@@ -48,7 +49,7 @@ local function timestamp(now: number): number
 	return math.round((now + R.countIn) * 1000000) / 1000000
 end
 
-local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?)
+local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?, onControl: Control?)
 	validateRecording(trial)
 	local round = Chart.run(trial.variant, R)
 	local bus =
@@ -79,6 +80,9 @@ local function new(Bus: any, Journal: any, trial: Trial, onHit: Hit?)
 		for _, control in { "A", "L", "R" } do
 			bus.subscribe(control .. side, function(value: boolean)
 				journal.record(timestamp(at), role, control .. (if value then "Down" else "Up"))
+				if onControl then
+					onControl(side, control, value)
+				end
 				local action = "turn"
 				if control == "A" then
 					held[side] = value

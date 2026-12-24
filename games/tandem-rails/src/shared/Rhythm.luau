@@ -30,7 +30,10 @@ function Rhythm.judge(input: number, target: number)
 	return "MISS", 0, delta
 end
 
-function Rhythm.sync(a: number, b: number, target: number): (boolean, string?)
+function Rhythm.sync(a: number?, b: number?, target: number): (boolean, string?)
+	if a == nil or b == nil then
+		return false, "missing"
+	end
 	local _, pa = Rhythm.judge(a, target)
 	local _, pb = Rhythm.judge(b, target)
 	if pa < 70 or pb < 70 then

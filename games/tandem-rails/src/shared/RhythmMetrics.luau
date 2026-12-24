@@ -100,13 +100,13 @@ local function summarize(round: ReturnType, mode: string, entries: { Entry })
 			if a and b then
 				syncDelta += math.abs(a - b) * 1000
 				syncCount += 1
-				local _, reason = R.sync(a, b, group[1].slot / 5)
-				if reason == "grade" then
-					out.syncGradeMiss += 1
-				elseif reason == "spread" then
-					out.syncSpreadMiss += 1
-				end
-			else
+			end
+			local _, reason = R.sync(a, b, group[1].slot / 5)
+			if reason == "grade" then
+				out.syncGradeMiss += 1
+			elseif reason == "spread" then
+				out.syncSpreadMiss += 1
+			elseif reason == "missing" then
 				out.syncMissing += 1
 			end
 		end
