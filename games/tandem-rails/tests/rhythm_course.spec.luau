@@ -77,6 +77,40 @@ return function(test: (string, () -> ()) -> ())
 			end
 		end
 	end)
+	for _, scene in { "boss", "cupboard" } do
+		test(scene .. " route follows the main tangent and announces both tempo changes", function()
+			local clock = Transport("g2", scene)
+			local path = Course(clock)
+			local base = Course(Transport("g2"))
+			local turn = if scene == "boss" then 144 else 160
+			local expected = if scene == "boss" then "Pounce" else "Tea cups"
+			local id = path.warning(clock.time(turn - 8))
+			assert(id == expected, "missing scene warning")
+			for i = 0, clock.beats * 16 do
+				local beat = i / 16
+				local z, y, p, x, a = path.point(beat)
+				local nextZ, nextY, nextPitch, nextX, nextYaw = path.point(beat + 1 / 16)
+				near(math.sqrt((nextZ - z) ^ 2 + (nextY - y) ^ 2 + (nextX - x) ^ 2), path.studsPerBeat / 16)
+				assert(
+					nextZ > z
+						and math.abs(nextPitch - p) < math.rad(11 / 16)
+						and math.abs(nextYaw - a) < math.rad(9 / 16),
+					"sudden rotation"
+				)
+				if beat <= 128 or beat >= 256 then
+					local _, _, expectedP, _, expectedA = base.point(if beat <= 128 then beat else beat - 128)
+					near(p, expectedP)
+					near(a, expectedA)
+				end
+			end
+			local _, _, pitch = path.point(136)
+			if scene == "boss" then
+				assert(pitch > math.rad(25), "missing springboard")
+			else
+				near(pitch, 0)
+			end
+		end)
+	end
 	test("the lift, weightless lip, dive and pull-out have distinct, replayable cues", function()
 		local clock = Transport("g2")
 		local c = Course(clock)

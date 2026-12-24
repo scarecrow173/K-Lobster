@@ -2,8 +2,16 @@
 -- One immutable mapping per run. Song time excludes the count-in. Beats are zero-based.
 local program = require("./RhythmProgram")
 local R = require("./Rhythm")
-type Section =
-	{ beat: number, seconds: number, period: number, key: string, id: string, song: string?, energy: number? }
+type Section = {
+	beat: number,
+	seconds: number,
+	period: number,
+	key: string,
+	id: string,
+	song: string?,
+	title: string?,
+	energy: number?,
+}
 local fixed = { beat = 0, seconds = 0, period = R.beat, key = "", id = "Fixed" }
 
 local function new(song: string?, route: string?)

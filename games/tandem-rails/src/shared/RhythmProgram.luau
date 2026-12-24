@@ -46,6 +46,7 @@ local function program(song: string, route: string?)
 			section.seconds = onFrame(seconds + section.seconds - head.seconds)
 			section.beat = beat + (section.beat - head.beat)
 			section.song = id
+			section.title = source.title
 			table.insert(sections, section)
 		end
 		beat += endBeat - head.beat

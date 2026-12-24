@@ -30,6 +30,7 @@ return function(
 		return v
 	end
 	local clock = round.clock
+	local measures = clock.beats / 4
 	local function tempo(t: number)
 		local section = clock.section(t)
 		local layers = if clock.track then "  MIX " .. round.stats.layers .. "/3" else ""
@@ -47,19 +48,15 @@ return function(
 		then "L/R = D-pad    " .. strike .. " = HIT    + HOLD    < > SWITCH    ^ RELEASE"
 		else strike .. " = HIT     |     Play your lane and answer your partner"
 	label(0.5, 0.88, 0.9, 0.045, controls, white)
-	label(
-		0.5,
-		0.94,
-		0.9,
-		0.034,
-		string.format(
+	local function footer(t: number)
+		return string.format(
 			"P1 %s   /   P2 %s      GOLD = LINK      %s      Backspace = EXIT",
 			controllers.Front,
 			controllers.Rear,
-			if clock.track then clock.track.title else "PRACTICE"
-		),
-		white
-	)
+			clock.section(t).title or "PRACTICE"
+		)
+	end
+	local caption = label(0.5, 0.94, 0.9, 0.034, footer(0), white)
 	local icons: { [string]: string } = { x = strike, L = "L", R = "R", l = "L+", r = "R+", d = strike .. "+", u = "^" }
 	local views = {}
 	local tails = {}
@@ -86,7 +83,7 @@ return function(
 		local prompt =
 			label(0.5, 0.445, 0.85, 0.086, "[ " .. strike .. " ]  準備できたらスタート", colors[side])
 		local hint = label(0.5, 0.56, 0.85, 0.043, "8拍のカウント後、白い線に合わせて演奏", white)
-		status.Text = mode .. "     /     " .. tempo(0) .. "     /     56 BARS"
+		status.Text = mode .. "     /     " .. tempo(0) .. "     /     " .. measures .. " BARS"
 		local upper = feedback[1].Position
 		feedback[1].Position = UDim2.fromScale(0.5, 0.26)
 		for i, role in roles do
@@ -133,11 +130,13 @@ return function(
 				end
 			end
 		end
+		caption.Text = footer(t)
 		status.Text = string.format(
-			"%s    %s    BAR %02d / 56    %d pts    LINK %d    ENERGY %d    DROP %d",
+			"%s    %s    BAR %02d / %02d    %d pts    LINK %d    ENERGY %d    DROP %d",
 			mode,
 			tempo(t),
-			math.clamp(math.floor(round.clock.at(t) / 4) + 1, 0, 56),
+			math.clamp(math.floor(round.clock.at(t) / 4) + 1, 0, measures),
+			measures,
 			round.stats.points,
 			round.stats.links,
 			round.stats.gauge,

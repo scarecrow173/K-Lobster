@@ -10,6 +10,18 @@ local phrases: { [string]: { { number } } } = {
 	Drop = { { 0, 0, 36 }, { 1.5, -42, 29 }, { 3, -44, 10 }, { 5, -37, -30 }, { 6, -26, -44 }, { 8, 0, -32 } },
 	Junction = { { 0, 0, -32 }, { 4, 18, 4 }, { 8, 0, 40 } },
 	Lock = { { 0, 0, 40 }, { 4, 0, 13 }, { 8, 0, -20 } },
+	-- Both inserts meet the main course on the same level -20° tangent.
+	-- The cat climbs onto a springboard, dives twice, then ducks under a beam.
+	Entrance = { { 0, 0, -20 }, { 4, 26, 7 }, { 8, 0, 32 } },
+	Pounce = { { 0, 0, 32 }, { 1, -37, 17 }, { 2.5, -14, -26 }, { 4, 22, -43 }, { 6, 17, 14 }, { 8, 0, 39 } },
+	Claws = { { 0, 0, 39 }, { 2, -32, 10 }, { 4, -4, -30 }, { 6, 30, -36 }, { 8, 0, -8 } },
+	Escape = { { 0, 0, -8 }, { 4, -16, 27 }, { 8, 0, 37 } },
+	Return = { { 0, 0, 37 }, { 4, 22, 10 }, { 8, 0, -20 } },
+	-- The tea-room entrance is level. Round the handles in opposite directions.
+	Cabinet = { { 0, 0, -20 }, { 3, 0, -44 }, { 5, 0, -7 }, { 8, 0, 32 } },
+	["Tea cups"] = { { 0, 0, 32 }, { 2, 9, 2 }, { 4, 0, -39 }, { 6, -9, -12 }, { 8, 0, 26 } },
+	Porcelain = { { 0, 0, 26 }, { 2, 0, 43 }, { 4, 0, 7 }, { 6, 0, -7 }, { 8, 0, 27 } },
+	Bridge = { { 0, 0, 27 }, { 3, 6, 42 }, { 5, -6, 2 }, { 8, 0, -20 } },
 	Resume = { { 0, 0, -20 }, { 2, 17, -46 }, { 4, 0, -15 }, { 6, -15, 29 }, { 8, 0, 45 } },
 	Sprint = { { 0, 0, 45 }, { 2, 22, 13 }, { 4, 0, -30 }, { 6, -24, -46 }, { 8, 0, -12 } },
 	Finish = { { 0, 0, -12 }, { 2, 16, 30 }, { 4, 0, 48 }, { 6, -15, 10 }, { 8, 0, 0 } },
@@ -28,10 +40,18 @@ end
 
 local function new(clock: Transport.Clock)
 	local sections = if clock.track then clock.track.sections else {}
+	local shapes = {}
 	for i, section in sections do
-		local knots = assert(phrases[section.id], "missing course phrase: " .. section.id)
+		local shape = section.id
+		if section.song == "cupboard" then
+			shape = if shape == "Entrance" then "Cabinet" elseif shape == "Return" then "Bridge" else shape
+		end
+		shapes[i] = assert(phrases[shape], "missing course phrase: " .. shape)
+	end
+	for i, section in sections do
+		local knots = shapes[i]
 		local entry, exit = knots[1], knots[#knots]
-		local nextKnots = if sections[i + 1] then phrases[sections[i + 1].id] else nil
+		local nextKnots = shapes[i + 1]
 		assert(entry[1] == 0 and exit[1] == 8, "incomplete course phrase: " .. section.id)
 		assert(
 			(i > 1 or (entry[2] == 0 and entry[3] == 0))
@@ -46,7 +66,7 @@ local function new(clock: Transport.Clock)
 			if beat < section.beat or beat >= stop then
 				continue
 			end
-			local knots = phrases[section.id]
+			local knots = shapes[i]
 			local at = (beat - section.beat) * 8 / (stop - section.beat)
 			for j = 2, #knots do
 				local a, b = knots[j - 1], knots[j]

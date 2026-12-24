@@ -90,7 +90,7 @@ return function(parent: Instance, edge: number, clock: Transport.Clock)
 	local rush = wind(parent, edge)
 	local lifts: { [number]: number } = {}
 	for _, section in clock.track.sections do
-		if section.id == "Drop" then
+		if section.id == "Drop" or section.id == "Pounce" then
 			for i = 0, 4 do
 				lifts[section.beat - 8 + 2 * i] = 1.35 * i
 			end

@@ -8,7 +8,15 @@ local gantry = require(script.Parent.Gantry)
 local cf, v = CFrame.new, Vector3.new
 local wood, metal, neon = Enum.Material.Wood, Enum.Material.Metal, Enum.Material.Neon
 local timber = { "925335", "a56643", "865138", "aa6940", "965d44" }
-local colors = { Climb = "a1ffac", Drop = "ffe56e", Junction = "acd6ff" }
+local colors = {
+	Climb = "a1ffac",
+	Drop = "ffe56e",
+	Junction = "acd6ff",
+	Pounce = "ff925c",
+	Escape = "a5ecff",
+	["Tea cups"] = "a3ffda",
+	Return = "ffdc80",
+}
 local dark = Color3.fromHex("613c30")
 local behind, detailed, middle, ahead = 3, 6, 14, 38
 
@@ -162,7 +170,12 @@ return function(parent: Instance, edge: number, clock: Transport.Clock)
 	local tiesPerSpan = {}
 	for slot = 0, clock.beats * 2 - 1 do
 		local id = clock.section(clock.slot(slot)).id
-		tiesPerSpan[slot] = if id == "Drop" then 4 elseif id == "Climb" then 2 else 3
+		tiesPerSpan[slot] = if id == "Drop"
+				or id == "Pounce"
+				or id == "Claws"
+			then 4
+			elseif id == "Climb" or id == "Tea cups" then 2
+			else 3
 	end
 	local function draw(t: number, anchor: CFrame, reduced: boolean, burstAt: number?)
 		local beat = route.update(t, anchor, reduced, burstAt)

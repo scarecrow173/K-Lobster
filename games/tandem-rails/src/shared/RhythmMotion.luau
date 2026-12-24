@@ -31,12 +31,21 @@ local function new(clock: Transport.Clock, course: Course.Course)
 		local load = smooth(speed * speed * curvature / 12)
 		local age = if burstAt then seconds - burstAt else math.huge
 		local burst = smooth(age / 0.18) * (1 - smooth((age - 0.18) / 0.58))
-		local energy = smooth((speed / course.studsPerBeat - 2) / 1.125)
+		local tempoEnergy = smooth((speed / course.studsPerBeat - 2) / 1.125)
+		-- Fade the section cue instead of stepping the running sounds on a key change.
+		local prior = clock.section(section.seconds - 0.001).energy or 2
+		local cue = prior + ((section.energy or 2) - prior) * smooth(u)
+		local energy = 0.8 * tempoEnergy + 0.2 * (cue - 1) / 3
 		local nextId, left = course.warning(seconds)
-		local tension = if nextId == "Drop" and left then smooth((8 - left) / 4) * (1 - crest) else 0
+		local tension = if (nextId == "Drop" or nextId == "Pounce") and left
+			then smooth((8 - left) / 4) * (1 - crest)
+			else 0
 		local fade = smooth(seconds / 0.75) * smooth((clock.duration - seconds) / 0.8)
 		return {
 			beat = beat,
+			section = section.id,
+			song = section.song,
+			energy = energy,
 			x = x,
 			height = y,
 			z = z,

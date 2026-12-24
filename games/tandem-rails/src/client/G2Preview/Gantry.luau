@@ -52,7 +52,7 @@ return function(parent: Instance, edge: number, clock: Transport.Clock)
 		arches[i] = arch(parent, edge, i)
 	end
 	for _, section in clock.track.sections do
-		if section.id == "Climb" or section.id == "Junction" then
+		if section.id == "Climb" or section.id == "Junction" or section.id == "Escape" or section.id == "Porcelain" then
 			table.insert(exits, section.beat)
 		end
 	end

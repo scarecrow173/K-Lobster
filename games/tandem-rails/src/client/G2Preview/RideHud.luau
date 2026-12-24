@@ -116,7 +116,8 @@ return function(
 	end
 	local info =
 		label(track, string.format("G-2    /    %g BPM", 60 / clock.section(0).period), v(17, 44), 201, 16, gold)
-	local bar = label(track, "全 56 小節", v(17, 69), 201, 17, ivory)
+	local measures = clock.beats / 4
+	local bar = label(track, "全 " .. measures .. " 小節", v(17, 69), 201, 17, ivory)
 	local layers = {}
 	if clock.track then
 		for i = 1, 3 do
@@ -277,7 +278,15 @@ return function(
 			readout.TextColor3 = Color3.fromHex(colors[side])
 		end
 	end
-	local approaches = { Climb = "上り", Drop = "急降下", Junction = "水平へ" }
+	local approaches: { [string]: string } = {
+		Climb = "上り",
+		Drop = "急降下",
+		Junction = "水平へ",
+		Pounce = "飛びかかり",
+		Escape = "脱出",
+		["Tea cups"] = "減速",
+		Return = "加速",
+	}
 	local function draw(t: number, state: Feedback.State)
 		for side, hand in state.hands do
 			response(side, hand, t)
@@ -285,7 +294,11 @@ return function(
 		local progress = math.clamp(t / clock.duration, 0, 1)
 		local beat = clock.at(t)
 		local section = clock.section(t)
-		local measure = math.clamp(math.floor(beat / 4) + 1, 1, 56)
+		local measure = math.clamp(math.floor(beat / 4) + 1, 1, measures)
+		if section.title then
+			title.Text = section.title
+			title.TextSize = if section.song == "cupboard" then 20 else 24
+		end
 		info.Text = string.format(
 			if title.Visible then "G-2  /  %g BPM   %s" else "%g BPM  %s",
 			60 / section.period,
@@ -296,10 +309,10 @@ return function(
 		end
 		local upcoming, left = course.warning(t)
 		if upcoming and left then
-			bar.Text = string.format("%s   あと %d 拍", approaches[upcoming], math.ceil(left))
+			bar.Text = string.format("%s   あと %d 拍", approaches[upcoming] or "変速", math.ceil(left))
 			bar.TextColor3 = Color3.fromHex(gold)
 		else
-			bar.Text = if t < 0 then "予備拍   /   8" else string.format("BAR   %02d   /   56", measure)
+			bar.Text = if t < 0 then "予備拍   /   8" else string.format("BAR   %02d   /   %02d", measure, measures)
 			bar.TextColor3 = Color3.fromHex(ivory)
 		end
 		score.Text = string.format("%07d", stats.points)
