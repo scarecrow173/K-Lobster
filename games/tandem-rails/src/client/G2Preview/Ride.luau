@@ -5,6 +5,7 @@ local R = require(shared.Rhythm)
 local Chart = require(shared.RhythmChart)
 local feedback = require(shared.G2Feedback)
 local handling = require(script.Parent.Handling)
+local resonance = require(script.Parent.Resonance)
 local scene = require(script.Parent.Stage)
 local hud = require(script.Parent.RideHud)
 
@@ -24,6 +25,7 @@ return function(
 	local stage = scene(port, course, camera, round.notes, owner)
 	local overlay = hud(gui, controllers, round.stats, strike, dispatch)
 	local state = feedback(round, stage.markers)
+	local cooperate = resonance(stage.scene, stage.origin, stage.kitten)
 	local move
 	stage.draw(-R.countIn)
 	overlay.identify(stage.avatar(), owner)
@@ -41,6 +43,7 @@ return function(
 		state.step(t)
 		stage.draw(visual)
 		move(t, visual, state)
+		cooperate(t, state)
 		overlay.draw(t, state)
 	end
 	local function finish(result: any)

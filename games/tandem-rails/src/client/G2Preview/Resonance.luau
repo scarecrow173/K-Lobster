@@ -1,0 +1,167 @@
+--!strict
+-- Short, world-space strokes. The note field and camera never move with an award.
+local storage = game:GetService("ReplicatedStorage")
+local GuiService = game:GetService("GuiService")
+local R = require(storage.Shared.Rhythm)
+local Feedback = require(storage.Shared.G2Feedback)
+local Spring = require(storage.Packages.FractalitySpring)
+local parts = require(script.Parent.Parts)
+local cf, v, angles = CFrame.new, Vector3.new, CFrame.Angles
+local neon = Enum.Material.Neon
+
+-- The entire crescent stays on the cart side of the line, even on the next eighth.
+local function wave(parent: Instance, origin: CFrame, side: number)
+	local arc = Instance.new("Model")
+	arc.Name = "Wave"
+	arc.WorldPivot = origin
+	arc.Parent = parent
+	local p = parts(arc, origin)
+	local lines: { Part } = {}
+	for i = 0, 1 do
+		local function point(k: number)
+			local u = k / 12
+			return v(side * (1.45 * math.sin(u * math.pi) - 0.52 * i), (u - 0.5) * (5.4 - i), (0.5 - u) * 1.76)
+		end
+		for k = 1, 12 do
+			local stroke = p.line(
+				"Resonance",
+				point(k - 1),
+				point(k),
+				if i == 0 then 0.21 else 0.09,
+				if i == 0 then "de66ff" else "fff4ff",
+				neon
+			)
+			stroke.Transparency = 1
+			table.insert(lines, stroke)
+		end
+	end
+	local shown = false
+	return function(age: number, reduced: boolean)
+		local u = math.min(age / 0.43, 1)
+		if u >= 1 and not shown then
+			return
+		end
+		shown = u < 1
+		local distance = if reduced then 1.2 else 6 * (1 - (1 - u) ^ 2)
+		arc:PivotTo(origin * cf(side * (4.83 + distance), 2.96, 0.51))
+		for _, stroke in lines do
+			stroke.Transparency = u * u
+		end
+	end
+end
+
+local function handoff(parent: Instance, origin: CFrame)
+	local p = parts(parent, origin)
+	local lights: { Part } = {}
+	for i = 1, 5 do
+		local d = 0.69 - i * 0.092
+		local dot = p.oval("Relay", cf(), v(d, d, d), if i == 1 then "fffad4" else "e396ff", neon)
+		dot.Transparency = 1
+		table.insert(lights, dot)
+	end
+	local shown = false
+	return function(age: number, from: number, reduced: boolean)
+		if age >= R.beat and not shown then
+			return
+		end
+		shown = age < R.beat
+		for i, dot in lights do
+			local t = age / R.beat - (i - 1) * 0.057
+			if not shown or t < 0 or (reduced and i > 1) then
+				dot.Transparency = 1
+			else
+				local sign = if from == 1 then 1 else -1
+				local phase = if reduced then 1 else t
+				dot.CFrame = origin * cf(sign * (phase - 0.5) * 5.4, 2.91 + 1.05 * math.sin(phase * math.pi), 3.68)
+				dot.Transparency = math.max(0, (age / R.beat - 0.75) * 4)
+			end
+		end
+	end
+end
+
+-- Stagger the reflected streaks at the track edges. Wheel sparks stay short
+-- and fan back towards the camera so they cannot be read as lane markers.
+local function burst(parent: Instance, origin: CFrame, cat: Model)
+	local p = parts(parent, origin)
+	local rest = cat:GetPivot()
+	local recoil = Spring.new(0.72, 3.2, 0, 0)
+	local streaks = {}
+	local sparks = {}
+	for _, side in { -1, 1 } do
+		for i = 1, 7 do
+			local x = side * (14.9 + i % 4 * 2.3)
+			local part =
+				p.part("Streak", cf(), v(0.12, 0.09, 6 + i % 3 * 3.5), if i % 2 == 0 then "ffdf8d" else "ffe9ff", neon)
+			part.Transparency = 1
+			table.insert(streaks, { part = part, x = x, y = 0.5 + i % 5 * 1.62, phase = i * 0.618 })
+		end
+		for i = 1, 9 do
+			local offset = v(side * 4.22, 0.52, 1.39)
+			local delta = v(side * (1.4 + i % 4 * 0.96), 0.34 + i % 5 * 0.33, 1.85 + i % 3)
+			local part = p.line(
+				"Spark",
+				offset,
+				offset + delta * 0.31,
+				0.075 + i % 3 * 0.02,
+				if i % 2 == 0 then "ffb32b" else "fff7b4",
+				neon
+			)
+			part.Transparency = 1
+			table.insert(sparks, { part = part, start = part.CFrame, delta = delta, phase = i * 0.382 })
+		end
+	end
+	local active = false
+	return function(age: number, dt: number, reduced: boolean)
+		local playing = age < 0.76 and not reduced
+		if not playing and not active then
+			return
+		end
+		recoil:setGoal(if playing and age < 0.14 then 1 else 0)
+		local lean = recoil:step(dt)
+		cat:PivotTo(rest * cf(0, 1.7 * lean, -12 * lean) * angles(-0.095 * lean, 0, 0.047 * lean))
+		if not playing then
+			for _, line in streaks do
+				line.part.Transparency = 1
+			end
+			for _, spark in sparks do
+				spark.part.Transparency = 1
+			end
+		else
+			local fade = math.clamp((age - 0.48) / 0.28, 0, 1)
+			for _, line in streaks do
+				local u = (age * 1.93 + line.phase) % 1
+				line.part.Transparency = 1 - (1 - fade) * 0.88 * math.sin(u * math.pi)
+				line.part.CFrame = origin * cf(line.x, line.y, 58 * u - 50)
+			end
+			for _, spark in sparks do
+				local u = (age * 5.8 + spark.phase) % 1
+				spark.part.Transparency = math.max(fade, u * u)
+				spark.part.CFrame = spark.start + spark.delta * u - v(0, 1.17 * u * u, 0)
+			end
+		end
+		active = playing or math.abs(lean) > 0.001
+		if not active then
+			cat:PivotTo(rest)
+		end
+	end
+end
+
+return function(scene: Instance, origin: CFrame, kitten: Model)
+	local folder = Instance.new("Folder")
+	folder.Name = "TeamEffects"
+	folder.Parent = scene
+	local left, right = wave(folder, origin, -1), wave(folder, origin, 1)
+	local pass = handoff(folder, origin)
+	local rush = burst(folder, origin, kitten)
+	local last: number? = nil
+	return function(t: number, state: Feedback.State)
+		local dt = if last then math.max(0, t - last) else 0
+		last = t
+		local reduced = GuiService.ReducedMotionEnabled
+		local age = t - state.team.at
+		left(age, reduced)
+		right(age, reduced)
+		pass(t - state.relay.at, state.relay.from, reduced)
+		rush(if state.team.kind == "burst" then age else math.huge, dt, reduced)
+	end
+end

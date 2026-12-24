@@ -10,6 +10,14 @@ local orange, cyan, gold, violet = "ffb558", "72eeff", "ffdb94", "eab4ff"
 local colors = { orange, cyan }
 local roles, names = { "Front", "Rear" }, { "方向", "打撃" }
 local events: { [string]: string } = { hold = "保持  ", switch = "切替  ", release = "解除  " }
+local awarded: { [string]: string } =
+	{ relay = "RELAY!", overlap = "重ね技  LINK!", sync = "同期  SYNC!", burst = "BURST!" }
+local failures: { [string]: string } = {
+	missing = "同期   未入力",
+	spread = "同期   打点差",
+	grade = "同期   精度不足",
+	charge = "ゲージ不足",
+}
 local owners: { [string]: string } =
 	{ agent = "AI", external = "外部", cpu = "CPU", ["fixed-policy"] = "固定", recorded = "再生" }
 
@@ -202,6 +210,17 @@ return function(
 			noticeText("READY", gold)
 		elseif t < 0 then
 			noticeText("カウント     " .. math.ceil(-t / R.beat), gold)
+		elseif
+			t - state.team.at < 0.72
+			and (
+				state.team.kind == "burst"
+				or state.team.kind == "sync"
+				or math.floor(t / R.bar) == math.floor(state.team.at / R.bar)
+			)
+		then
+			noticeText(awarded[state.team.kind], if state.team.kind == "burst" then gold else violet)
+		elseif t - state.team.failedAt < 0.72 then
+			noticeText(failures[state.team.failure], "ffacb4")
 		else
 			notice.Visible = false
 		end
