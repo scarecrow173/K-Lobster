@@ -115,8 +115,17 @@ def main(directory):
         dict(sampleRate=verify.RATE, tracks=tracks, effects=effects,
              layers=[layer["id"] for layer in verify.DATA["layers"]],
              vertical=verify.DATA["vertical"], junction=verify.DATA["junction"]))
-    code = subprocess.run(["mise", "exec", "--", "stylua", "-"], input=source, capture_output=True,
-                          check=True, encoding="utf-8").stdout
+    # A line nested in a table can exceed the limit only after StyLua has
+    # indented its parent. A clean rebuild must also pass the repo formatter.
+    code = source
+    for _ in range(4):
+        formatted = subprocess.run(["mise", "exec", "--", "stylua", "-"], input=code, capture_output=True,
+                                   check=True, encoding="utf-8").stdout
+        if formatted == code:
+            break
+        code = formatted
+    else:
+        raise SystemExit("StyLua did not reach a stable layout for the music catalogue")
     if args.write:
         OUTPUT.write_text(code, encoding="utf-8", newline="\n")
     elif OUTPUT.read_text(encoding="utf-8") != code:
