@@ -41,13 +41,48 @@ class RhythmTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
 
-    def run_fixed(self, variant, label, spec):
+    def run_fixed(self, variant, label, spec, song=None):
         args, config, trial, adapter = setup(variant, spec)
+        args.rhythm_song = song
         out = self.root / label
         with patch.object(playtest, "run_agent") as inference:
             playtest.configured_session(args, FOLDER, config, trial, out, adapter)
             inference.assert_not_called()
         return out / "session" / trial["id"]
+
+    def test_tempo_maps_survive_recording_and_reject_another_song(self):
+        verify = runpy.run_path(str(FOLDER / "compare_rhythm.py"))["verify_replay"]
+        for mode, song in (("G-1", "g1"), ("G-2", "g2"), ("G-2", "common")):
+            with self.subTest(mode=mode, song=song):
+                original = self.run_fixed(mode, song, FIXED, song)
+                self.assertEqual(playtest.read(original / "inputs.json")["context"], {"song": song})
+                self.assertEqual(playtest.read(original / "result.json")["song"], song)
+                replay = dict(FIXED, seats={r: {"controller": "recorded"} for r in FIXED["seats"]},
+                              recording=str(original / "inputs.json"))
+                other = self.run_fixed(mode, song + "-replay", replay, song)
+                self.assertIn(mode + "/" + song, verify(original, other))
+                with self.assertRaisesRegex(ValueError, "context mismatch"):
+                    self.run_fixed(mode, "other", replay)
+        with self.assertRaisesRegex(ValueError, "match the variant"):
+            self.run_fixed("G-1", "wrong", FIXED, "g2")
+
+    def test_focus_follows_eight_bars_instead_of_a_fixed_number_of_seconds(self):
+        args, _, trial, adapter = setup("G-2", AGENT)
+        args.rhythm_song = "g2"
+        trial["controllers"] = args.session_config.controllers
+        transport = adapter.session_transport(args, trial)
+        transport.validate(trial)
+        frames = []
+        def act(message):
+            if message["role"] == "Front":
+                frames.append(message["view"])
+            return "Steady"
+        transport(None, trial, act)
+        self.assertEqual([f["bpm"] for f in frames], [150, 125, 187.5, 150, 150, 150, 150])
+        for i, (frame, time) in enumerate(zip(frames, (0, 12.8, 28.16, 38.4, 51.2, 64, 76.8))):
+            self.assertAlmostEqual(frame["elapsed"], time, delta=0.009)
+            self.assertAlmostEqual(frame["beat"], i * 32, delta=0.03)
+            self.assertNotIn("chart", frame)
 
     def test_round_trip_and_optional_observers(self):
         verify = runpy.run_path(str(FOLDER / "compare_rhythm.py"))["verify_replay"]

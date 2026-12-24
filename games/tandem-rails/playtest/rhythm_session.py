@@ -13,7 +13,7 @@ from play_studio_agent import OBSERVE_CODE
 
 ROOT = Path(__file__).parent
 ROLES = ("Front", "Rear")
-SECTION = 12.8
+SECTION_BEATS = 32
 DRIVER = ["lune", "run", str(ROOT / "rhythmDriver.luau")]
 STYLES = {
     "novice-child": "初見。カウントを見直し、金色の記号にも挑戦したい。",
@@ -35,6 +35,14 @@ RULES = ("Play a two-lane rhythm chart. Front is the upper lane, Rear the lower.
          "Never claim to have heard the audio or measured human enjoyment.")
 
 
+def beat_position(frame):
+    if "beat" in frame:
+        return frame["beat"]
+    if frame.get("song"):
+        raise ValueError("a variable-tempo run requires beat information")
+    return frame["elapsed"] / 0.4  # legacy Studio response
+
+
 def request(role, frame):
     """Pass only rendered glyphs and HUD fields, never the generated chart or input record."""
     lane = frame["lanes"][role]
@@ -44,10 +52,12 @@ def request(role, frame):
     view = dict(mode=frame["mode"], elapsed=round(frame["elapsed"], 3),
                 score=frame["score"], links=frame["links"], energy=frame["energy"],
                 symbols=notes, partnerGold=sum(v["gold"] for v in partner))
+    if frame.get("song"):
+        view.update(song=frame["song"], beat=round(frame["beat"], 3), bpm=frame["bpm"])
     return dict(role=role, event="rhythmFocus", view=view, actions=list(FOCUS), criteria=FOCUS,
                 question="Which focus fits your goal for the next eight bars? " +
                          " ".join(f"{k}: {v}" for k, v in FOCUS.items()),
-                budget=2.4, replan=frame["elapsed"] >= SECTION)
+                budget=2.4, replan=beat_position(frame) >= SECTION_BEATS)
 
 
 def note(trial, role, events, clear, score):
@@ -120,6 +130,8 @@ class Exchange:
         payload = dict(variant=trial["variant"], controllers=trial["controllers"], offset=trial["offset"],
                        players={role: dict(reaction=trial["players"][role]["reaction"] + trial["offset"])
                                 for role in ROLES if trial["controllers"][role] == "agent"})
+        if "recordingContext" in trial:
+            payload["song"] = trial["recordingContext"]["song"]
         if "presentation" in trial:
             payload["presentation"] = trial["presentation"]
         if "recording" in trial:
@@ -151,6 +163,8 @@ class Exchange:
             # Lune serializes an empty Luau table as an object even for an empty array.
             if result.get("acceptedInputs") == {}:
                 result["acceptedInputs"] = []
+        if result.get("song") != payload.get("song"):
+            raise ValueError("rhythm session returned the wrong song")
         if result.get("mode") != trial["variant"]:
             raise ValueError("rhythm session returned the wrong chart")
         inputs = validate_inputs(result["acceptedInputs"], ROLES)
@@ -214,13 +228,17 @@ class Exchange:
                         frame = (await execute(OBSERVE_CODE)).get("states", {}).get("rhythm", {})
                         delay = self.poll
                         if frame.get("mode") == trial["variant"]:
-                            if frame["elapsed"] >= section * SECTION:
+                            if frame.get("song") != trial.get("song"):
+                                raise RuntimeError("observed an unexpected song in Studio")
+                            beat = beat_position(frame)
+                            if beat + 1e-7 >= section * SECTION_BEATS:
                                 for role in agents:
                                     action = await asyncio.to_thread(decide, dict(role=role, view=frame))
                                     if not await invoke("focus", dict(role=role, action=action)):
                                         raise RuntimeError("rhythm focus was not accepted")
                                 section += 1
-                            delay = max(self.poll, min(1., section * SECTION - frame["elapsed"] - .12))
+                            beats_left = section * SECTION_BEATS - beat
+                            delay = max(self.poll, min(1., beats_left * 60 / frame.get("bpm", 150) - .12))
                     await asyncio.sleep(delay)
                 raise TimeoutError("rhythm session did not finish")
             except BaseException:

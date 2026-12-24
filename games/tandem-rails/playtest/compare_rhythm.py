@@ -30,6 +30,9 @@ def replay_data(folder, *, replay):
     mode = result["mode"]
     if mode not in ("G-1", "G-2") or journal["variant"] != mode or result["clear"] is not True:
         raise ValueError(f"{folder}: expected a complete rhythm session and its input record")
+    song = result.get("song")
+    if journal.get("context") != ({"song": song} if song else None):
+        raise ValueError(f"{folder}: input context disagrees with the selected song")
     controllers = {k: v["controller"] for k, v in session["seats"].items()}
     if replay and (controllers != {"Front": "recorded", "Rear": "recorded"} or not session.get("recording")):
         raise ValueError(f"{folder}: both replay seats must be recorded")
@@ -45,7 +48,8 @@ def replay_data(folder, *, replay):
         raise ValueError(f"{folder}: incomplete game metrics")
     if "metrics" in session["observers"] and read(folder / "metrics.json") != metrics:
         raise ValueError(f"{folder}: metrics.json disagrees with result.json")
-    return mode, rows, {k: v for k, v in metrics.items() if k not in AUDIO}
+    chart = f"{mode}/{song}" if song else mode
+    return chart, rows, {k: v for k, v in metrics.items() if k not in AUDIO}
 
 
 def verify_replay(first, second):

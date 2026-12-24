@@ -18,7 +18,8 @@ local nextBeat = 0
 local endTick = math.round(clock.duration * hz)
 for tick = -math.round(R.countIn * hz), endTick + hz / 2 do
 	local t = tick / hz
-	if nextBeat < clock.beats and t >= clock.time(nextBeat) then
+	-- Resolve on the first simulation tick at or beyond the authored beat.
+	if nextBeat < clock.beats and tick >= math.ceil(clock.time(nextBeat) * hz - 1e-7) then
 		nextBeat += 32
 		for _, role in { "Front", "Rear" } do
 			if trial.controllers[role] == "agent" then
