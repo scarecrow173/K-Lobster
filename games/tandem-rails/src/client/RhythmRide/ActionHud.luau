@@ -101,9 +101,9 @@ return function(
 			line2.Text = "自分の色のシーソーで踏み込み、相棒を飛ばす"
 			line3.Text = "飛ばされたらそのまま。届かなければ自力で跳ぶ"
 		else
-			line1.Text = "ハンドル　左右で箱をかわし、金色のバネに乗る"
+			line1.Text = "ハンドル　左右で進路を選ぶ。空中は直進"
 			line2.Text = "ジャンプ　" .. press .. " を離すと小跳び。バネでは長押し"
-			line3.Text = "高く飛べばチーズへ。低ければ青緑の門をくぐる"
+			line3.Text = "バネの正面にチーズ。小跳びなら着地後に門へ"
 		end
 		start.Text = (if twoPlayers then "パッド 1 の  " else "") .. "[ " .. press .. " ]    で出発"
 		return function()
@@ -129,11 +129,11 @@ return function(
 		elseif beat > 11 and beat < 15.2 then
 			message = if split
 				then "色のついた台で相棒を飛ばそう"
-				else "金色のバネで大ジャンプ"
+				else "金色のバネに合わせて溜めよう"
 		elseif beat > 16 and beat < 18.75 and not split then
 			message = if round.cars[1].height > 5
-				then "飛んだ！ チーズの方へ"
-				else "低いまま青緑の門へ"
+				then "大ジャンプ！ そのままチーズへ"
+				else "着地したら青緑の門へ"
 		elseif not split and beat > 23 and beat < 25.8 and round.cars[1].height > 5 then
 			message = "ジャンプ係は空中で押し直して着地"
 		else

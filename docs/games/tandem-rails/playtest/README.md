@@ -2,7 +2,7 @@
 
 ## 動かす前に
 
-- [G-1X・G-2X の遊び方](guides/action-rides.md)で、シーソー、空中の切り返し、相棒との役割交代を試す。
+- [G-1X・G-2X の遊び方](guides/action-rides.md)で、シーソー、踏み切る前の進路選び、相棒との役割交代を試す。
 - [G-1・G-2 のプレイテスト](guides/rhythm.md) で、パッド1〜2台、CPU や AI との組み合わせ、入力再生、比較方法を確認する。
 - [試作と観戦ガイド](guides/observation.md) で、記録再生、AI 対戦、クライアントの準備、猫の操作を確認する。
 - [実行経路](../architecture/playtest-execution.md) で、通常対戦、ソロ観戦、再生で共有する処理と違いを確認する。
