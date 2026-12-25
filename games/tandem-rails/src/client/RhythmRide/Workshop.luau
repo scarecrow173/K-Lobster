@@ -179,12 +179,13 @@ return function(parent: Instance, origin: CFrame, clock: Transport.Clock)
 		local grade = if reduced then 0 else ride.pitch
 		local height = if reduced then 65 else math.max(0, ride.height + 76)
 		local heading = if reduced then 0 else ride.yaw
+		local dive = if reduced then 0 else ride.chase
 		local ground = origin
 			* cf(0, -43 - height * 0.76, 0)
-			* angles(math.min(-0.5 * grade, height * 0.0026), 0, 0)
+			* angles(math.min(-(0.5 + 0.47 * dive) * grade, height * 0.0026), 0, 0)
 			* angles(0, heading * 0.42, 0)
 		bench:PivotTo(ground)
-		local distant = origin * angles(-grade * 0.56, heading * 0.18, 0)
+		local distant = origin * angles(-grade * (0.56 + 0.29 * dive), heading * 0.18, 0)
 		flags:PivotTo(distant * cf(-24, -9 - height * 0.1, -76))
 		local leap = if chase and not reduced then weight * math.max(0, math.cos(beat * math.pi / 4)) ^ 4 else 0
 		if dresser then
@@ -213,8 +214,12 @@ return function(parent: Instance, origin: CFrame, clock: Transport.Clock)
 			local track = at(offset)
 			local forward = track.LookVector * v(1, 0, 1)
 			local level = CFrame.lookAt(track.Position, track.Position + forward)
-			local y = -14 - math.min(80, height * 0.18) - math.max(0, offset - 9) * 11 + 7 * math.sin(n * 0.74)
-			local x = side * (40 + 5 * math.sin(n * 7.5) + math.max(0, offset - 3))
+			local y = -14
+				- math.min(80, height * 0.18)
+				+ 12 * dive
+				- math.max(0, offset - 9) * 11
+				+ 7 * math.sin(n * 0.74)
+			local x = side * (40 - 6 * dive + 5 * math.sin(n * 7.5) + math.max(0, offset - 3))
 			place(n % #shelves + 1, n * 2, level * cf(x, y, 0) * angles(0, -side * 0.14, 0))
 		end
 	end

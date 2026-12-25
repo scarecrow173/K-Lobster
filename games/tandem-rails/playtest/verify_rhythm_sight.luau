@@ -30,7 +30,7 @@ local function verify(mode: string, choice: string?, seed: number?)
 		local filter = RaycastParams.new()
 		filter.FilterType = Enum.RaycastFilterType.Include
 		filter.FilterDescendantsInstances = { scene }
-		local wind, arches = {}, {}
+		local wind, arches, reflectors = {}, {}, {}
 		local visitor = scene:FindFirstChild("PassingScene") :: Model?
 		assert((visitor ~= nil) == (choice ~= nil), "unexpected detour set")
 		local shelf = scene:FindFirstChild("PassingToys")
@@ -42,6 +42,8 @@ local function verify(mode: string, choice: string?, seed: number?)
 				else
 					if part.Name == "Lintel" and part:FindFirstAncestor("TimberArch") then
 						table.insert(arches, part)
+					elseif part.Name == "Reflector" and part:FindFirstAncestor("DropFins") then
+						table.insert(reflectors, part)
 					end
 					part.CanQuery = true
 				end
@@ -64,13 +66,33 @@ local function verify(mode: string, choice: string?, seed: number?)
 			elseif beat == 26 or beat == 90 then
 				assert(visible == 4, "missing gate approach")
 			end
-			local eye = chase(base, rail.ride, 1.7, reduced, layout).Position
+			local camera, field = chase(base, rail.ride, 1.7, reduced, layout)
+			local eye = camera.Position
+			local half = math.tan(math.rad(field / 2))
+			if reduced then
+				assert(math.abs(field - 49) < 0.001, "reduced-motion lens moved")
+			elseif beat == 63 or beat == 63.5 or beat == 64 then
+				assert(math.abs(field - 59) < 0.001, "crest should hold the lens steady")
+			elseif beat == 68 then
+				assert(field > 74 and field < 76 and eye.Y < base.Y + 16, "missing low chase")
+			end
+			if reduced or beat == 68 then
+				local lit = 0
+				for _, part in reflectors do
+					if part.Transparency < 1 then
+						lit += 1
+					end
+				end
+				assert(if reduced then lit == 0 else lit > 0, "unexpected drop lighting")
+			end
 			for i = 0, math.ceil(horizon * 2) do
 				local plane = rail.at(math.min(i / 2, horizon))
 				for _, x in { -layout.laneX, 0, layout.laneX } do
 					local target = if layout.split
 						then (plane * Vector3.new(0, 0.93, 0)) + Vector3.new(x, 0, 0)
 						else plane * Vector3.new(x, 0.93, 0)
+					local p = camera:PointToObjectSpace(target)
+					assert(math.max(math.abs(p.X) / 1.7, math.abs(p.Y)) < -p.Z * half, "cue outside the lens")
 					local hit = workspace:Raycast(eye, target - eye, filter)
 					if hit then
 						error(

@@ -6,6 +6,7 @@ local parts = require(script.Parent.Parts)
 local Layout = require(script.Parent.Layout)
 local signals = require(script.Parent.Signals)
 local gantry = require(script.Parent.Gantry)
+local dropRails = require(script.Parent.DropRails)
 local cf, v = CFrame.new, Vector3.new
 local wood, metal, neon = Enum.Material.Wood, Enum.Material.Metal, Enum.Material.Neon
 local timber = { "925335", "a56643", "865138", "aa6940", "965d44" }
@@ -169,9 +170,12 @@ return function(parent: Instance, layout: Layout.CrossSection, clock: Transport.
 	local edge = layout.edge
 	local route = path(clock)
 	local length = route.course.studsPerBeat
-	local beacons = signals(parent, edge, clock)
+	local beacons = signals(parent, edge, clock, route.course.drops)
 	local bridges = gantry(parent, edge, clock)
 	local move, flush = batch()
+	local reflectors = dropRails(parent, edge, route.course.drops, function(part, a, b, up)
+		beam(move, part, a, b, up)
+	end)
 	local function pool(total: number, beats: number)
 		local spans = {}
 		for i = 1, total / beats do
@@ -185,10 +189,10 @@ return function(parent: Instance, layout: Layout.CrossSection, clock: Transport.
 	local tiesPerSpan = {}
 	for slot = 0, clock.beats * 2 - 1 do
 		local id = clock.section(clock.slot(slot)).id
-		tiesPerSpan[slot] = if id == "Drop"
-				or id == "Pounce"
-				or id == "Claws"
-			then 4
+		local gap = route.course.atBeat((slot + 1) / 2) - route.course.atBeat(slot / 2)
+		tiesPerSpan[slot] = if gap < 5
+			then 1
+			elseif id == "Drop" or id == "Pounce" or id == "Claws" then 4
 			elseif id == "Climb" or id == "Tea cups" then 2
 			else 3
 	end
@@ -226,6 +230,7 @@ return function(parent: Instance, layout: Layout.CrossSection, clock: Transport.
 			place(move, far[n % #far + 1], pose, nextPose, 4, dark)
 			pose = nextPose
 		end
+		reflectors(beat, supports, reduced)
 		flush()
 		beacons(route.ride.motion, supports, reduced)
 		bridges(beat, supports, reduced)

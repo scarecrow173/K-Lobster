@@ -57,24 +57,29 @@ local function wind(parent: Instance, edge: number)
 		for i = 1, 18 do
 			local x = side * (edge + 2.5 + 11 * (i * 0.382 % 1))
 			local y = -8 + 25 * (i * 0.729 % 1)
-			local size = 0.045 + (i % 4) * 0.028
-			local streak =
-				p.part("Rush", cf(), v(size, size, 6 + (i % 5) * 2.65), if i % 3 == 0 then "fff7c4" else "ffbd66", neon)
+			local offset = ((side * 0.07 + i * 0.619) % 1) * 3
+			local streak = p.part(
+				"Rush",
+				cf(),
+				v(0.092, 0.092, 13 + 6.5 * offset),
+				if i % 3 == 0 then "fff7c4" else "ffbd66",
+				neon
+			)
 			streak.Transparency = 1
-			table.insert(trails, { part = streak, x = x, y = y, offset = ((side * 0.07 + i * 0.619) % 1) * 3 })
+			table.insert(trails, { part = streak, x = x, y = y, offset = offset })
 		end
 	end
 	local active = false
 	return function(ride: Motion.State, reduced: boolean, at: (number) -> CFrame)
-		local push = if reduced then 0 else math.max(0, (ride.dive - 0.35) / 0.65)
+		local push = if reduced or ride.pitch >= 0 then 0 else math.max(ride.surge, (ride.dive - 0.35) / 0.65)
 		if push == 0 and not active then
 			return
 		end
 		active = push > 0
 		for _, line in trails do
-			local phase = ((line.offset - ride.beat) % 3) / 3
+			local phase = ((line.offset - ride.beat * 1.35) % 3) / 3
 			local opacity = push * math.sin(phase * math.pi) ^ 2
-			line.part.Transparency = 1 - opacity * 0.8
+			line.part.Transparency = 1 - opacity * 0.52
 			if opacity > 0 then
 				line.part.CFrame = at(phase * 3 - 1.6) * cf(line.x, line.y, 0)
 			end
@@ -82,18 +87,16 @@ local function wind(parent: Instance, edge: number)
 	end
 end
 
-return function(parent: Instance, edge: number, clock: Transport.Clock)
+return function(parent: Instance, edge: number, clock: Transport.Clock, drops: { number })
 	local lamps = {}
 	for i = 1, 8 do
 		lamps[i] = pair(parent, edge, i % 2 == 1)
 	end
 	local rush = wind(parent, edge)
 	local lifts: { [number]: number } = {}
-	for _, section in clock.track.sections do
-		if section.id == "Drop" or section.id == "Pounce" then
-			for i = 0, 4 do
-				lifts[section.beat - 8 + 2 * i] = 1.35 * i
-			end
+	for _, drop in drops do
+		for i = 0, 4 do
+			lifts[drop - 8 + 2 * i] = 1.35 * i
 		end
 	end
 	return function(ride: Motion.State, at: (number) -> CFrame, reduced: boolean)

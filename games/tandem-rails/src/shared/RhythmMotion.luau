@@ -99,6 +99,7 @@ local function new(clock: Transport.Clock, course: Course.Course)
 			compression = compression,
 			load = load,
 			speed = speed,
+			surge = math.clamp(multiplier - 1, 0, 1),
 			acceleration = acceleration,
 			burst = burst,
 			tension = tension,
