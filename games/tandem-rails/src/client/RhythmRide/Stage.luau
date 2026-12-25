@@ -10,6 +10,7 @@ local Transport = require(shared.RhythmTransport)
 local Chart = require(shared.RhythmChart)
 local Layout = require(script.Parent.Layout)
 local rails = require(script.Parent.Rails)
+local coaster = require(script.Parent.Coaster)
 local chase = require(script.Parent.Chase)
 local workbench = require(script.Parent.Workbench)
 local workshop = require(script.Parent.Workshop)
@@ -49,7 +50,7 @@ return function(
 		bloom:Destroy()
 		lens:Destroy()
 		grade:Destroy()
-		if rail then
+		if rail and rail.close then
 			rail.close()
 		end
 		scene:Destroy()
@@ -67,14 +68,20 @@ return function(
 		end
 	end
 
-	scene.Name = if port.preview then "G2Preview" elseif layout.split then "G1Ride" else "G2Ride"
+	scene.Name = if port.preview
+		then "G2Preview"
+		elseif layout.action then (if layout.split then "G1XRide" else "G2XRide")
+		elseif layout.split then "G1Ride"
+		else "G2Ride"
 	local scenery, kitten
 	if music.track then
 		scenery, kitten = workshop(scene, origin, music)
 	else
 		scenery, kitten = workbench(scene, origin)
 	end
-	rail = rails(scene, origin, notes, music, layout)
+	-- In action rides the station is at the axle. There is no note layer or
+	-- camera-dependent judgment plane between the car and a physical obstacle.
+	rail = if layout.action then coaster(scene, layout, music) else rails(scene, origin, notes, music, layout)
 	local left, right, coaches = cart(scene, origin, layout)
 	course.Parent = nil
 	scene.Parent = workspace
@@ -115,7 +122,9 @@ return function(
 	local occupants = riders(scene, left, right, seat, function()
 		return Players:CreateHumanoidModelFromUserIdAsync(Players.LocalPlayer.UserId)
 	end, function(kind, models)
-		rail.fit(eye, models, coaches, if port.preview then 0 else 0.012)
+		if rail.fit then
+			rail.fit(eye, models, coaches, if port.preview then 0 else 0.012)
+		end
 		avatar = kind
 	end)
 	local warm = grade.TintColor
@@ -137,7 +146,11 @@ return function(
 				-Rhythm.countIn
 			)
 		local reduced = GuiService.ReducedMotionEnabled
-		rail.draw(song, distance, reduced, burstAt)
+		if layout.action then
+			rail.draw(song, origin, reduced, burstAt)
+		else
+			rail.draw(song, distance, reduced, burstAt)
+		end
 		if rail.ride then
 			frame()
 			scenery(rail.ride.motion, rail.at, reduced)
@@ -154,6 +167,7 @@ return function(
 	return {
 		scene = scene,
 		course = rail.course,
+		at = rail.at,
 		origin = origin,
 		kitten = kitten,
 		coaches = coaches,

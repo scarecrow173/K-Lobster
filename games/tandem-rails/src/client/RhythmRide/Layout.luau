@@ -17,15 +17,17 @@ Layout.paint = {
 export type Paint = typeof(Layout.paint[1])
 
 function Layout.forMode(mode: string)
-	local split = mode == "G-1"
+	local split = mode == "G-1" or mode == "G-1X"
+	local action = mode == "G-1X" or mode == "G-2X"
 	local axle = if split then 2.5 else 3.8
-	local laneX = if split then 7.5 else 9.75
-	local edge = if split then laneX + axle else 13
+	local laneX = if split then 7.5 elseif action then axle * 2 else 9.75
+	local edge = if split or action then laneX + axle else 13
 	local inner = if split then laneX - axle else axle
 	return {
 		mode = mode,
 		name = if split then "TwinCarts" else "SideBySide",
 		split = split,
+		action = action,
 		minAspect = if split then 1.25 else 1.1,
 		axle = axle,
 		laneX = laneX,

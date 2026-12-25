@@ -12,6 +12,8 @@ local Audio = require(script.Parent.RhythmAudio)
 local Bus = require(storage.ActionBus)
 
 local Session = require(storage.Shared.RhythmSession)
+local ActionSession = require(storage.Shared.RhythmActionSession)
+local ActionMap = require(storage.Shared.RhythmActionCourse)
 local Journal = require(storage.ActionBus.InputJournal)
 
 local FlatView = require(script.Parent.RhythmFlatView)
@@ -20,20 +22,30 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 	local effects
 	local hit
 	local view
-	local session = Session(Bus, Journal, trial, function(...)
-		hit(...)
-	end, function(side, control, down)
-		if view.control then
-			view.control(side, control, down)
-		end
-	end, function(note)
-		if view.miss then
-			view.miss(note.side)
-		end
-		if effects then
-			effects.miss(note)
-		end
-	end)
+	local actionSong = ActionMap.songs[trial.variant]
+	local session
+	if actionSong then
+		session = ActionSession(Bus, Journal, trial, function(side, kind, beat, link)
+			if effects then
+				effects.action(side, kind, beat, link)
+			end
+		end)
+	else
+		session = Session(Bus, Journal, trial, function(...)
+			hit(...)
+		end, function(side, control, down)
+			if view.control then
+				view.control(side, control, down)
+			end
+		end, function(note)
+			if view.miss then
+				view.miss(note.side)
+			end
+			if effects then
+				effects.miss(note)
+			end
+		end)
+	end
 	local round = session.round
 	local clock = round.clock
 	local gui = Instance.new("ScreenGui")
@@ -54,12 +66,15 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 	gui.Parent = players.LocalPlayer:WaitForChild("PlayerGui")
 	local strike = if input:GetStringForKeyCode(Enum.KeyCode.ButtonA) == "ButtonCross" then "×" else "A"
 	if port.presentation == "3d" then
-		local Ride = require(script.Parent.RhythmRide)
+		local Ride = if actionSong
+			then require(script.Parent.RhythmRide.ActionRide)
+			else require(script.Parent.RhythmRide)
 		view = Ride(gui, trial.controllers, round, strike, port, course, camera, dispatchAction)
 	else
 		view = FlatView(gui, trial.variant, trial.controllers, round, strike, port.readyPad ~= nil)
 	end
-	local offsets = { workspace:GetAttribute("RhythmPad1Ms") or 0, workspace:GetAttribute("RhythmPad2Ms") or 0 }
+	local pads = { workspace:GetAttribute("RhythmPad1Ms") or 0, workspace:GetAttribute("RhythmPad2Ms") or 0 }
+	local offsets = if port.firstSide == 2 then { pads[2], pads[1] } else pads
 	local display = workspace:GetAttribute("RhythmDisplayMs") or 0
 	local samples = frameTimes(clock)
 	repeat
@@ -69,7 +84,9 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 		port.error = "cancelled"
 		return
 	end
-	local bank = if clock.track then Effects.bank(clock.track, trial.variant) else Audio.probe
+	local bank = if clock.track
+		then Effects.bank(clock.track, if actionSong then (if round.split then "G-1" else "G-2") else trial.variant)
+		else Audio.probe
 	if clock.track then
 		bank.beat = Audio.probe.beat
 	end
@@ -87,7 +104,8 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 			-- Always deliver releases so opening the menu cannot leave a button held.
 			local uiActive = down
 				and (guiService.MenuIsOpen or input:GetFocusedTextBox() ~= nil or guiService.SelectedObject ~= nil)
-			local side, control = padControl(event.UserInputType.Name, event.KeyCode.Name, down and processed, uiActive)
+			local side, control =
+				padControl(event.UserInputType.Name, event.KeyCode.Name, down and processed, uiActive, port.firstSide)
 			if side and control and trial.controllers[roles[side]] == "human" then
 				dispatch(side, control, down)
 			end
@@ -231,8 +249,9 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 			viewport = { width = camera.ViewportSize.X, height = camera.ViewportSize.Y },
 			reducedMotion = guiService.ReducedMotionEnabled,
 			displayMs = display,
-			pad1Ms = offsets[1],
-			pad2Ms = offsets[2],
+			pad1Ms = pads[1],
+			pad2Ms = pads[2],
+			pad1Side = port.firstSide,
 		}
 		if effects then
 			port.result.stems = audio.report()

@@ -135,6 +135,34 @@ function Effects.new(
 			stats.busy += 1
 		end
 	end
+	local function reply(link: string, slot: number, stamp: number?)
+		if link == "burst" then
+			burstAt = stamp or audio.position()
+		end
+		local kind = if link == "burst" or link == "relay" then link else "cooperation"
+		local target, requested, rate, key, level = Effects.reply(clock, kind, slot, audio.position())
+		cue(key, target, nil, requested, { gain = level, rate = rate })
+		stats.replies += 1
+	end
+	-- Immediate mechanical response belongs to the wheel or pad. The ringing
+	-- answer is reserved ahead of time so its impact lands on the music grid.
+	local function rideAction(side: number, kind: string, beatAt: number, link: string?)
+		local at = clock.time(beatAt)
+		local track = paletteAt(clock, at)
+		local sound = if side == 1 then track.tapA else track.tapB
+		if kind == "bump" then
+			play(track.miss, 1, 1)
+		elseif kind == "turn" then
+			play(track.switch, 0.76, 1)
+		elseif kind == "land" or kind == "soft" then
+			play(sound, if kind == "land" then 0.37 else 0.22, if kind == "land" then 0.84 else 1.19)
+		else
+			play(sound, if kind == "jump" then 0.56 else 0.41, if kind == "cheese" then 1.15 else 1)
+		end
+		if link then
+			reply(link, beatAt * 2, at)
+		end
+	end
 	local function hit(side: number, action: string, note: Chart.Note, link: string?)
 		-- Even an early hit on the first beat belongs to the incoming phrase.
 		local track = paletteAt(clock, clock.slot(note.slot))
@@ -155,14 +183,8 @@ function Effects.new(
 			audio.sustain(side, track.hold)
 			stats.holds += 1
 		end
-		if link == "burst" then
-			burstAt = note.stamp or audio.position()
-		end
 		if link then
-			local kind = if link == "burst" or link == "relay" then link else "cooperation"
-			local target, requested, rate, reply, level = Effects.reply(clock, kind, note.slot, audio.position())
-			cue(reply, target, nil, requested, { gain = level, rate = rate })
-			stats.replies += 1
+			reply(link, note.slot, note.stamp)
 		end
 	end
 	local function miss(note: Chart.Note)
@@ -179,7 +201,7 @@ function Effects.new(
 		lastMiss[side] = now
 		play(paletteAt(clock, clock.slot(note.slot)).miss, 1, 1)
 	end
-	return { hit = hit, miss = miss, step = step, stats = stats }
+	return { hit = hit, action = rideAction, miss = miss, step = step, stats = stats }
 end
 
 return Effects
