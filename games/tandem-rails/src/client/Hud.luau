@@ -86,15 +86,22 @@ local modeChoices = {
 }
 
 if RunService:IsStudio() then
-	for i, item in RhythmMenu.choices do
+	local classic, rides = 0, 0
+	for _, item in RhythmMenu.choices do
 		table.insert(modeChoices, {
 			name = item.name,
 			action = item.action,
 			text = RhythmMenu.title(item, false),
-			x = 0.09 + (i - 1) * 0.167,
-			y = 0.89,
-			width = 0.152,
+			x = if item.ride then 0.09 + rides * 0.278 else 0.09 + classic * 0.167,
+			y = if item.ride then 0.34 else 0.89,
+			width = if item.ride then 0.263 else 0.152,
+			maxWidth = if item.ride then 430 else 240,
 		})
+		if item.ride then
+			rides += 1
+		else
+			classic += 1
+		end
 	end
 end
 
@@ -206,7 +213,7 @@ function Hud.new(dispatch: Dispatch)
 			choice.name,
 			UDim2.fromScale(choice.x, choice.y),
 			UDim2.fromScale(choice.width or 0.23, 0.065),
-			240,
+			choice.maxWidth or 240,
 			65,
 			function()
 				self.dispatch(choice.action)
@@ -218,6 +225,9 @@ function Hud.new(dispatch: Dispatch)
 	end
 
 	if RunService:IsStudio() then
+		self.modeButtons.StartG1X.BackgroundColor3 = Color3.fromHex("a93549")
+		self.modeButtons.StartG2X.BackgroundColor3 = Color3.fromHex("9f481c")
+		self.modeButtons.StartG2XRear.BackgroundColor3 = Color3.fromHex("126679")
 		self.modeButtons.StartG1.BackgroundColor3 = Color3.fromRGB(16, 76, 85)
 		self.modeButtons.StartG2.BackgroundColor3 = Color3.fromRGB(16, 76, 85)
 		self.modeButtons.StartG1Ride.BackgroundColor3 = Color3.fromRGB(147, 44, 69)
@@ -331,6 +341,11 @@ function Hud.new(dispatch: Dispatch)
 		label(self.gui, "ChoiceGuide", UDim2.fromScale(0.225, 0.315), UDim2.fromScale(0.55, 0.105), 520, 100, 18)
 	self.choiceGuide.BackgroundColor3 = Color3.fromRGB(18, 32, 48)
 	self.choiceGuide.Visible = false
+	if RunService:IsStudio() then
+		self.choiceTitle.AnchorPoint, self.choiceGuide.AnchorPoint = Vector2.new(0.5, 0), Vector2.new(0.5, 0)
+		self.choiceTitle.Position = UDim2.fromScale(0.5, 0.119)
+		self.choiceGuide.Position = UDim2.fromScale(0.5, 0.214)
+	end
 
 	self.actionButtons = {}
 	for index = 1, 7 do

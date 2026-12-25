@@ -227,7 +227,8 @@ for name in schema do
 					choice.mode,
 					source,
 					choice.view,
-					UserInputService:GetGamepadConnected(Enum.UserInputType.Gamepad2)
+					UserInputService:GetGamepadConnected(Enum.UserInputType.Gamepad2),
+					choice.rearFirst
 				)
 			end
 			return

@@ -14,10 +14,62 @@ return function(test: (string, () -> ()) -> ())
 			assert(not seen[key] and Menu.actions[key] == button, "button and key disagree")
 			seen[key] = true
 			if button.pad then
-				local icon = if button.mode == "G-1" then "□" else "△"
+				local icons: { [string]: string } =
+					{ ButtonX = "□", ButtonY = "△", DPadLeft = "←", DPadRight = "→", ButtonL1 = "L1" }
+				local icon = assert(icons[button.pad], "unknown shortcut")
 				assert(Menu.title(button, true):find(icon, 1, true), "PlayStation label")
 			end
 		end
+	end)
+	test("Action menu keeps both old rides and offers either role on the first pad", function()
+		local trial, port
+		local host = Host(function()
+			return true
+		end, function(t, p)
+			trial, port = t, p
+		end)
+		assert(Menu.keys.H == "StartG1X" and Menu.keys.DPadLeft == Menu.keys.H, "twin action shortcut")
+		assert(Menu.keys.K == "StartG2X" and Menu.keys.DPadRight == Menu.keys.K, "shared action shortcut")
+		assert(Menu.keys.U == "StartG2XRear" and Menu.keys.ButtonL1 == Menu.keys.U, "jump shortcut")
+		for _, name in { "StartG1X", "StartG2X", "StartG2XRear" } do
+			local choice = Menu.actions[name]
+			assert(not host.menu(choice.mode, "human", "2d"), "action ride on a flat chart")
+			assert(host.menu(choice.mode, "human", choice.view, false, choice.rearFirst), "menu rejected")
+			assert(
+				port.readyPad == (if choice.rearFirst then 2 else 1) and port.firstSide == port.readyPad,
+				"incorrect role"
+			)
+			assert(trial.song == (if choice.mode == "G-1X" then "g1" else "g2"), "wrong tempo map")
+			assert(trial.controllers[if choice.rearFirst then "Rear" else "Front"] == "human", "lost player")
+			assert(trial.controllers[if choice.rearFirst then "Front" else "Rear"] == "cpu", "missing partner")
+			port.active = false
+			assert(host.menu(choice.mode, "human", choice.view, true, choice.rearFirst), "two pads rejected")
+			assert(
+				trial.controllers.Front == "human" and trial.controllers.Rear == "human",
+				"second controller ignored"
+			)
+			port.active = false
+		end
+	end)
+	test("The first pad or keyboard can play the spring seat with a CPU driver", function()
+		local port
+		local host = Host(function()
+			return true
+		end, function(_, p)
+			port = p
+		end)
+		local trial = { variant = "G-2X", controllers = { Front = "cpu", Rear = "human" } }
+		assert(host.invoke("arm", "spring", trial) and port.readyPad == 2 and port.firstSide == 2, "wrong arm seat")
+		port.readyPad = nil
+		local side, key = padControl("Gamepad1", "ButtonA", true, false, port.firstSide)
+		assert(side == 2 and key == "A", "the first pad lost the assigned role after ready")
+		side, key = padControl("Gamepad2", "DPadRight", false, false, port.firstSide)
+		assert(side == 1 and key == "R", "pad 2 did not swap")
+		side, key = padControl("Keyboard", "Space", true, false, port.firstSide)
+		assert(side == 2 and key == "A", "keyboard should follow pad 1")
+		assert(not padControl("Keyboard", "Space", true, true, port.firstSide), "text entry")
+		assert(not padControl("Keyboard", "Space", false, false), "keyboard leaked into the original rides")
+		assert(not padControl("Keyboard", "H", false, false, 1), "menu key leaked into the game")
 	end)
 	test("only the manual 3D rides select their songs on the standard route", function()
 		local song

@@ -8,6 +8,8 @@ type Choice = {
 	key: string,
 	label: string,
 	pad: string?,
+	ride: string?,
+	rearFirst: boolean?,
 }
 
 local choices: { Choice } = {
@@ -32,6 +34,37 @@ local choices: { Choice } = {
 		label = "9",
 		pad = "ButtonY",
 	},
+	{
+		name = "TwinLeap",
+		action = "StartG1X",
+		mode = "G-1X",
+		view = "3d",
+		key = "H",
+		label = "H / ←",
+		pad = "DPadLeft",
+		ride = "シーソーリレー",
+	},
+	{
+		name = "SharedLeap",
+		action = "StartG2X",
+		mode = "G-2X",
+		view = "3d",
+		key = "K",
+		label = "K / →",
+		pad = "DPadRight",
+		ride = "ハンドル",
+	},
+	{
+		name = "SharedLaunch",
+		action = "StartG2XRear",
+		mode = "G-2X",
+		view = "3d",
+		key = "U",
+		label = "U / L1",
+		pad = "ButtonL1",
+		ride = "ジャンプ",
+		rearFirst = true,
+	},
 }
 local actions: { [string]: Choice } = {}
 local keys: { [string]: string } = {}
@@ -45,6 +78,9 @@ end
 
 local function title(item: Choice, playStation: boolean)
 	local shortcut = item.label
+	if item.ride then
+		return shortcut .. "   " .. item.mode .. "  " .. item.ride
+	end
 	if item.pad then
 		local icon = if item.pad == "ButtonX"
 			then (if playStation then "□" else "X")
