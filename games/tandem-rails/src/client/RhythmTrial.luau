@@ -69,7 +69,7 @@ return function(trial: any, port: any, course: Folder, camera: Camera, dispatchA
 		port.error = "cancelled"
 		return
 	end
-	local bank = if clock.track then Effects.bank(clock.track) else Audio.probe
+	local bank = if clock.track then Effects.bank(clock.track, trial.variant) else Audio.probe
 	if clock.track then
 		bank.beat = Audio.probe.beat
 	end

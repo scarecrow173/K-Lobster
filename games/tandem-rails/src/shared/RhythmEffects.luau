@@ -16,7 +16,7 @@ local grades = {
 local Effects = {}
 export type Voice = { gain: number?, rate: number }
 
-function Effects.bank(track: any)
+function Effects.bank(track: any, mode: string)
 	local bank = {}
 	local function add(key: string, voices: number, gain: number)
 		local row = clips[key]
@@ -25,22 +25,23 @@ function Effects.bank(track: any)
 	end
 	for _, leg in track.legs do
 		local palette = tracks[leg.song]
-		-- A shared sound can belong to either seat. Apply seat and phrase
-		-- gains to each voice when it is used, independent of preload order.
+		-- The return leg reuses the pool. Both seats can still play together.
 		add(palette.tapA, 4, 1)
 		add(palette.tapB, 4, 1)
 		add(palette.cooperation, 3, 0.6)
+		add(palette.relay, 3, 0.6)
+		add(palette.burst, 2, 0.51)
+		add(palette.miss, 6, 0.24)
+		if mode == "G-2" then
+			add(palette.hold, 2, 0.18)
+			add(palette.switch, 3, 0.57)
+			add(palette.release, 4, 0.39)
+			add(palette.retrigger, 4, 0.49)
+		end
 		if leg.song == "boss" then
 			add("cat", 1, 0.31)
 		end
 	end
-	add("hold", 2, 0.18)
-	add("switch", 3, 0.57)
-	add("release", 4, 0.39)
-	add("retrigger", 4, 0.49)
-	add("miss", 6, 0.24)
-	add("relay", 3, 0.6)
-	add("burst", 2, 0.51)
 	add("joint", 2, 0.29)
 	for name, level in { wind = 0.19, wheel = 0.13, flange = 0.04 } do
 		add(name, 1, level)
@@ -49,20 +50,37 @@ function Effects.bank(track: any)
 	return bank
 end
 
-function Effects.reply(clock: Transport.Clock, key: string, slot: number, now: number)
-	local c = clips[key]
-	local requested = clock.nextGrid(clock.time(slot / 2 + c.minLeadBeats), c.grid)
-	-- One extra millisecond covers crossing from policy to the playback call.
-	-- A relay has a long pickup. Follow the authored tempo at the hit,
-	-- even for a late press, so the same note always has the same timbre.
-	local rate = 1
-	if c.speedUpFromBpm then
-		local bpm = 60 / clock.section(clock.slot(slot)).period
-		rate = math.clamp(bpm / c.speedUpFromBpm, 1, 1.25)
+local function paletteAt(clock: Transport.Clock, t: number)
+	return tracks[clock.section(t).song :: string]
+end
+
+function Effects.reply(clock: Transport.Clock, kind: string, slot: number, now: number)
+	-- Each role has the same grid in every song. Select the sound and gain
+	-- at the impact, even if it was pushed across a cut.
+	local policy = clips[paletteAt(clock, clock.slot(slot))[kind]]
+	local requested = clock.nextGrid(clock.time(slot / 2 + policy.minLeadBeats), policy.grid)
+	local ready = now + R.lead + 0.001
+	local impact = clock.nextGrid(math.max(requested, ready), policy.grid)
+	while true do
+		local section = clock.section(impact)
+		local palette = tracks[section.song :: string]
+		local key = palette[kind]
+		local c = clips[key]
+		-- The pickup plays *before* the impact. Keep it short right up
+		-- to the last fast beat, even if the next section slows down.
+		local rate = 1
+		if c.speedUpFromBpm then
+			local period = clock.section(impact - c.impact).period
+			rate = math.clamp(60 / period / c.speedUpFromBpm, 1, 1.25)
+		end
+		if impact - c.impact / rate >= ready then
+			local level = if kind == "burst" then nil else 0.6 * 10 ^ (palette.cooperationGainDb / 20)
+			return impact, requested, rate, key, level
+		end
+		-- Advance a whole beat or bar exactly, so the next lookup cannot
+		-- fall just before a section boundary after a seconds round trip.
+		impact = clock.time(math.round(clock.at(impact)) + policy.grid)
 	end
-	local earliest = now + R.lead + c.impact / rate + 0.001
-	local impact = clock.nextGrid(math.max(requested, earliest), c.grid)
-	return impact, requested, rate
 end
 
 function Effects.new(
@@ -114,31 +132,30 @@ function Effects.new(
 	end
 	local function hit(side: number, action: string, note: Chart.Note, link: string?)
 		-- Even an early hit on the first beat belongs to the incoming phrase.
-		local track = tracks[clock.section(clock.slot(note.slot)).song :: string]
+		local track = paletteAt(clock, clock.slot(note.slot))
 		local key = if side == 1 then track.tapA else track.tapB
 		if action == "up" then
-			audio.sustain(side, false)
+			audio.sustain(side, nil)
 			lastRelease[side] = note.slot
-			key = "release"
+			key = track.release
 		elseif action == "turn" then
-			key = "switch"
+			key = track.switch
 		elseif note.slot == lastRelease[side] + 1 then
-			key = "retrigger"
+			key = track.retrigger
 		end
 		local grade = grades[note.result :: string]
 		local gain = if key == track.tapA then 0.52 elseif key == track.tapB then 0.47 else 1
 		play(key, gain * grade[1], grade[2])
 		if note.finish then
-			audio.sustain(side, true)
+			audio.sustain(side, track.hold)
 			stats.holds += 1
 		end
 		if link == "burst" then
 			burstAt = note.stamp or audio.position()
 		end
 		if link then
-			local reply = if link == "burst" then "burst" elseif link == "relay" then "relay" else track.cooperation
-			local target, requested, rate = Effects.reply(clock, reply, note.slot, audio.position())
-			local level = if reply == "burst" then nil else 0.6 * 10 ^ (track.cooperationGainDb / 20)
+			local kind = if link == "burst" or link == "relay" then link else "cooperation"
+			local target, requested, rate, reply, level = Effects.reply(clock, kind, note.slot, audio.position())
 			cue(reply, target, nil, requested, { gain = level, rate = rate })
 			stats.replies += 1
 		end
@@ -146,7 +163,7 @@ function Effects.new(
 	local function miss(note: Chart.Note)
 		local side = note.side
 		if note.finish then
-			audio.sustain(side, false)
+			audio.sustain(side, nil)
 		end
 		-- A broken hold and its missing release can be resolved together.
 		local now = audio.position()
@@ -155,7 +172,7 @@ function Effects.new(
 			return
 		end
 		lastMiss[side] = now
-		play("miss", 1, 1)
+		play(paletteAt(clock, clock.slot(note.slot)).miss, 1, 1)
 	end
 	return { hit = hit, miss = miss, step = step, stats = stats }
 end

@@ -1,75 +1,6 @@
 {
   "sampleRate": 48000,
   "effects": {
-    "tap-wood": {
-      "file": "se/tap-wood.wav",
-      "policy": "immediate",
-      "durationMs": 103,
-      "impactMs": 12
-    },
-    "tap-brass": {
-      "file": "se/tap-brass.wav",
-      "policy": "immediate",
-      "durationMs": 130,
-      "impactMs": 21
-    },
-    "tap-felt": {
-      "file": "se/tap-felt.wav",
-      "policy": "immediate",
-      "durationMs": 237,
-      "impactMs": 15
-    },
-    "hold": {
-      "file": "se/hold.wav",
-      "policy": "loop",
-      "durationMs": 2074,
-      "impactMs": null
-    },
-    "release": {
-      "file": "se/release.wav",
-      "policy": "immediate",
-      "durationMs": 170,
-      "impactMs": 38
-    },
-    "switch": {
-      "file": "se/switch.wav",
-      "policy": "immediate",
-      "durationMs": 248,
-      "impactMs": 87
-    },
-    "retrigger": {
-      "file": "se/retrigger.wav",
-      "policy": "immediate",
-      "durationMs": 259,
-      "impactMs": 12
-    },
-    "link": {
-      "file": "se/link.wav",
-      "policy": "beat",
-      "durationMs": 278,
-      "impactMs": 163,
-      "minLeadBeats": 1
-    },
-    "relay": {
-      "file": "se/relay.wav",
-      "policy": "beat",
-      "durationMs": 398,
-      "impactMs": 299,
-      "speedUpFromBpm": 150,
-      "minLeadBeats": 1
-    },
-    "burst": {
-      "file": "se/burst.wav",
-      "policy": "bar",
-      "durationMs": 752,
-      "impactMs": 14
-    },
-    "miss": {
-      "file": "se/miss.wav",
-      "policy": "immediate",
-      "durationMs": 265,
-      "impactMs": 13
-    },
     "cat": {
       "file": "se/cat.wav",
       "policy": "cue",
@@ -99,37 +30,359 @@
       "policy": "beat",
       "durationMs": 240,
       "impactMs": 35
+    },
+    "g1-left": {
+      "file": "se/g1/left.wav",
+      "policy": "immediate",
+      "durationMs": 139,
+      "impactMs": 14
+    },
+    "g1-right": {
+      "file": "se/g1/right.wav",
+      "policy": "immediate",
+      "durationMs": 111,
+      "impactMs": 9
+    },
+    "g1-together": {
+      "file": "se/g1/together.wav",
+      "policy": "beat",
+      "durationMs": 278,
+      "impactMs": 151,
+      "minLeadBeats": 1
+    },
+    "g1-pass": {
+      "file": "se/g1/pass.wav",
+      "policy": "beat",
+      "durationMs": 295,
+      "impactMs": 183,
+      "minLeadBeats": 1,
+      "speedUpFromBpm": 150
+    },
+    "g1-burst": {
+      "file": "se/g1/burst.wav",
+      "policy": "bar",
+      "durationMs": 618,
+      "impactMs": 151
+    },
+    "g1-miss": {
+      "file": "se/g1/miss.wav",
+      "policy": "immediate",
+      "durationMs": 161,
+      "impactMs": 14
+    },
+    "g2-left": {
+      "file": "se/g2/left.wav",
+      "policy": "immediate",
+      "durationMs": 139,
+      "impactMs": 9
+    },
+    "g2-right": {
+      "file": "se/g2/right.wav",
+      "policy": "immediate",
+      "durationMs": 111,
+      "impactMs": 9
+    },
+    "g2-together": {
+      "file": "se/g2/together.wav",
+      "policy": "beat",
+      "durationMs": 256,
+      "impactMs": 113,
+      "minLeadBeats": 1
+    },
+    "g2-pass": {
+      "file": "se/g2/pass.wav",
+      "policy": "beat",
+      "durationMs": 295,
+      "impactMs": 183,
+      "minLeadBeats": 1,
+      "speedUpFromBpm": 150
+    },
+    "g2-burst": {
+      "file": "se/g2/burst.wav",
+      "policy": "bar",
+      "durationMs": 591,
+      "impactMs": 117
+    },
+    "g2-miss": {
+      "file": "se/g2/miss.wav",
+      "policy": "immediate",
+      "durationMs": 161,
+      "impactMs": 14
+    },
+    "g2-lift": {
+      "file": "se/g2/lift.wav",
+      "policy": "immediate",
+      "durationMs": 136,
+      "impactMs": 16
+    },
+    "g2-turn": {
+      "file": "se/g2/turn.wav",
+      "policy": "immediate",
+      "durationMs": 161,
+      "impactMs": 16
+    },
+    "g2-repeat": {
+      "file": "se/g2/repeat.wav",
+      "policy": "immediate",
+      "durationMs": 130,
+      "impactMs": 10
+    },
+    "g2-hold": {
+      "file": "se/g2/hold.wav",
+      "policy": "loop",
+      "durationMs": 2074,
+      "impactMs": null
+    },
+    "common-left": {
+      "file": "se/common/left.wav",
+      "policy": "immediate",
+      "durationMs": 139,
+      "impactMs": 14
+    },
+    "common-right": {
+      "file": "se/common/right.wav",
+      "policy": "immediate",
+      "durationMs": 111,
+      "impactMs": 9
+    },
+    "common-together": {
+      "file": "se/common/together.wav",
+      "policy": "beat",
+      "durationMs": 256,
+      "impactMs": 114,
+      "minLeadBeats": 1
+    },
+    "common-pass": {
+      "file": "se/common/pass.wav",
+      "policy": "beat",
+      "durationMs": 295,
+      "impactMs": 183,
+      "minLeadBeats": 1,
+      "speedUpFromBpm": 150
+    },
+    "common-burst": {
+      "file": "se/common/burst.wav",
+      "policy": "bar",
+      "durationMs": 706,
+      "impactMs": 115
+    },
+    "common-miss": {
+      "file": "se/common/miss.wav",
+      "policy": "immediate",
+      "durationMs": 161,
+      "impactMs": 14
+    },
+    "common-lift": {
+      "file": "se/common/lift.wav",
+      "policy": "immediate",
+      "durationMs": 136,
+      "impactMs": 16
+    },
+    "common-turn": {
+      "file": "se/common/turn.wav",
+      "policy": "immediate",
+      "durationMs": 161,
+      "impactMs": 16
+    },
+    "common-repeat": {
+      "file": "se/common/repeat.wav",
+      "policy": "immediate",
+      "durationMs": 130,
+      "impactMs": 10
+    },
+    "common-hold": {
+      "file": "se/common/hold.wav",
+      "policy": "loop",
+      "durationMs": 2074,
+      "impactMs": null
+    },
+    "boss-left": {
+      "file": "se/boss/left.wav",
+      "policy": "immediate",
+      "durationMs": 139,
+      "impactMs": 14
+    },
+    "boss-right": {
+      "file": "se/boss/right.wav",
+      "policy": "immediate",
+      "durationMs": 111,
+      "impactMs": 9
+    },
+    "boss-together": {
+      "file": "se/boss/together.wav",
+      "policy": "beat",
+      "durationMs": 256,
+      "impactMs": 114,
+      "minLeadBeats": 1
+    },
+    "boss-pass": {
+      "file": "se/boss/pass.wav",
+      "policy": "beat",
+      "durationMs": 295,
+      "impactMs": 183,
+      "minLeadBeats": 1,
+      "speedUpFromBpm": 150
+    },
+    "boss-burst": {
+      "file": "se/boss/burst.wav",
+      "policy": "bar",
+      "durationMs": 568,
+      "impactMs": 79
+    },
+    "boss-miss": {
+      "file": "se/boss/miss.wav",
+      "policy": "immediate",
+      "durationMs": 161,
+      "impactMs": 14
+    },
+    "boss-lift": {
+      "file": "se/boss/lift.wav",
+      "policy": "immediate",
+      "durationMs": 136,
+      "impactMs": 16
+    },
+    "boss-turn": {
+      "file": "se/boss/turn.wav",
+      "policy": "immediate",
+      "durationMs": 161,
+      "impactMs": 16
+    },
+    "boss-repeat": {
+      "file": "se/boss/repeat.wav",
+      "policy": "immediate",
+      "durationMs": 130,
+      "impactMs": 10
+    },
+    "boss-hold": {
+      "file": "se/boss/hold.wav",
+      "policy": "loop",
+      "durationMs": 2074,
+      "impactMs": null
+    },
+    "cupboard-left": {
+      "file": "se/cupboard/left.wav",
+      "policy": "immediate",
+      "durationMs": 139,
+      "impactMs": 14
+    },
+    "cupboard-right": {
+      "file": "se/cupboard/right.wav",
+      "policy": "immediate",
+      "durationMs": 111,
+      "impactMs": 9
+    },
+    "cupboard-together": {
+      "file": "se/cupboard/together.wav",
+      "policy": "beat",
+      "durationMs": 256,
+      "impactMs": 114,
+      "minLeadBeats": 1
+    },
+    "cupboard-pass": {
+      "file": "se/cupboard/pass.wav",
+      "policy": "beat",
+      "durationMs": 295,
+      "impactMs": 183,
+      "minLeadBeats": 1,
+      "speedUpFromBpm": 150
+    },
+    "cupboard-burst": {
+      "file": "se/cupboard/burst.wav",
+      "policy": "bar",
+      "durationMs": 547,
+      "impactMs": 104
+    },
+    "cupboard-miss": {
+      "file": "se/cupboard/miss.wav",
+      "policy": "immediate",
+      "durationMs": 161,
+      "impactMs": 14
+    },
+    "cupboard-lift": {
+      "file": "se/cupboard/lift.wav",
+      "policy": "immediate",
+      "durationMs": 136,
+      "impactMs": 18
+    },
+    "cupboard-turn": {
+      "file": "se/cupboard/turn.wav",
+      "policy": "immediate",
+      "durationMs": 161,
+      "impactMs": 16
+    },
+    "cupboard-repeat": {
+      "file": "se/cupboard/repeat.wav",
+      "policy": "immediate",
+      "durationMs": 130,
+      "impactMs": 10
+    },
+    "cupboard-hold": {
+      "file": "se/cupboard/hold.wav",
+      "policy": "loop",
+      "durationMs": 2074,
+      "impactMs": null
     }
   },
   "tracks": {
     "g1": {
-      "tapA": "tap-wood",
-      "tapB": "tap-brass",
-      "cooperation": "relay",
+      "tapA": "g1-left",
+      "tapB": "g1-right",
+      "cooperation": "g1-together",
+      "relay": "g1-pass",
+      "burst": "g1-burst",
+      "miss": "g1-miss",
       "cooperationGainDb": -2
     },
     "g2": {
-      "tapA": "tap-felt",
-      "tapB": "tap-brass",
-      "cooperation": "link",
+      "tapA": "g2-left",
+      "tapB": "g2-right",
+      "cooperation": "g2-together",
+      "relay": "g2-pass",
+      "burst": "g2-burst",
+      "miss": "g2-miss",
+      "release": "g2-lift",
+      "switch": "g2-turn",
+      "retrigger": "g2-repeat",
+      "hold": "g2-hold",
       "cooperationGainDb": -3
     },
     "common": {
-      "tapA": "tap-wood",
-      "tapB": "tap-felt",
-      "cooperation": "link",
+      "tapA": "common-left",
+      "tapB": "common-right",
+      "cooperation": "common-together",
+      "relay": "common-pass",
+      "burst": "common-burst",
+      "miss": "common-miss",
+      "release": "common-lift",
+      "switch": "common-turn",
+      "retrigger": "common-repeat",
+      "hold": "common-hold",
       "cooperationGainDb": -1
     },
     "boss": {
-      "tapA": "tap-wood",
-      "tapB": "tap-brass",
-      "cooperation": "relay",
+      "tapA": "boss-left",
+      "tapB": "boss-right",
+      "cooperation": "boss-together",
+      "relay": "boss-pass",
+      "burst": "boss-burst",
+      "miss": "boss-miss",
+      "release": "boss-lift",
+      "switch": "boss-turn",
+      "retrigger": "boss-repeat",
+      "hold": "boss-hold",
       "cooperationGainDb": -2
     },
     "cupboard": {
-      "tapA": "tap-wood",
-      "tapB": "tap-felt",
-      "cooperation": "link",
+      "tapA": "cupboard-left",
+      "tapB": "cupboard-right",
+      "cooperation": "cupboard-together",
+      "relay": "cupboard-pass",
+      "burst": "cupboard-burst",
+      "miss": "cupboard-miss",
+      "release": "cupboard-lift",
+      "switch": "cupboard-turn",
+      "retrigger": "cupboard-repeat",
+      "hold": "cupboard-hold",
       "cooperationGainDb": -3
     }
   }

@@ -13,16 +13,17 @@ return function(test: (string, () -> ()) -> ())
 	end)
 	test("cooperation schedules the impact at the next playable beat or bar, including on a tempo edge", function()
 		local clock = transport("g2")
-		for _, key in { "relay", "link", "burst" } do
-			local clip = Music.effects[key]
+		for _, kind in { "relay", "cooperation", "burst" } do
 			for _, slot in { 62, 126, 127, 128, 189, 191, 192, 446 } do
 				for _, lag in { 0, 0.1, 0.42 } do
 					local now = clock.slot(slot) + lag
-					local at, intended, rate = Effects.reply(clock, key, slot, now)
+					local at, intended, rate, key = Effects.reply(clock, kind, slot, now)
+					assert(key == Music.tracks.g2[kind], "wrong song voice")
+					local clip = Music.effects[key]
 					local beat = clock.at(at)
 					assert(math.abs(beat - math.round(beat / clip.grid) * clip.grid) < 1e-7, "impact off grid")
 					assert(beat + 1e-7 >= slot / 2 + clip.minLeadBeats, "missing lead beat")
-					local expectedRate = if key == "relay" and slot >= 128 and slot < 192 then 1.25 else 1
+					local expectedRate = if kind == "relay" and beat > 64 and beat <= 96 then 1.25 else 1
 					assert(rate == expectedRate, "wrong reply speed")
 					local start = R.plan(now, at, clip.impact, rate, nil)
 					assert(
@@ -37,25 +38,143 @@ return function(test: (string, () -> ()) -> ())
 				end
 			end
 		end
-		assert(Effects.reply(clock, "link", 126, 27.7) == 28.16, "expected an accent on the crest")
+		assert(Effects.reply(clock, "cooperation", 126, 27.7) == 28.16, "expected an accent on the crest")
 		assert(Effects.reply(clock, "burst", 446, 89.26) == clock.duration, "expected a closing downbeat")
 	end)
 	test("the chase can answer a relay on the next beat without cutting off the pickup", function()
 		local clock = transport("g2", "boss")
 		for beat = 144, 223 do
-			local now = clock.time(beat) + 0.02
-			local at, requested, rate = Effects.reply(clock, "relay", beat * 2, now)
+			local now = clock.time(beat) + 0.1
+			local at, requested, rate, key = Effects.reply(clock, "relay", beat * 2, now)
+			assert(key == Music.tracks.boss.relay, "wrong boss relay")
 			assert(at == requested and at == clock.time(beat + 1) and rate == 1.25, "unexpected deferral")
-			local start = R.plan(now, at, 0.299, rate, nil)
-			assert(start and math.abs(at - start - 0.2392) < 1e-7, "wrong relay attack")
-			local late = Effects.reply(clock, "relay", beat * 2, now + 0.075)
+			local start = R.plan(now, at, Music.effects[key].impact, rate, nil)
+			assert(start and math.abs(at - start - 0.1464) < 1e-7, "wrong relay attack")
+			local late = Effects.reply(clock, "relay", beat * 2, clock.time(beat + 1) - 0.07)
 			assert(late == clock.time(beat + 2), "missed reservation should defer")
+		end
+	end)
+	test("all songs leave room for the full hit window and answer with the destination sound", function()
+		for _, song in { "g1", "g2", "common" } do
+			for _, route in { "boss", "cupboard" } do
+				local clock = transport(song, route)
+				for beat = 0, clock.beats - 1 do
+					for _, kind in { "relay", "cooperation" } do
+						local now = clock.time(beat) + 0.1
+						local at, requested, rate, key = Effects.reply(clock, kind, beat * 2, now)
+						local target = clock.time(beat + 1)
+						local destination = if beat + 1 >= 128 and beat + 1 < 256 then route else song
+						assert(at == requested and at == target, song .. " lost the next beat at " .. beat)
+						assert(Music.tracks[destination][kind] == key, "wrong answer across section boundary")
+						local start = R.plan(now, at, Music.effects[key].impact, rate, nil)
+						assert(start and start >= now + R.lead, "missed pickup")
+					end
+				end
+				for _, cut in { 128, 256 } do
+					local destination = Music.tracks[if cut == 128 then route else song]
+					for _, kind in { "relay", "cooperation", "burst" } do
+						local at, _, _, key, level = Effects.reply(clock, kind, (cut - 1) * 2, clock.time(cut - 1))
+						assert(at == clock.time(cut) and key == destination[kind], "wrong sound on splice")
+						if kind ~= "burst" then
+							assert(
+								level and math.abs(level - 0.6 * 10 ^ (destination.cooperationGainDb / 20)) < 1e-7,
+								"stale gain"
+							)
+						end
+					end
+					local at, intended, _, key =
+						Effects.reply(clock, "relay", (cut - 2) * 2, clock.time(cut - 1) - 0.06)
+					assert(
+						intended == clock.time(cut - 1) and at == clock.time(cut) and key == destination.relay,
+						"deferred into wrong song"
+					)
+				end
+			end
+		end
+	end)
+	test("a song preloads only its playable gestures, including both sides of a cut", function()
+		for _, song in { "g1", "g2", "common" } do
+			for _, mode in { "G-1", "G-2" } do
+				if (song == "g1" and mode == "G-2") or (song == "g2" and mode == "G-1") then
+					continue
+				end
+				for _, route in { "boss", "cupboard" } do
+					local clock = transport(song, route)
+					local bank = Effects.bank(clock.track, mode)
+					for id, palette in Music.tracks do
+						for _, role in
+							{
+								"tapA",
+								"tapB",
+								"cooperation",
+								"relay",
+								"burst",
+								"miss",
+								"hold",
+								"release",
+								"switch",
+								"retrigger",
+							}
+						do
+							local key = palette[role]
+							if key then
+								local gesture = role == "hold"
+									or role == "release"
+									or role == "switch"
+									or role == "retrigger"
+								local wanted = (id == song or id == route) and (not gesture or mode == "G-2")
+								assert((bank[key] ~= nil) == wanted, mode .. " preload " .. key)
+							end
+						end
+					end
+				end
+			end
+		end
+	end)
+	test("turns, releases, fast repeats and errors keep the voice of the scored note", function()
+		for _, song in { "g2", "common" } do
+			for _, route in { "boss", "cupboard" } do
+				local clock = transport(song, route)
+				local now = 0
+				local hits = {}
+				local fx = Effects.new(clock, {
+					immediate = function(key)
+						table.insert(hits, key)
+						return true
+					end,
+					sustain = function(side, key)
+						assert(side == 2, "wrong hold seat")
+						table.insert(hits, key or "off")
+					end,
+					position = function()
+						return now
+					end,
+				}, function()
+					error("unearned reply")
+				end)
+				for _, slot in { 0, 256, 512 } do
+					local prefix = if slot == 256 then route else song
+					table.clear(hits)
+					now = clock.slot(slot) - 0.05
+					fx.hit(2, "down", { slot = slot, result = "PERFECT", finish = slot + 2 } :: any, nil)
+					fx.hit(2, "turn", { slot = slot + 1, result = "PERFECT" } :: any, nil)
+					fx.hit(2, "up", { slot = slot + 2, result = "GREAT" } :: any, nil)
+					fx.hit(2, "down", { slot = slot + 3, result = "GOOD" } :: any, nil)
+					fx.miss({ slot = slot, side = 1 } :: any)
+					for i, suffix in { "right", "hold", "turn", "off", "lift", "repeat", "miss" } do
+						assert(
+							hits[i] == (if suffix == "off" then suffix else prefix .. "-" .. suffix),
+							prefix .. " " .. suffix
+						)
+					end
+				end
+			end
 		end
 	end)
 	test("rolling audio follows each score and the lift lands on its authored quarters", function()
 		for _, song in { "g1", "g2", "common" } do
 			local clock = transport(song)
-			local bank = Effects.bank(clock.track)
+			local bank = Effects.bank(clock.track, if song == "g1" then "G-1" else "G-2")
 			local gains, rates, sampled = {}, {}, {}
 			local count, now = 0, -R.countIn
 			local audio = {
@@ -100,7 +219,7 @@ return function(test: (string, () -> ()) -> ())
 	test("scene attacks follow the note across both cuts and cat cues land once on their downbeats", function()
 		for _, choice in { "boss", "cupboard" } do
 			local clock = transport("g2", choice)
-			local bank = Effects.bank(clock.track)
+			local bank = Effects.bank(clock.track, "G-2")
 			local hits, cats = {}, {}
 			local now = 0
 			local fx = Effects.new(clock, {
@@ -121,7 +240,10 @@ return function(test: (string, () -> ()) -> ())
 				now = clock.slot(slot) - 0.045
 				fx.hit(1, "down", { slot = slot, result = "PERFECT" } :: any, nil)
 			end
-			assert(table.concat(hits, ",") == "tap-felt,tap-wood,tap-wood,tap-felt", "wrong sound palette")
+			assert(
+				table.concat(hits, ",") == "g2-left," .. choice .. "-left," .. choice .. "-left,g2-left",
+				"wrong sound palette"
+			)
 			for tick = 0, math.ceil(clock.duration * 10) do
 				now = tick / 10
 				fx.step(now)
@@ -144,8 +266,9 @@ return function(test: (string, () -> ()) -> ())
 				table.insert(attacks, { key = key, gain = gain, rate = rate })
 				return true
 			end,
-			sustain = function(side: number, on: boolean)
-				active[side] = on
+			sustain = function(side: number, key: string?)
+				assert(not key or key == "g2-hold", "wrong sustain sound")
+				active[side] = key ~= nil
 			end,
 			position = function()
 				return time
@@ -165,7 +288,7 @@ return function(test: (string, () -> ()) -> ())
 		edge(1, "down", "R", 4, 0.05)
 		edge(1, "down", "R", 8, 0.08)
 		assert(
-			attacks[1].key == "tap-felt" and attacks[1].gain > attacks[2].gain and attacks[2].gain > attacks[3].gain,
+			attacks[1].key == "g2-left" and attacks[1].gain > attacks[2].gain and attacks[2].gain > attacks[3].gain,
 			"graded contacts must have distinct energy"
 		)
 		edge(1, "down", "L", 72, 0)
@@ -174,10 +297,10 @@ return function(test: (string, () -> ()) -> ())
 		time += 0.12
 		round.direction(1, "", time)
 		assert(
-			not active[1] and active[2] and attacks[#attacks].key == "miss",
+			not active[1] and active[2] and attacks[#attacks].key == "g2-miss",
 			"one broken hold should only silence its owner"
 		)
 		edge(2, "up", "", 78, 0)
-		assert(not active[2] and attacks[#attacks].key == "release", "missing release sound")
+		assert(not active[2] and attacks[#attacks].key == "g2-lift", "missing release sound")
 	end)
 end

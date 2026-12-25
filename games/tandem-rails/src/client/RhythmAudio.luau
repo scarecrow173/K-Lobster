@@ -128,14 +128,19 @@ function Audio.prepare(clips: { [string]: Clip }, music: any?, arrangement: Arra
 		return false, "busy", hit, now
 	end
 	-- The two players must be able to sustain independently, even on the same clip.
-	local function sustain(side: number, active: boolean)
-		local a = pools.hold[side].player
-		if active then
+	local holding: { [number]: AudioPlayer } = {}
+	local function sustain(side: number, key: string?)
+		local previous = holding[side]
+		if previous then
+			previous:Stop()
+			holding[side] = nil
+		end
+		if key then
+			local a = pools[key][side].player
 			a.Looping = true
 			a.TimePosition = 0
 			a:Play()
-		else
-			a:Stop()
+			holding[side] = a
 		end
 	end
 	local function immediate(key: string, gain: number, rate: number)

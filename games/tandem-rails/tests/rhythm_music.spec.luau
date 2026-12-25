@@ -60,12 +60,40 @@ return function(test: (string, () -> ()) -> ())
 	end)
 	test("song voices and scheduled impact points match the authored effects", function()
 		local fx = serde.decode("json", fs.readFile(root .. "sfx.json"))
-		for song, voices in fx.tracks do
+		local policies = {
+			tapA = "immediate",
+			tapB = "immediate",
+			cooperation = "beat",
+			relay = "beat",
+			burst = "bar",
+			miss = "immediate",
+			switch = "immediate",
+			release = "immediate",
+			retrigger = "immediate",
+			hold = "loop",
+		}
+		local used = {}
+		for _, song in { "g1", "g2", "common", "cupboard", "boss" } do
+			local voices = fx.tracks[song]
 			local track = music.tracks[song]
 			for key, value in voices do
 				assert(track[key] == value, song .. "/" .. key .. rebuild)
 			end
-			assert(track.tapA ~= track.tapB and music.effects[track.cooperation].grid, song .. rebuild)
+			for role, policy in policies do
+				if
+					song == "g1" and (role == "hold" or role == "release" or role == "switch" or role == "retrigger")
+				then
+					continue
+				end
+				local id = song .. "/" .. role
+				local effect = assert(music.effects[track[role]], id .. rebuild)
+				assert(not used[effect.asset], id .. " duplicates another song or gesture")
+				used[effect.asset] = id
+				assert(effect.policy == policy, id .. " incorrect playback")
+				if policy == "beat" or policy == "bar" then
+					assert(effect.minLeadBeats == (if policy == "bar" then 0 else 1), id .. " incorrect lead")
+				end
+			end
 		end
 		for id, spec in fx.effects do
 			local c = music.effects[id]
