@@ -1,6 +1,6 @@
 # 曲ごとの操作音を聴き比べる
 
-[試聴曲と編成](../interactive/README.md) · [効果音の選び方](../../../../../docs/games/tandem-rails/design/concepts/g-rhythm-action/audio.md#4曲ごとに作る効果音パターン)
+[試聴曲と編成](../interactive/README.md) · [効果音の選び方](../../../../../docs/games/tandem-rails/design/concepts/g-rhythm-action/audio.md#4-曲ごとに作る効果音パターン)
 
 左右の打音は片側だけでも区別できるよう、低く厚い音を P1 に、短く明るい音を P2 に割り当てた。ステレオではそれぞれの席に少し寄せ、二人で鳴らす音を中央に置いた。まず同じ列を上から下へ、次に一つの曲を左から右へ聴き比べる。
 
