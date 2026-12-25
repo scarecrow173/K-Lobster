@@ -90,6 +90,7 @@ local function verify(mode: string, choice: string?, seed: number?)
 		end
 
 		local rays, dives, pairsChecked = 0, 0, 0
+		local hidden: { BasePart } = {}
 		local function sample(beat: number, reduced: boolean)
 			local t = clock.time(beat)
 			rail.draw(t, rail.course.distance(t), reduced)
@@ -138,6 +139,15 @@ local function verify(mode: string, choice: string?, seed: number?)
 					local p = camera:PointToObjectSpace(target)
 					assert(math.max(math.abs(p.X) / 1.7, math.abs(p.Y)) < -p.Z * half, "cue outside the lens")
 					local hit = workspace:Raycast(eye, target - eye, filter)
+					-- Pooled sleepers can be parked at their last visible pose.
+					-- Trace through them to catch any visible obstruction behind.
+					while hit and hit.Instance.Transparency == 1 do
+						local part = hit.Instance
+						part.CanQuery = false
+						assert(not part.CanQuery, "cannot exclude hidden " .. part:GetFullName())
+						table.insert(hidden, part)
+						hit = workspace:Raycast(eye, target - eye, filter)
+					end
 					if hit then
 						error(
 							("Beat %.1f lane %.2f offset %.1f hidden by %s"):format(
@@ -151,6 +161,10 @@ local function verify(mode: string, choice: string?, seed: number?)
 					rays += 1
 				end
 			end
+			for _, part in hidden do
+				part.CanQuery = true
+			end
+			table.clear(hidden)
 			for _, part in wind do
 				if part.Transparency < 1 then
 					assert(not reduced and rail.ride.motion.pitch < 0, "speed streaks outside a descent")
