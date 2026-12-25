@@ -4,17 +4,17 @@
 
 ## 調査した5曲と7回のプレイ
 
-YouTube がシーク用に公開している静止画を、各動画の冒頭から末尾まで2秒刻みで順に確認した。全814枚のうち、表の「開始」から「結果」までを両端込みで数えると計733枚になる。時刻は動画冒頭からの概算で、表の「開始」は機体の登場、「結果」は成績画面を初めて確認できた時刻を指す。枚数には冒頭の選曲や末尾のメニューも含む。末尾の画像には動画の表示尺より約1秒長い時刻が付く場合がある。
+YouTube がシーク用に公開している静止画を、各動画の冒頭から末尾まで2秒刻みで順に確認した。公開画像814枠のうち、各動画の表示尺と同じか1秒後に当たる末尾の1枠ずつを除くと、尺内は807枚。うち表の「開始」から「結果」までを両端込みで数えると計733枚になる。時刻は動画冒頭からの概算で、表の「開始」は機体の登場、「結果」は成績画面を初めて確認できた時刻を指す。「尺内」の枚数には冒頭の選曲や結果後のメニューも含む。
 
-| 曲とプレイ記録 | 難易度・機種の根拠 | 開始 → 結果 | 結果以降の画面 | 画像数 |
+| 曲とプレイ記録 | 難易度・機種の根拠 | 開始 → 結果 | 結果以降の画面 | 尺内 / うち開始から結果まで |
 | --- | --- | --- | --- | ---: |
-| [Pure Grinding・lechevalierdej](https://www.youtube.com/watch?v=xP7kyaPsKZo) | 投稿名で Novice | 0:02 → 2:46 | 2:56 判定内訳 | 90 |
-| [Pure Grinding・ThatBadProtector](https://www.youtube.com/watch?v=X1miW8QVC5s) | 投稿名で Hard | 0:04 → 2:48 | 2:56 順位表 | 90 |
-| [Waiting for Love・AdrianMusic](https://www.youtube.com/watch?v=c1kPfHOH7Hc) | Hard、選曲画面に Difficile | 0:06 → 3:54 | 4:12 選曲に戻る | 129 |
-| [Wake Me Up・AdrianMusic](https://www.youtube.com/watch?v=GZ-Z46_PzqA) | Hard、選曲画面に Difficile | 0:12 → 4:16 | 4:32 選曲に戻る | 139 |
-| [Wake Me Up・鬼猿](https://www.youtube.com/watch?v=JODw6tSthM0) | 投稿名で Hard、説明にキーボード操作 | 0:06 → 4:08 | 4:18 判定内訳 | 130 |
-| [Fades Away・LentShark](https://www.youtube.com/watch?v=X7ew9zi2ObA) | 投稿名で Xbox One、2人 | 0:02 → 3:00 | 3:12 個人成績 | 98 |
-| [The Nights・CO-OP Brasil](https://www.youtube.com/watch?v=2hkPb9R_-hQ) | 投稿名で PC、2人 | 0:14 → 4:06 | 4:32 個人成績 | 138 |
+| [Pure Grinding・lechevalierdej](https://www.youtube.com/watch?v=xP7kyaPsKZo) | 投稿名で Novice | 0:02 → 2:46 | 2:56 判定内訳 | 89 / 83 |
+| [Pure Grinding・ThatBadProtector](https://www.youtube.com/watch?v=X1miW8QVC5s) | 投稿名で Hard | 0:04 → 2:48 | 2:56 順位表 | 89 / 83 |
+| [Waiting for Love・AdrianMusic](https://www.youtube.com/watch?v=c1kPfHOH7Hc) | Hard、選曲画面に Difficile | 0:06 → 3:54 | 4:12 選曲に戻る | 128 / 115 |
+| [Wake Me Up・AdrianMusic](https://www.youtube.com/watch?v=GZ-Z46_PzqA) | Hard、選曲画面に Difficile | 0:12 → 4:16 | 4:32 選曲に戻る | 138 / 123 |
+| [Wake Me Up・鬼猿](https://www.youtube.com/watch?v=JODw6tSthM0) | 投稿名で Hard、説明にキーボード操作 | 0:06 → 4:08 | 4:18 判定内訳 | 129 / 122 |
+| [Fades Away・LentShark](https://www.youtube.com/watch?v=X7ew9zi2ObA) | 投稿名で Xbox One、2人 | 0:02 → 3:00 | 3:12 個人成績 | 97 / 90 |
+| [The Nights・CO-OP Brasil](https://www.youtube.com/watch?v=2hkPb9R_-hQ) | 投稿名で PC、2人 | 0:14 → 4:06 | 4:32 個人成績 | 137 / 117 |
 
 対象は通常の画面で遊ぶ『AVICII Invector』。5曲とも[発売元の収録曲一覧](https://media.wiredproductions.com/pressreleases/avicii-invector-encore-edition-out-now-for-the-first-time-on-nintendo-switch-and-major-platforms-in-honor-of-beloved-djs-birthday/)で基本の25曲に含まれる。『The Nights』は AVICII by AVICII Remix と照合した。各動画のビルド、明記のない機種、対戦の各自の難易度は特定できなかった。
 
