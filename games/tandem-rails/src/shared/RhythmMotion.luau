@@ -77,6 +77,13 @@ local function new(clock: Transport.Clock, course: Course.Course)
 			then smooth((8 - left) / 4) * smooth((left - 1) / 2)
 			else 0
 		local fade = smooth(seconds / 0.75) * smooth((clock.duration - seconds) / 0.8)
+		-- The camera can still be floating when the wind hits. Keep a faint
+		-- wheel bed through the hold and let the air follow the first rush
+		-- of speed, then the slope. Never duck the player's hit or the score.
+		local surge = math.clamp(multiplier - 1, 0, 1)
+		local wind = 0.035 + 0.20 * energy + 0.61 * math.max(surge, dive) + 0.14 * burst
+		local wheel = 0.42 + 0.30 * energy + 0.24 * load + 0.04 * compression
+		local flange = math.abs(turn) * (0.5 + 0.32 * energy + 0.18 * load)
 		return {
 			beat = beat,
 			distance = distance,
@@ -99,15 +106,15 @@ local function new(clock: Transport.Clock, course: Course.Course)
 			compression = compression,
 			load = load,
 			speed = speed,
-			surge = math.clamp(multiplier - 1, 0, 1),
+			surge = surge,
 			acceleration = acceleration,
 			burst = burst,
 			tension = tension,
 			-- Weight the next three-dimensional centerline sample more at speed.
 			lookBeats = 1.75 + 1.25 * energy + 0.5 * math.abs(turn) + 0.5 * crest,
-			air = fade * (0.035 + 0.20 * energy + 0.61 * dive + 0.14 * burst) * (1 - 0.65 * crest),
-			roll = fade * (0.42 + 0.30 * energy + 0.24 * load) * (1 - 0.73 * crest),
-			friction = fade * math.abs(turn) * (0.5 + 0.32 * energy + 0.18 * load),
+			air = fade * wind * (1 - 0.98 * hang),
+			roll = fade * wheel * (1 - 0.93 * hang),
+			friction = fade * flange * (1 - 0.98 * hang),
 		}
 	end
 	return sample

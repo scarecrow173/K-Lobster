@@ -150,6 +150,11 @@ return function(test: (string, () -> ()) -> ())
 		for i, drop in course.drops do
 			local lip, bottom = clock.time(drop), course.valleys[i]
 			local pair = clock.time(drop - 1)
+			local quiet = sample(pair + 0.18, pair)
+			assert(quiet.air < 0.01 and quiet.friction < 0.01, "a crest reward drowned out the hold")
+			assert(quiet.roll > 0 and quiet.roll < 0.06, "keep a trace of movement at the lip")
+			local rush = sample(clock.time(drop + 1))
+			assert(rush.air > 0.75 and rush.roll > 0.6 and rush.chase < 0.5, "wind waited for the camera")
 			for _, t in { pair, pair + 0.18, lip, lip + 0.14 } do
 				local frame = sample(t, pair)
 				near(frame.peek, 1)

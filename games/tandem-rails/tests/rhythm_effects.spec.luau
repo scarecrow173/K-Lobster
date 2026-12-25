@@ -254,6 +254,13 @@ return function(test: (string, () -> ()) -> ())
 			)
 			assert(sampled[64].wheel < sampled[59].wheel and sampled[94].wheel > sampled[76].wheel, "missing pressure")
 			assert(
+				sampled[63].wind < 0.01
+					and sampled[64].metal < 0.01
+					and sampled[65].wind > 0.75
+					and sampled[65].wheel > 10 * sampled[63].wheel,
+				"the lift should breathe for one beat and roar on the next"
+			)
+			assert(
 				sampled[76].wind > 3 * sampled[52].wind and sampled[52].metal > sampled[2].metal,
 				"wind and turn mix"
 			)
