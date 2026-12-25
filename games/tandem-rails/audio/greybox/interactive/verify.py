@@ -18,6 +18,10 @@ PPQ = DATA["ppq"]
 JUNCTION = DATA["junction"]
 
 
+def drops(track):
+    return [s for s in track["sections"] if s["id"] in ("Drop", "Pounce")]
+
+
 def pcm(path, frames, channels):
     with wave.open(str(ROOT / path)) as file:
         assert (file.getframerate(), file.getnchannels(), file.getsampwidth()) == (RATE, channels, 2), path
@@ -62,6 +66,8 @@ def check_score(name, track):
     cuts = set(changes[1:])
     if name in JUNCTION["fromTracks"]:
         cuts.add((JUNCTION["insertBeforeBar"] - 1) * 4 * PPQ)
+    accents = {(s["bar"] - 1) * 4 * PPQ for s in drops(track)}
+    bass = set()
     for channel, tr in enumerate(midi.tracks[1:]):
         active = {}
         tick = 0
@@ -73,10 +79,17 @@ def check_score(name, track):
             if msg.type == "note_on" and msg.velocity:
                 assert msg.note not in active, (name, tr.name, tick)
                 active[msg.note] = tick
+                if tr.name == "core" and msg.note < 60:
+                    bass.add(tick)
             elif msg.type in ("note_off", "note_on"):
                 attack = active.pop(msg.note)
                 assert attack < tick and not any(attack < cut < tick for cut in cuts), (name, attack, tick)
+                # Keep the first half of the hold available for a last beat cue.
+                assert not any(attack < hit and tick > hit - PPQ // 2 for hit in accents), (
+                    name, tr.name, "release before the final eighth", attack, tick
+                )
         assert not active, (name, tr.name)
+    assert accents <= bass, (name, "missing core bass accent at ticks", accents - bass)
 
 
 def check_audio(name, track):
@@ -97,6 +110,16 @@ def check_audio(name, track):
         edges += [resume["frame"] - 1, resume["frame"]]
     for audio in stems:
         assert np.max(np.abs(audio[edges].astype(int))) < 64, (name, edges)
+    for drop in drops(track):
+        # Check the rendered decay and attack in each selectable arrangement.
+        hit = drop["frame"]
+        before, after = round(0.15 * RATE), round(0.10 * RATE)
+        excerpt = np.zeros((before + after, 2))
+        for audio, layer in zip(stems, DATA["layers"], strict=True):
+            excerpt += audio[hit - before:hit + after] * layer["gainLR"]
+            quiet = np.mean(excerpt[:before] ** 2)
+            accent = np.mean(excerpt[before:] ** 2)
+            assert accent > 16 * quiet, (name, drop["id"], layer["id"], "expected 4x RMS on the drop")
     print(f"{name}: {track['bars']} bars, {total} frames, MIDI and stems OK")
 
 
