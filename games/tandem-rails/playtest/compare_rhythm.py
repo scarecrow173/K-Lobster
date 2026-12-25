@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path("captures/playtest/tandem-rails")
 AUDIO = {"audioScheduled", "audioDeferred", "audioMaxDeferralMs", "dropped"}
+RIDES = {"G-1X": "g1", "G-2X": "g2"}
 
 
 def read(path):
@@ -26,7 +27,11 @@ def trial_path(path, kinds=("agent",)):
 def program_context(result):
     song = result.get("song")
     context = {"song": song} if song else {}
-    if "chart" in result:
+    if result["mode"] in RIDES:
+        if result.get("chart") != "workshop-v1" or song not in ("common", RIDES[result["mode"]]):
+            raise ValueError("unknown action course or song")
+        context["chart"] = result["chart"]
+    elif "chart" in result:
         if result.get("mode") != "G-1" or song != "g1" or result["chart"] != "spool-v1":
             raise ValueError("unknown rhythm chart")
         context["chart"] = result["chart"]
@@ -59,7 +64,7 @@ def replay_data(folder, *, replay):
     result = read(folder / "result.json")
     journal = read(folder / "inputs.json")
     mode = result["mode"]
-    if mode not in ("G-1", "G-2") or journal["variant"] != mode or result["clear"] is not True:
+    if mode not in ("G-1", "G-2", *RIDES) or journal["variant"] != mode or result["clear"] is not True:
         raise ValueError(f"{folder}: expected a complete rhythm session and its input record")
     song = result.get("song")
     context = program_context(result)
@@ -80,7 +85,14 @@ def replay_data(folder, *, replay):
             or sum(counts.values()) != len(rows)):
         raise ValueError(f"{folder}: input counts disagree with the result")
     metrics = {k: v for k, v in result.items() if type(v) in (int, float, bool)}
-    if not {"score", "maxScore", "scoreRate", "elapsed", "FrontNotes", "RearNotes"} <= metrics.keys():
+    required = {"score", "maxScore", "scoreRate", "elapsed"}
+    if mode in RIDES:
+        required.update(("passed", "bumps", "launched", "cheese", "lowSaves", "underpasses", "softLandings"))
+        if not isinstance(result.get("contacts"), list) or len(result["contacts"]) != result["passed"] + result["bumps"]:
+            raise ValueError("missing action contact history")
+    else:
+        required.update(("FrontNotes", "RearNotes"))
+    if not required <= metrics.keys():
         raise ValueError(f"{folder}: incomplete game metrics")
     if "metrics" in session["observers"] and read(folder / "metrics.json") != metrics:
         raise ValueError(f"{folder}: metrics.json disagrees with result.json")
@@ -90,7 +102,7 @@ def replay_data(folder, *, replay):
     for key in ("chart", "route", "mix", "seed"):
         if key in context:
             chart += "/" + str(context[key])
-    timeline = {k: result[k] for k in ("courseLayout", "legs", "arrangement") if k in result}
+    timeline = {k: result[k] for k in ("courseLayout", "legs", "arrangement", "contacts") if k in result}
     return chart, rows, {k: v for k, v in metrics.items() if k not in AUDIO}, timeline
 
 
@@ -114,6 +126,8 @@ def verify_replay(first, second):
         if replay_timeline.get(key) != expected:
             raise ValueError(f"rhythm timeline mismatch: {key}")
     matched = "・経路・編成履歴" if timeline else ""
+    if "contacts" in timeline:
+        matched += "・通過と衝突の順序"
     return f"{mode}  入力 {len(rows)} 件・ゲーム指標 {len(metrics)} 項目{matched}が一致。音声予約は照合対象外。"
 
 

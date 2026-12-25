@@ -15,6 +15,18 @@ from play_studio_agent import OBSERVE_CODE
 ROOT = Path(__file__).parent
 ROLES = ("Front", "Rear")
 SECTION_BEATS = 32
+RIDES = {"G-1X": "g1", "G-2X": "g2"}
+RIDE_RULES = {
+    "G-1X": "Two cars: Front drives red (1), Rear blue (2). A rocker on your side launches your partner. "
+            "Jump low if they miss. Diving early while airborne can strike a spool.",
+    "G-2X": "One car: Front steers, Rear compresses the spring. Align and charge for height. "
+            "Steer through the arch if low or across to the opposite fence if high.",
+}
+RIDE_FOCUS = {
+    "Steady": "Take the low route and jump independently. Avoid starting a launch.",
+    "Link": "Use the spring with your partner to collect high cheese. Recover low if needed.",
+    "Wait": "Rest this passage. Do not start new actions.",
+}
 DRIVER = ["lune", "run", str(ROOT / "rhythmDriver.luau")]
 STYLES = {
     "novice-child": "初見。カウントを見直し、金色の記号にも挑戦したい。",
@@ -45,7 +57,17 @@ def beat_position(frame):
 
 
 def request(role, frame):
-    """Pass only rendered glyphs and HUD fields, never the generated chart or input record."""
+    """Pass only the visible playfield and HUD, never the course plan or input record."""
+    if frame["mode"] in RIDES:
+        view = {k: frame[k] for k in ("mode", "song", "beat", "elapsed", "bpm", "cheese", "bumps")}
+        view["cars"] = [{k: car[k] for k in ("x", "height", "boosted", "charging", "braced")}
+                        for car in frame["cars"]]
+        view["obstacles"] = [{k: prop[k] for k in ("kind", "distance", "side", "lane")}
+                             for prop in frame["obstacles"]]
+        return dict(role=role, event="rhythmFocus", view=view, actions=list(RIDE_FOCUS),
+                    criteria=RIDE_FOCUS, budget=2.4, replan=beat_position(frame) >= SECTION_BEATS,
+                    question="How will you approach the next eight bars? " +
+                             " ".join(f"{k}: {v}" for k, v in RIDE_FOCUS.items()))
     lane = frame["lanes"][role]
     # Empty Luau arrays can serialize as objects in Studio.
     notes = [dict(key=v["key"], gold=v["gold"], x=round(v["x"], 2)) for v in lane]
@@ -83,6 +105,8 @@ def prepare_program(args, trial):
         record = json.loads(Path(path).read_text(encoding="utf-8"))
         if isinstance(record, dict) and isinstance(record.get("context"), dict):
             original = record["context"]
+    if mode in RIDES and not song:
+        song = original.get("song", RIDES[mode])
     context = {}
     if mode == "G-2" and (not path or "steering" in original):
         context["steering"] = "dpad"
@@ -96,7 +120,7 @@ def prepare_program(args, trial):
     if options and not song:
         raise ValueError("route, seed and mix require --rhythm-song")
     if song:
-        if song not in ("common", {"G-1": "g1", "G-2": "g2"}[mode]):
+        if song not in ("common", {"G-1": "g1", "G-2": "g2", **RIDES}[mode]):
             raise ValueError("--rhythm-song must match the variant or be common")
         context["song"] = song
         if options.get("route", "continue") not in ("continue", "boss", "cupboard", "shuffle"):
@@ -107,12 +131,12 @@ def prepare_program(args, trial):
             options["seed"] = secrets.randbelow(2147483646) + 1
         if "seed" in options and (type(options["seed"]) is not int or not 1 <= options["seed"] <= 2147483646):
             raise ValueError("--rhythm-seed must be an integer in 1..2147483646")
-    plan = run_driver(DRIVER, None, initial={**context, **options, "planOnly": True})
+    plan = run_driver(DRIVER, None, initial={**context, **options, "variant": mode, "planOnly": True})
     if "error" in plan:
         raise ValueError(plan["error"])
     # Omit default fields so earlier song-only and pre-D-pad journals still match.
     if song:
-        if plan.get("chart") and (not path or "chart" in original):
+        if plan.get("chart") and (mode in RIDES or not path or "chart" in original):
             context["chart"] = plan["chart"]
         if plan["route"] != "continue":
             context["route"] = plan["route"]
@@ -142,7 +166,13 @@ class Exchange:
         if self.wait_for_pad and (not self.studio or "human" not in self.session.controllers.values()):
             raise ValueError("--wait-for-pad requires a human seat in Studio")
         self.driver = "rhythm-" + self.session.runtime
-        self.seat_rules = {role: f"{RULES} You play {role}." for role in ROLES}
+        if trial["variant"] in RIDES:
+            if self.view == "2d":
+                raise ValueError("G-1X and G-2X use the 3D track")
+            self.rules = (RIDE_RULES[trial["variant"]] + " Distances are beats ahead. Lane -1 is left, +1 is right. "
+                          "Clear obstacles and collect cheese. Your motor reacts to visible terrain. "
+                          "Do not claim to have heard audio or measured enjoyment.")
+        self.seat_rules = {role: f"{self.rules} You play {role}." for role in ROLES}
         self.clients = args.clients
         self.poll = args.poll_interval
         if args.split_decisions or args.intent_memory or args.persona_choice or os.getenv("KL_MANUAL"):
@@ -175,7 +205,8 @@ class Exchange:
         for role, controller in trial["controllers"].items():
             if controller == "agent":
                 profile = trial["players"][role]
-                trial["players"][role] = dict(reaction=profile["reaction"], style=STYLES[trial["team"][role]])
+                style = profile.get("style", "") if trial["variant"] in RIDES else STYLES[trial["team"][role]]
+                trial["players"][role] = dict(reaction=profile["reaction"], style=style)
         if self.studio:
             trial["presentation"] = self.view or "3d"
         if "recording" in trial:
@@ -194,7 +225,8 @@ class Exchange:
                 payload[key] = context[key]
         if trial["variant"] == "G-2" and trial["controllers"]["Front"] == "recorded" and "steering" not in context:
             payload["legacyChord"] = True
-        if context.get("song") == "g1" and "chart" not in context and "recorded" in trial["controllers"].values():
+        if (trial["variant"] == "G-1" and context.get("song") == "g1" and "chart" not in context
+                and "recorded" in trial["controllers"].values()):
             payload["legacyPattern"] = True
         if "presentation" in trial:
             payload["presentation"] = trial["presentation"]
