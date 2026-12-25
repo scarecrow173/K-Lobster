@@ -25,12 +25,15 @@ local function path(clock: Transport.Clock)
 	local spring = Spring.new(1, 2, 0, 0)
 	local previous: number? = nil
 	local function position(s: number)
+		-- Offsets are musical beats so the reading window never shrinks.
+		-- Both ends of every rail span and hold use the same arc map, even
+		-- behind the line while the cart is crossing a change of speed.
+		local depth = course.atBeat(beat + s) - ride.motion.distance
 		if s <= 0 then
-			return v(0, 0, -s * course.studsPerBeat)
+			return v(0, 0, -depth)
 		end
 		local z, y, _, x = course.point(beat + s)
 		local p = toLocal * v(x - x0, y - y0, z0 - z)
-		local depth = s * course.studsPerBeat
 		-- Flatten vertical curvature only in the playable window. At a sharp
 		-- crest the real track can turn down faster than the line of sight.
 		-- Restore the silhouettes of the hills beyond the last readable cue.
@@ -42,7 +45,7 @@ local function path(clock: Transport.Clock)
 		local plunge = math.min(y - y0, 0) * 0.24 * smooth((s - horizon) / 7)
 		local rise = p.Y * relief + plunge
 		local limit = 0.30 * depth
-		local fall = pitch * (depth - 11 * (1 - math.exp(-2 * s)))
+		local fall = pitch * (depth - 11 * (1 - math.exp(-depth / 11)))
 		return v(p.X * bend, rise / (1 + math.abs(rise) / limit) - fall, -depth + (depth + p.Z) * bend * 0.85)
 	end
 	local function update(seconds: number, line: CFrame, still: boolean?, burstAt: number?)
@@ -65,7 +68,7 @@ local function path(clock: Transport.Clock)
 	end
 	local function at(s: number): CFrame
 		if s <= 0 then
-			return anchor * cf(0, 0, -s * course.studsPerBeat)
+			return anchor * cf(position(s))
 		end
 		local p = position(s)
 		local tangent = position(s + 0.025) - position(s - 0.025)

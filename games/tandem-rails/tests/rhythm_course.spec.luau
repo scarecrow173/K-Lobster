@@ -9,6 +9,18 @@ local function near(a: number, b: number)
 	assert(math.abs(a - b) < 1e-7, tostring(a) .. " vs " .. tostring(b))
 end
 
+local function segment(course: Course.Course, beat: number)
+	local z, y, pitch, x, yaw = course.point(beat)
+	local nextZ, nextY, nextPitch, nextX, nextYaw = course.point(beat + 1 / 16)
+	local length = course.atBeat(beat + 1 / 16) - course.atBeat(beat)
+	near(math.sqrt((nextZ - z) ^ 2 + (nextY - y) ^ 2 + (nextX - x) ^ 2), length)
+	assert(length > 0 and nextZ > z, "track reversed")
+	-- Bound curvature per 22 studs, including the double-speed dive.
+	assert(math.abs(nextPitch - pitch) < math.rad(11) * length / course.studsPerBeat, "pitch changed too abruptly")
+	assert(math.abs(nextYaw - yaw) < math.rad(9) * length / course.studsPerBeat, "heading changed too abruptly")
+	return y, pitch, yaw
+end
+
 return function(test: (string, () -> ()) -> ())
 	for _, song in { "g1", "g2", "common" } do
 		test(song .. " measures the climb and descent along the rail, in either direction", function()
@@ -17,7 +29,8 @@ return function(test: (string, () -> ()) -> ())
 			local d = course.studsPerBeat
 			near(course.speed(0), d * 150 / 60)
 			near(course.speed(12.8), d * 125 / 60)
-			near(course.speed(28.16), d * 187.5 / 60)
+			near(course.speed(28.16), 0.3 * d * 187.5 / 60)
+			near(course.speed(28.48), 2 * d * 187.5 / 60)
 			near(course.speed(38.4), d * 150 / 60)
 			local _, peak, tangent = course.point(64)
 			near(tangent, 0)
@@ -26,14 +39,9 @@ return function(test: (string, () -> ()) -> ())
 			near(flat, 0)
 			for i = clock.beats * 16, -8 * 16, -1 do
 				local beat = i / 16
-				local z, y, pitch, x, yaw = course.point(beat)
-				local nextZ, nextY, nextPitch, nextX, nextYaw = course.point(beat + 1 / 16)
-				near(math.sqrt((nextZ - z) ^ 2 + (nextY - y) ^ 2 + (nextX - x) ^ 2), d / 16)
-				near(course.distance(clock.time(beat)), d * beat)
-				assert(y <= peak and y >= valley and nextZ > z, "route overshot a turning point or reversed")
-				-- The steepest roll-over is 42 degrees in six beats with cubic easing.
-				assert(math.abs(nextPitch - pitch) < math.rad(11 / 16), "pitch changed too abruptly")
-				assert(math.abs(nextYaw - yaw) < math.rad(9 / 16), "heading changed too abruptly")
+				local y = segment(course, beat)
+				near(course.distance(clock.time(beat)), course.atBeat(beat))
+				assert(y <= peak and y >= valley, "route overshot a turning point")
 			end
 		end)
 	end
@@ -70,7 +78,7 @@ return function(test: (string, () -> ()) -> ())
 			local z, y, pitch, x, yaw = c.point(b)
 			for _, step in { -h, h } do
 				local z1, y1, _, x1 = c.point(b + step)
-				local d = step * c.studsPerBeat
+				local d = c.atBeat(b + step) - c.atBeat(b)
 				assert(math.abs((y1 - y) / d - math.sin(pitch)) < 0.00002, "grade discontinuity")
 				assert(math.abs((x1 - x) / d - math.cos(pitch) * math.sin(yaw)) < 0.00002, "turn discontinuity")
 				assert(math.abs((z1 - z) / d - math.cos(pitch) * math.cos(yaw)) < 0.00002, "track reversed")
@@ -88,15 +96,7 @@ return function(test: (string, () -> ()) -> ())
 			assert(id == expected, "missing scene warning")
 			for i = 0, clock.beats * 16 do
 				local beat = i / 16
-				local z, y, p, x, a = path.point(beat)
-				local nextZ, nextY, nextPitch, nextX, nextYaw = path.point(beat + 1 / 16)
-				near(math.sqrt((nextZ - z) ^ 2 + (nextY - y) ^ 2 + (nextX - x) ^ 2), path.studsPerBeat / 16)
-				assert(
-					nextZ > z
-						and math.abs(nextPitch - p) < math.rad(11 / 16)
-						and math.abs(nextYaw - a) < math.rad(9 / 16),
-					"sudden rotation"
-				)
+				local _, p, a = segment(path, beat)
 				if beat <= 128 or beat >= 256 then
 					local _, _, expectedP, _, expectedA = base.point(if beat <= 128 then beat else beat - 128)
 					near(p, expectedP)

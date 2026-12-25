@@ -2,7 +2,7 @@
 -- One unit tangent per sample. Each phrase describes the direction of travel,
 -- never a second clock. Knots are (eighths of the section, grade°, heading°).
 local Transport = require("./RhythmTransport")
-local studsPerBeat = 22
+local Travel = require("./RhythmTravel")
 local resolution = 16
 local phrases: { [string]: { { number } } } = {
 	Dispatch = { { 0, 0, 0 }, { 1, 0, 0 }, { 2, 7, 7 }, { 4, 0, 42 }, { 6, -7, 8 }, { 8, 0, -28 } },
@@ -32,13 +32,14 @@ local function smooth(x: number)
 	return u * u * (3 - 2 * u)
 end
 
--- Equal arc intervals give a direct inverse lookup. Cubic Bézier between
--- samples with handles at one third of each end tangent (Hermite form).
+-- Cubic Bézier between samples, expressed in Hermite form.
 local function curve(a: number, b: number, da: number, db: number, u: number): number
 	return a + (b - a) * u * u * (3 - 2 * u) + u * (1 - u) * ((1 - u) * da - u * db)
 end
 
 local function new(clock: Transport.Clock)
+	local travel = Travel(clock)
+	local studsPerBeat = travel.studsPerBeat
 	local sections = if clock.track then clock.track.sections else {}
 	local handedness = if clock.track and clock.track.layout.mirror then -1 else 1
 	local shapes = {}
@@ -61,14 +62,21 @@ local function new(clock: Transport.Clock)
 			"discontinuous course tangent: " .. section.id
 		)
 	end
-	local function tangent(beat: number): (number, number)
-		for i, section in sections do
-			local stop = if sections[i + 1] then sections[i + 1].beat else clock.beats
-			if beat < section.beat or beat >= stop then
+	-- Phrase boundaries stay on their musical beats. Interpolate the grade
+	-- by arc length so slowing down actually rounds the lip of the hill.
+	local boundaries = {}
+	for i, section in sections do
+		boundaries[i] = travel.at(section.beat)
+	end
+	boundaries[#sections + 1] = travel.at(clock.beats)
+	local function tangent(distance: number): (number, number)
+		for i = 1, #sections do
+			local start, stop = boundaries[i], boundaries[i + 1]
+			if distance < start or distance >= stop then
 				continue
 			end
 			local knots = shapes[i]
-			local at = (beat - section.beat) * 8 / (stop - section.beat)
+			local at = (distance - start) * 8 / (stop - start)
 			for j = 2, #knots do
 				local a, b = knots[j - 1], knots[j]
 				if at <= b[1] then
@@ -79,16 +87,20 @@ local function new(clock: Transport.Clock)
 		end
 		return 0, 0
 	end
-	-- Integrate equal arc steps once. Heading to the right is positive.
-	local steps, step = clock.beats * resolution, studsPerBeat / resolution
+	-- Store the actual distance at each musical sample. A shared unit
+	-- tangent must be scaled by the length of the span being traversed.
+	local steps = clock.beats * resolution
+	local stations = { [0] = 0 }
 	local forward, height, lateral = { [0] = 0 }, { [0] = 0 }, { [0] = 0 }
 	local pitch, yaw = { [0] = 0 }, { [0] = 0 }
-	local dz, dy, dx = { [0] = step }, { [0] = 0 }, { [0] = 0 }
+	local dz, dy, dx = { [0] = 1 }, { [0] = 0 }, { [0] = 0 }
 	for i = 1, steps do
-		pitch[i], yaw[i] = tangent(i / resolution)
+		stations[i] = travel.at(i / resolution)
+		local step = stations[i] - stations[i - 1]
+		pitch[i], yaw[i] = tangent(stations[i])
 		local grade, heading = (pitch[i - 1] + pitch[i]) / 2, (yaw[i - 1] + yaw[i]) / 2
-		local direction = step * math.cos(pitch[i])
-		dz[i], dy[i], dx[i] = direction * math.cos(yaw[i]), step * math.sin(pitch[i]), direction * math.sin(yaw[i])
+		local direction = math.cos(pitch[i])
+		dz[i], dy[i], dx[i] = direction * math.cos(yaw[i]), math.sin(pitch[i]), direction * math.sin(yaw[i])
 		local horizontal = step * math.cos(grade)
 		forward[i] = forward[i - 1] + horizontal * math.cos(heading)
 		height[i] = height[i - 1] + step * math.sin(grade)
@@ -103,11 +115,12 @@ local function new(clock: Transport.Clock)
 		end
 		local at = beat * resolution
 		local i = math.floor(at)
-		local u = at - i
-		return curve(forward[i], forward[i + 1], dz[i], dz[i + 1], u),
-			curve(height[i], height[i + 1], dy[i], dy[i + 1], u),
+		local length = stations[i + 1] - stations[i]
+		local u = (travel.at(beat) - stations[i]) / length
+		return curve(forward[i], forward[i + 1], dz[i] * length, dz[i + 1] * length, u),
+			curve(height[i], height[i + 1], dy[i] * length, dy[i + 1] * length, u),
 			pitch[i] + u * (pitch[i + 1] - pitch[i]),
-			curve(lateral[i], lateral[i + 1], dx[i], dx[i + 1], u),
+			curve(lateral[i], lateral[i + 1], dx[i] * length, dx[i + 1] * length, u),
 			yaw[i] + u * (yaw[i + 1] - yaw[i])
 	end
 	-- Signed change of heading over a three-beat wheelbase. Use the same
@@ -134,11 +147,14 @@ local function new(clock: Transport.Clock)
 	end
 	return {
 		studsPerBeat = studsPerBeat,
-		distance = function(t: number)
-			return clock.at(t) * studsPerBeat
+		drops = travel.drops,
+		atBeat = travel.at,
+		distance = function(t: number): number
+			return (travel.at(clock.at(t)))
 		end,
 		speed = function(t: number)
-			return studsPerBeat / clock.section(t).period
+			local _, multiplier = travel.at(clock.at(t))
+			return multiplier * studsPerBeat / clock.section(t).period
 		end,
 		point = point,
 		turn = turn,
