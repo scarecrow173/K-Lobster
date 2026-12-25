@@ -1,28 +1,32 @@
 # Thumper　衝突に備える操作と、ボスに反撃する条件
 
-『Thumper』では、銀色の甲虫が自動で走る。プレイヤーはレールの奥を見て、次の標的を叩くか、身を固めて曲がるか、跳ぶかを決める。ボスの前では、同じ操作を一続きで成功させると反撃できる。開発元 Drool が「リズム・バイオレンス」と呼ぶ体験には、迫る物に身構える時間と、ぶつかった瞬間の重さがある。[公式の作品紹介](https://store.steampowered.com/app/356400/Thumper/)・[開発者への取材](https://www.gamedeveloper.com/audio/road-to-the-igf-drool-s-i-thumper-i-)
+『Thumper』では、銀色の甲虫が自動で走る。プレイヤーはレールの奥を見て、次の標的を叩くか、身を固めて曲がるか、跳ぶかを決める。レールが分かれると、跳ぶ前に隣のレーンの着地点まで探す。ボスの前では、同じ操作を一続きで成功させると反撃できる。開発元 Drool が「リズム・バイオレンス」と呼ぶ体験には、迫る物に身構える時間と、ぶつかった瞬間の重さがある。[公式の作品紹介](https://store.steampowered.com/app/356400/Thumper/)・[開発者への取材](https://www.gamedeveloper.com/audio/road-to-the-igf-drool-s-i-thumper-i-)
 
 カーブで方向とボタンを一緒に使うのは、その一例だ。Marc Flury によると、試作では方向を入れるだけで曲がれた。そこにボタンの長押しを加えたのは、体を傾ける感覚と、衝撃に備えて踏ん張る感覚の両方が欲しかったからだ。[旋回操作を変えた理由](https://www.gamedeveloper.com/design/how-i-thumper-i-got-its-turns-on-track)
 
-## 観察した3レベルと記録の範囲
+## 観察した5レベルと記録の範囲
 
-通常モードの Level 1、2、3 を選んだ。表の「1-7」などは各レベル内の区間番号で、Ω が最終ボスを表す。chaffXgrenade の公開記録を、YouTube の無音プレビュー画像で冒頭から順に追った。時刻は各動画の先頭から数えた目安で、画像と画像の間で場面が切り替わった正確な瞬間は分からない。
+通常モードで、基本操作から急降下までを学ぶ Level 1～3、レーン変更を覚える Level 4、空中で隣のレーンへ移って盾を開く Level 7 を選んだ。表の「1-7」などは各レベル内の区間番号で、Ω が最終ボスを表す。chaffXgrenade の公開記録を、YouTube の無音プレビュー画像で冒頭から順に追った。時刻は各動画の先頭から数えた目安で、画像と画像の間で場面が切り替わった正確な瞬間は分からない。
 
 | 主記録と観察範囲 | 画像の間隔と枚数 | 開始の確認 | 終了の確認 |
 | --- | --- | --- | --- |
 | [Level 1](https://www.youtube.com/watch?v=O-rSgJDb1zE) 00:00～10:30 | 5秒ごとに127枚 | 00:20 タイトルメニュー、00:25 レベル選択、00:30 に 1-1 | [10:10](https://www.youtube.com/watch?v=O-rSgJDb1zE&t=610s) から暗転し、10:20 に合計、10:25 に15区間の評価 |
 | [Level 2](https://www.youtube.com/watch?v=yq8fsOfzvws) 00:00～16:40 | 10秒ごとに101枚 | 黒画面から00:10 に走行、00:20 に上入力の指示、00:30 に 2-2 | [16:20](https://www.youtube.com/watch?v=yq8fsOfzvws&t=980s) に奥で破片が散り、16:30 に合計、16:40 に22区間の評価 |
 | [Level 3](https://www.youtube.com/watch?v=rKa3XezyIbQ) 00:00～18:20 | 10秒ごとに111枚 | 黒画面から00:10 に三角の門、00:20 に最初の敵 | [18:00](https://www.youtube.com/watch?v=rKa3XezyIbQ&t=1080s) に敵が消え、18:10 に合計、18:20 に26区間の評価 |
+| [Level 4](https://www.youtube.com/watch?v=Ucmsem2zFRo) 00:00～25:00 | 10秒ごとに151枚 | 黒画面から00:10 に黄色いレール、00:50 に三角形の敵 | [24:50](https://www.youtube.com/watch?v=Ucmsem2zFRo&t=1490s) に頭部が消え、25:00 に LEVEL 4 と合計。30区間の評価は別記録で確認 |
+| [Level 7](https://www.youtube.com/watch?v=e2kdNYGIt5M) 00:00～19:00 | 10秒ごとに115枚 | 黒画面から00:10 に赤いレールと甲虫、00:50 に 7-2 | [18:40](https://www.youtube.com/watch?v=e2kdNYGIt5M&t=1120s) に暗転し、18:50 と19:00 に合計と19区間の評価 |
 
-画像は各160×90ピクセルで、計339枚。3本とも最後の採用画像から動画末尾まで約2秒ある。区間数は[プレイヤーの攻略表](https://steamcommunity.com/sharedfiles/filedetails/?id=1255221235)とも照合した。投稿者が説明欄に記した評価は順に S、S、A。画像間の入力、短い失敗、編集の有無、判定の許容時間は確定できない。実機での操作と聴取は行っていない。
+画像は各160×90ピクセルで、計605枚。最後の採用画像から動画末尾まで、Level 1～3 は各約2秒、4 は約7秒、7 は約4秒ある。区間数は[プレイヤーの攻略表](https://steamcommunity.com/sharedfiles/filedetails/?id=1255221235)とも照合した。投稿者が説明欄に記した評価は表の順に S、S、A、A、A。画像間の入力、短い失敗、編集の有無、判定の許容時間は確定できない。実機での操作と聴取は行っていない。
 
-別のプレイヤー Anxious Mars の分割記録も、各動画の00:00から表の時刻まで順に確認した。計701枚。Level 2 の後編は投稿者がやり直したと記している。分割点の前後を連続した一度のプレイとは扱わず、区間番号と場面の照合に使った。
+別のプレイヤー Anxious Mars の分割記録も、各動画の00:00から表の時刻まで順に確認した。計1,270枚。Level 2 の後編は投稿者がやり直したと記している。分割点の前後を連続した一度のプレイとは扱わず、区間番号と場面の照合に使った。
 
 | レベル | 前編 | 中編 | 後編 |
 | --- | --- | --- | --- |
 | 1 | [1-1～1-7](https://www.youtube.com/watch?v=6UCiH7lJb2k) 03:24、2秒ごと103枚 | — | [1-8～集計](https://www.youtube.com/watch?v=moxCByUdRwk) 06:40、5秒ごと81枚 |
 | 2 | [2-1から](https://www.youtube.com/watch?v=bCe4kkiRGrI) 05:15、5秒ごと64枚 | — | [2-9～集計](https://www.youtube.com/watch?v=yiVsl1NQdFI) 12:05、5秒ごと146枚 |
 | 3 | [3-1～3-7](https://www.youtube.com/watch?v=alz0pLsOWus) 04:16、2秒ごと129枚 | [3-8から](https://www.youtube.com/watch?v=1iC7uniH5ys) 07:05、5秒ごと86枚 | [3-19～集計](https://www.youtube.com/watch?v=QZwvxdLF-l0) 07:35、5秒ごと92枚 |
+| 4 | [4-1から](https://www.youtube.com/watch?v=3AfVjvIzD6s) 05:30、5秒ごと67枚 | [4-10から](https://www.youtube.com/watch?v=bVNbD7WfObo) 05:45、5秒ごと70枚と [4-16から](https://www.youtube.com/watch?v=zrq8bfOYyhc) 06:20、5秒ごと77枚 | [4-21～集計](https://www.youtube.com/watch?v=bV6EtACbAAw) 09:50、5秒ごと119枚 |
+| 7 | [7-1から](https://www.youtube.com/watch?v=JFnDD2IbuCk) 07:55、5秒ごと96枚 | — | [7-8～集計](https://www.youtube.com/watch?v=KA78hhmSM-4) 11:35、5秒ごと140枚 |
 
 ## レベルごとの進行
 
@@ -46,7 +50,7 @@
 | --- | --- | --- |
 | [00:10～01:30](https://www.youtube.com/watch?v=yq8fsOfzvws&t=10s) | 上方向に HOLD の図が出る。2-2 に入ると、甲虫が羽を広げ、周囲に青い光が散る。 | 上を入れて床を叩くと離陸する。空中ではボタンの長押しで飛距離を延ばす。上を押し続ける必要はない。 |
 | [01:40～05:10](https://www.youtube.com/watch?v=yq8fsOfzvws&t=100s) | 02:40 に 2-6、04:20 に 2-9。レールが壁沿いに曲がる場面と、羽を開いたまま直線を抜ける場面が入れ替わる。 | 赤い棘を越えるための跳躍と、青い輪に触れて得点を伸ばすための跳躍を区別する。通常の旋回で飛行は終わるが、Perfect Turn なら飛び続けられる場合がある。 |
-| [05:20～07:10](https://www.youtube.com/watch?v=yq8fsOfzvws&t=320s) | 暗い直線の脇から枝のようなものが伸びる。05:50 以降に光る壁やカーブが戻り、07:10 に集計が出る。 | [別記録の 2-11](https://www.youtube.com/watch?v=yiVsl1NQdFI&t=65s) でも01:05～01:25 は正面が開け、01:30 に強い発光が戻る。障害が少ない間も、触手を衝撃波で倒せば加点になる。 |
+| [05:20～07:10](https://www.youtube.com/watch?v=yq8fsOfzvws&t=320s) | 暗い直線の脇から枝のようなものが伸びる。05:50 以降に光る壁やカーブが戻り、07:10 に集計が出る。 | [別記録の 2-11](https://www.youtube.com/watch?v=yiVsl1NQdFI&t=65s) でも01:05～01:25 は正面が開け、01:30 に強い発光が戻る。[攻略者によると](https://steamcommunity.com/sharedfiles/filedetails/?id=1255221235)、この休止区間には衝撃波で倒せない触手もある。 |
 | [07:20～08:40](https://www.youtube.com/watch?v=yq8fsOfzvws&t=440s) | 画面奥に小さな黒い物体が現れ、背景が緑がかる。羽を広げた甲虫の前が繰り返し発光し、08:40 頃に青い光が広がる。 | 2-13 の中ボス戦。跳躍や旋回を挟んでも、緑の標的を最後までつなぐ。 |
 | [08:50～14:40](https://www.youtube.com/watch?v=yq8fsOfzvws&t=530s) | 細い通路、左右に折れる壁、正面の門が戻る。11:10～11:50 頃は暗い直線が増え、12:00 以降は再び画面の両側を光が横切る。 | 道幅が狭く見える場所では、着地点の先がどちらに曲がるかも読む。[別記録の 2-18](https://www.youtube.com/watch?v=yiVsl1NQdFI&t=400s) でも、直線を挟み07:05 に壁際へ寄る。 |
 | [14:50～16:40](https://www.youtube.com/watch?v=yq8fsOfzvws&t=890s) | 正面が暗くなり、大きな頭部が現れる。15:30 頃に両側に青い粒が浮かび、15:50 に緑の線、16:20 に破片、続いて集計が出る。 | 最後までボスへの攻撃と自分の生存を同時に管理する。途中で殻を失っても、回復できれば戦いを続けられる。 |
@@ -68,11 +72,35 @@
 
 3-12 で反撃が円に遮られ続けたプレイヤーは、下矢印を「速く降りる」指示と受け取り、次の標的でまた跳んでいた。[Marc Flury の回答](https://steamcommunity.com/app/356400/discussions/0/348292787750472588/) によれば、急降下が必須になるのは盾がある時だ。この例では、プレイヤーは下を押すところまでは分かっていても、着地点の標的と奥の盾の関係には気づいていなかった。
 
+### Level 4　同じ左右入力で、移るか踏ん張るか
+
+| 時刻 | 観察した変化 | プレイヤーの判断 |
+| --- | --- | --- |
+| [00:10～01:40](https://www.youtube.com/watch?v=Ucmsem2zFRo&t=10s) | 黄色い線の外側に別のレールが並ぶ。00:50 に三角形の敵、01:20 に白い閃光が見える。 | 4-2 では次の標的があるレーンを探す。地上で左右だけを入れると隣へ移り、ボタンを押しながら傾けると今のレーンで曲がる。[操作の違い](https://steamcommunity.com/sharedfiles/filedetails/?id=783515106) |
+| [01:50～06:50](https://www.youtube.com/watch?v=Ucmsem2zFRo&t=110s) | 4-4 から壁と横棒が続く。05:30 頃に暗い直線に出て、06:00 にカーブが戻る。 | 走っているレーンが途切れる時は、先に隣へ移るか、終端の壁に向けて踏ん張るかを選ぶ。[公式の操作説明](https://thumpergame.com/manual/) |
+| [07:00～08:00](https://www.youtube.com/watch?v=Ucmsem2zFRo&t=420s) | ひし形の敵の背後で白い胴体がうねる。07:20 は右、07:50 は左に緑の線が伸びる。 | 4-11 で蛇が降りるレーンを見て、横に避けるか飛び越える。蛇は触手と違って急降下で倒せない。[攻略者の説明](https://steamcommunity.com/sharedfiles/filedetails/?id=1255221235) |
+| [08:10～23:10](https://www.youtube.com/watch?v=Ucmsem2zFRo&t=490s) | 09:10 と13:20 に右へ分岐。17:30 に3本が並び、18:20 頃に暗い直線に戻る。21:40 に 4-28、23:10 に再び3本。 | 隣に標的がある時は、横棒を抜けるために押していたボタンをいつ離すかも決める。 |
+| [23:20～25:00](https://www.youtube.com/watch?v=Ucmsem2zFRo&t=1400s) | 直線の先に頭部が現れ、24:00 に左へレールが広がる。24:50 に破片が散り、合計が出る。 | 4-Ω では攻撃用の標的をつなぐ間もレーンを選ぶ。[Messofanego の別記録](https://www.youtube.com/watch?v=TzUFXiZEtzY&t=134s) では2秒刻みで、02:14 に閃光、02:32 に30区間の評価、02:36 に LEVEL 5 の選択画面を確認した。 |
+
+**分岐が見える時間。** [cdrucqs の 4-2](https://www.youtube.com/watch?v=S-IuS3u1rHw&t=2s) を1秒刻みで見ると、00:12 に左、00:20 に右へレールが増え、00:29～00:31 には左右が続けて開く。[Paulo V. O. Moreira の 4-11](https://www.youtube.com/watch?v=X82Z3jpGZZs&t=3s) でも、00:35～00:39 の間に白い胴体の下で左右のレールが入れ替わる。10秒刻みでは、この間の進路選択が丸ごと抜けうる。後者は1秒刻みで01:06 の S 評価までを採用し、以後の挿絵を除いた。
+
+### Level 7　隣のレーンの標的へ飛び降りる
+
+| 時刻 | 観察した変化 | プレイヤーの判断 |
+| --- | --- | --- |
+| [00:10～03:00](https://www.youtube.com/watch?v=e2kdNYGIt5M&t=10s) | 赤いレール上で甲虫が羽を開く。00:50 に 7-2、01:10 に青い粒、03:00 に狭い通路と集計。 | 飛ぶ前に次のカーブも読む。[別記録](https://www.youtube.com/watch?v=JFnDD2IbuCk&t=140s) では02:20 と暗転後の02:55 に同じ 7-4 が出る。やり直した原因は画像からは分からない。 |
+| [03:10～06:10](https://www.youtube.com/watch?v=e2kdNYGIt5M&t=190s) | 肋骨のような壁が左右を囲む。04:20 に赤い発光、05:40 に正面の門、06:10 に集計が見える。 | 壁が視界を狭める間は、手前の標的を叩く時に、次の曲がり角の向きも見ておきたい。 |
+| [06:20～08:00](https://www.youtube.com/watch?v=e2kdNYGIt5M&t=380s) | 7-7 の敵の前で06:40 と07:00 に画面が赤くなる。07:10 に暗い直線、07:50 に門、08:00 に集計。 | 被弾と撃破を色だけでは区別しにくい。[schredy の 7-7](https://www.youtube.com/watch?v=hM5M9zCEbKM&t=46s) を1秒刻みで追うと、00:46 に閃光、00:48 に破片、00:55 に集計、00:58 に 7-8 と進む。 |
+| [08:10～17:00](https://www.youtube.com/watch?v=e2kdNYGIt5M&t=490s) | 08:50 に羽が開き、09:40 に背景が青から橙に変わる。13:40 に枝の伸びる直線、14:50 に 7-17、15:30 に白い標的と横棒が見える。 | 先に輪があれば上を入れて跳び、横棒なら地上で身を固める。どちらも標的を叩いた後はボタンを押し続ける。 |
+| [17:10～19:00](https://www.youtube.com/watch?v=e2kdNYGIt5M&t=1030s) | 直線の奥から頭部が迫る。18:30 に火花が散り、18:40 から結果に移る。 | 7-Ω では、手前の離陸地点と隣のレーンの着地点を対で探す。[Marc CSP の 7-Ω](https://www.youtube.com/watch?v=s8GZHers-Aw&t=46s) では1秒刻みで、00:48 と01:03 に開いた羽と右側の緑のレール、01:08 に閃光、01:10 に崩れる頭部が見える。 |
+
+**青い輪が一つでも、盾は三つ開けられる。** [開発者 Marc Flury の回答と質問者の報告](https://steamcommunity.com/app/356400/discussions/0/1621724915788557085/) によると、標的から跳び、ボタンを押したまま空中で隣へ移り、次の標的に急降下する。これを3回行えば攻撃が通る。地上では横移動を妨げていた長押しが、空中では飛距離を保つ。質問者は青い輪を通らなければ盾を割れないと思い込み、跳べる場所を一つしか数えていなかった。別のプレイヤーから離陸と着地に使える標的があればよいと聞き、撃破できたと報告した。
+
 ## 失敗と復帰、得点を伸ばす選択
 
 | 失敗の種類 | 走行と再挑戦 | 確かめた根拠 |
 | --- | --- | --- |
-| ボスへの攻撃手順を外す | 緑の標的が青に変わると、その周回の攻撃機会を失う。走行は続き、同じ手順が戻る。盾を残した時もやり直す。 | [攻略の操作解説](https://steamcommunity.com/sharedfiles/filedetails/?id=1255221235) と [3-12 の別記録](https://www.youtube.com/watch?v=duHeIWpyy8k&t=20s)。2秒刻みで追うと、00:20 台から同じ敵の前でカーブが繰り返され、02:56 にやっと敵が消える。どの入力を外したかは不明。 |
+| ボスへの攻撃手順を外す | 緑の標的が青に変わると、その周回の攻撃機会を失う。走り続ければ同じ手順が戻る。盾を残した時もやり直す。[Level 5 以降の監視装置](https://thumpergame.com/manual/) がある場所では、標的を外すとレーザーで攻撃される。 | [攻略の操作解説](https://steamcommunity.com/sharedfiles/filedetails/?id=1255221235) と [3-12 の別記録](https://www.youtube.com/watch?v=duHeIWpyy8k&t=20s)。2秒刻みで追うと、00:20 台から同じ敵の前でカーブが繰り返され、02:56 にやっと敵が消える。どの入力を外したかは不明。 |
 | 一度被弾する | 殻を失う。通常モードではボーナス標的を叩けば殻が戻る。チェックポイントにもこの標的がある。 | [公式の回復条件](https://thumpergame.com/manual/) と [2-Ω の被弾例](https://www.youtube.com/watch?v=c2453B_EOy0&t=50s)。回復した正確な瞬間は未確認。 |
 | 殻を失ったまま再度被弾する | 甲虫が壊れ、区間をやり直す。 | [CGMagazine のレビュー](https://www.cgmagonline.com/review/game/thumper-ps4-review/) と [Level 3 中編](https://www.youtube.com/watch?v=1iC7uniH5ys&t=320s)。05:25～05:40 に走行、05:45 に黒地の 3-17、05:50 に走行再開。投稿者は死亡1回と記す。直前の被弾2回は画像だけでは数えられない。 |
 
@@ -82,9 +110,11 @@
 
 ## 画面と音から何が分かるか
 
-**視線の移動。** 直線では甲虫が下中央、これから踏む標的がその上、敵がレールの消失点付近に並ぶ。カーブでは同じレールの先端が左右に外れる。区間の点数は左上に短く出るので、次の標的は点数の集計中にも近づく。[Level 1 の06:25～06:40](https://www.youtube.com/watch?v=O-rSgJDb1zE&t=385s) では白い閃光、内訳、次の壁が順に見える。[PC Gamer の評者](https://www.pcgamer.com/thumper-review/) は、狭い通路で先が見えず覚え直したこと、衝突後の明滅と一瞬の減速で次の判断も乱れたことを報告している。
+**視線の移動。** 1本の直線では甲虫が下中央、これから踏む標的がその上、敵がレールの消失点付近に並ぶ。カーブではレールの先端が左右に外れ、分岐では次に踏む標的が別のレーンに現れる。区間の点数は左上に短く出るので、次の標的は点数の集計中にも近づく。[Level 1 の06:25～06:40](https://www.youtube.com/watch?v=O-rSgJDb1zE&t=385s) では白い閃光、内訳、次の壁が順に見える。[PC Gamer の評者](https://www.pcgamer.com/thumper-review/) は、狭い通路で先が見えず覚え直したこと、衝突後の明滅と一瞬の減速で次の判断も乱れたことを報告している。
 
 **音から動作へ。** [攻略者による聴き分け](https://steamcommunity.com/sharedfiles/filedetails/?id=1255221235) では、Level 2 の通常のカーブで、曲がる数拍前に手拍子に似た音がする。曲がる瞬間は金属の打音に変わり、Perfect Turn では短い高音が加わる。[Gaming Age の評者](https://gaming-age.com/2016/10/thumper-review-pc-ps4/) も障害の到来を音で予測できたという。音で時機を予想し、左右や高さを画面で確かめる、と役割を分けて読める。
+
+[同じ攻略者](https://steamcommunity.com/sharedfiles/filedetails/?id=1255221235) は、Level 4 を4拍子、Level 7 を7拍子とし、後者には床を叩いた直後に短い間隔で二度曲がる難所があると記す。[Level 7 の主記録の投稿者](https://www.youtube.com/watch?v=e2kdNYGIt5M) も、初めはリズムをつかめず嫌っていたが、今は好きだと説明している。拍子や打音の間隔は無音画像からは判定していない。
 
 **動作から音へ。** Brian Gibson は、壁で金属をこする音、床を叩く音、羽音を、画面上の物体が発する音としても、打楽器や持続音としても使ったと説明する。[制作者への取材](https://www.gamedeveloper.com/audio/why-i-thumper-i-s-twist-on-rhythm-games-is-so-well-suited-for-vr) に加え、[Gaming Age](https://gaming-age.com/2016/10/thumper-review-pc-ps4/) は攻撃が通るまでボス戦の音楽も反復すると記す。プレイヤーは一打ごとの音を加え、次の部分へ進む時点にも影響する。
 
