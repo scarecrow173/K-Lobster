@@ -43,7 +43,9 @@ function Effects.bank(track: any, mode: string)
 			add("cat", 1, 0.31)
 		end
 	end
-	add("joint", 2, 0.29)
+	-- Two reservations can overlap on the lift. Keep a third voice for
+	-- the beat during which a late frame still reports the previous sound.
+	add("joint", 3, 0.29)
 	for name, level in { wind = rushWind, wheel = 0.13, flange = 0.04 } do
 		add(name, 1, level)
 		bank[name].continuous = true
@@ -101,8 +103,7 @@ function Effects.new(
 		-- Schedule from the mixer clock, independent of display calibration.
 		-- Each lift joint belongs to exactly one beat. Never defer it to a
 		-- different sleeper if a slow frame misses the scheduling window.
-		-- Include the 386 ms pickup of the longest cue while leaving a
-		-- pair of voices enough time to alternate on the 480 ms lift.
+		-- Include the 386 ms pickup of the longest cue.
 		while beat < clock.beats and clock.time(beat) <= t + 0.65 do
 			local target = clock.time(beat)
 			local section = clock.section(target)

@@ -219,6 +219,7 @@ return function(test: (string, () -> ()) -> ())
 			local clock = transport(song)
 			local bank = Effects.bank(clock.track, if song == "g1" then "G-1" else "G-2")
 			local gains, rates, sampled = {}, {}, {}
+			local jointEnds = {}
 			local count, now = 0, -R.countIn
 			local audio = {
 				mix = function(key: string, gain: number, rate: number)
@@ -234,6 +235,11 @@ return function(test: (string, () -> ()) -> ())
 				local clip = bank[key]
 				local start = R.plan(now, at, clip.impact, clip.rate, grid)
 				assert(start and math.abs(at - start - 0.035) < 1e-7, "joint impact is off the wooden tie")
+				-- A delayed Studio frame can leave IsPlaying true after the
+				-- mixer has finished the sound. Allow one lift beat to catch up.
+				local previous = jointEnds[count + 1 - clip.voices]
+				assert(not previous or now >= previous + clock.section(at).period, "lift joint pool exhausted")
+				table.insert(jointEnds, start + clip.duration / clip.rate)
 				count += 1
 			end)
 			for i = -32, clock.beats * 4 do
