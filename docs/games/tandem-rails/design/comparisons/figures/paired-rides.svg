@@ -1,0 +1,213 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="1086" viewBox="0 0 1200 1086" role="img" aria-labelledby="title desc" font-family="Yu Gothic, Meiryo, Noto Sans CJK JP, sans-serif" font-weight="bold" stroke-linejoin="round" stroke-linecap="round">
+  <title id="title">二人の位置、音を渡す時間、次の舞台を変える三つの遊び</title>
+  <desc id="desc">1、二台で帆を広げて風を受け、狭い窓を一緒に抜ける。2、二人が集めた電球を風車でつなぎ、天井に星を灯す。3、同じ窓なら一羽の大きな鳥、別の窓なら二羽になって絵本を飛ぶ。</desc>
+  <defs>
+    <clipPath id="crop"><rect width="552" height="234" rx="15"/></clipPath>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#437da2"/><stop offset=".45" stop-color="#fed494"/><stop offset="1" stop-color="#d47c54"/>
+    </linearGradient>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop stop-color="#121737"/><stop offset=".53" stop-color="#353064"/><stop offset="1" stop-color="#142038"/>
+    </linearGradient>
+    <linearGradient id="sheet" x2=".18" y2="1">
+      <stop stop-color="#fffac0"/><stop offset=".45" stop-color="#ffc352"/><stop offset="1" stop-color="#e06227"/>
+    </linearGradient>
+    <linearGradient id="sunset" x2="0" y2="1">
+      <stop stop-color="#46255d"/><stop offset=".55" stop-color="#e56471"/><stop offset="1" stop-color="#ffcb7a"/>
+    </linearGradient>
+    <radialGradient id="light"><stop stop-color="#ffe9a1" stop-opacity=".95"/><stop offset="1" stop-color="#ffc93b" stop-opacity="0"/></radialGradient>
+    <g id="star" fill="#ffefac"><path d="M0 -10Q1 -2 8 0Q2 1 0 10Q-1 2 -8 0Q-2 -1 0 -10Z"/></g>
+    <g id="cart" stroke="#31233a" stroke-width="3.5">
+      <ellipse rx="44" ry="8" cy="29" opacity=".3" fill="#160e25" stroke="none"/>
+      <path d="M-27 27V8H26V27" stroke="#231c33" stroke-width="12" fill="none"/>
+      <path d="M-37 4L-27 -19H27L37 4Z" fill="#fdc362"/>
+      <circle cx="-21" cy="-28" r="12" fill="#cf8067"/><circle cx="21" cy="-28" r="12" fill="#cf8067"/>
+      <circle cy="-16" r="19" fill="#75433d"/>
+      <path d="M-22 -20Q-17 -39 0 -38Q17 -39 22 -20L19 -13H-19Z"/>
+      <path d="M-9 -29L-3 -32" stroke="#fff8bf" stroke-width="4"/>
+      <path d="M-36 1H36L32 21H-32Z"/>
+      <path d="M-26 19H26" stroke="#31233a" stroke-width="5"/>
+      <circle cx="-21" cy="10" r="4" stroke="none" fill="white"/><circle cx="21" cy="10" r="4" stroke="none" fill="white"/>
+      <path d="M0 20Q12 27 0 38" fill="none" stroke="#ff9c9b" stroke-width="5"/>
+    </g>
+    <g id="floor">
+      <path d="M227 90L325 90L610 247H-58Z" fill="#704657"/>
+      <path d="M219 99H332M195 113H359M154 137H394M102 167H451M57 199H507M-8 232H563" stroke="#b27464" stroke-width="7"/>
+      <path d="M244 90L74 245M308 90L478 245" stroke="#3e3146" stroke-width="14"/>
+      <path d="M244 90L74 245M308 90L478 245" stroke="#ffd395" stroke-width="4"/>
+      <path d="M256 90L175 245M296 90L377 245" stroke="#f6b585" stroke-width="2"/>
+    </g>
+    <g id="window">
+      <rect width="552" height="234" fill="url(#sky)"/>
+      <circle cx="309" cy="65" r="30" fill="#fff3b2"/>
+      <path d="M0 31H76V68H119V41H178V88H259L271 150H0ZM552 31H499V13H471V56H426V32H394V80H331V151H552Z" fill="#aa6c6a" opacity=".65"/>
+      <path d="M0 134L215 93H337L552 128V234H0Z" fill="#944f46"/>
+      <path d="M0 109L183 93M552 95L375 88M0 173L160 120M552 168L387 113" stroke="#ffd39b" stroke-width="4"/>
+      <use xlink:href="#floor"/>
+      <path d="M12 207H540" stroke="#342a3e" stroke-width="15"/>
+      <path d="M12 202H540" stroke="#ffc981" stroke-width="4"/>
+    </g>
+    <g id="sail" stroke-linejoin="round">
+      <path d="M-150 182V69M150 182V69" stroke="#2a2439" stroke-width="9"/>
+      <path d="M-150 182V69M150 182V69" stroke="#ffd687" stroke-width="4"/>
+      <path d="M-150 79Q-18 16 150 79L144 165Q0 127 -144 165Z" fill="url(#sheet)" stroke="#7e432d" stroke-width="4"/>
+      <path d="M-142 84Q0 27 142 84M-137 155Q0 121 137 155" fill="none" stroke="#fff5ba" stroke-width="3" stroke-dasharray="7 7"/>
+      <path d="M-70 55Q-100 88 -75 150M70 55Q100 88 75 150" fill="none" stroke="#fff5c9" stroke-width="5"/>
+      <path d="M0 44V143" stroke="#ffeca8" stroke-width="2" stroke-dasharray="6 6"/>
+      <path d="M-29 97L0 68L29 97L0 126Z" fill="#a44c3a" stroke="#ffed9b" stroke-width="4"/>
+      <circle cy="97" r="12" fill="#fffbd0"/>
+    </g>
+    <g id="darkRoom">
+      <rect width="552" height="234" fill="url(#night)"/>
+      <path d="M0 175V108H55V80H96V118H170V103H198V163H372V97H402V129H472V75H518V134H552V222Z" fill="#1d2446"/>
+      <path d="M-9 184L200 144M560 184L352 144" fill="none" stroke="#506092" stroke-width="5"/>
+      <circle cx="59" cy="47" r="2" fill="#fff9c1"/><circle cx="211" cy="37" r="2" fill="#fff9c1"/><circle cx="402" cy="22" r="2" fill="#fff9c1"/>
+      <path d="M232 137H320L486 246H66Z" fill="#292a4e"/>
+      <path d="M224 152H330M199 169H356M144 199H408M100 232H453" stroke="#685073" stroke-width="7"/>
+      <path d="M249 141L130 238M303 141L422 238" stroke="#829ec1" stroke-width="5"/>
+      <path d="M244 141L125 238M308 141L427 238" stroke="#c6dbf4" stroke-width="2"/>
+      <path d="M276 146V83" stroke="#967675" stroke-width="8"/>
+      <path d="M274 146V83" stroke="#ece2c1" stroke-width="3"/>
+      <use xlink:href="#cart" fill="#f79e54" transform="translate(248 208) scale(.8)"/>
+      <use xlink:href="#cart" fill="#41c6c9" transform="translate(304 208) scale(.8)"/>
+    </g>
+    <g id="blade">
+      <path d="M0 0L-21 -36L17 -54L20 -23Z" fill="#ffb546" stroke="#ffdc81" stroke-width="2"/>
+      <path d="M0 0L-21 -36L-3 -24Z" fill="#e15355"/>
+    </g>
+    <g id="wheel">
+      <use xlink:href="#blade"/><use xlink:href="#blade" transform="rotate(90)"/>
+      <use xlink:href="#blade" transform="rotate(180)"/><use xlink:href="#blade" transform="rotate(270)"/>
+      <circle r="10" fill="#ffefc0" stroke="#79474c" stroke-width="3"/>
+    </g>
+    <g id="lit">
+      <circle r="40" fill="url(#light)"/>
+      <circle r="12" fill="#fff5b1" stroke="#ffbd4c" stroke-width="3"/>
+      <circle r="5" fill="#fff"/>
+    </g>
+    <g id="bulb" stroke="#87efed" stroke-width="3">
+      <circle r="13" fill="#253a5c"/><circle r="4" fill="#b6f8ef" stroke="none"/>
+    </g>
+    <g id="chain" fill="none" stroke-width="4">
+      <path d="M239 193L59 154L110 51L184 86L276 87" stroke="#ffb64e"/>
+      <path d="M313 193L493 154L442 51L368 86L276 87" stroke="#87efed"/>
+    </g>
+    <g id="bird">
+      <path d="M-85 16L-49 -2Q-43 -9 -12 -11Q10 -14 34 -23Q47 -27 53 -20L70 -16L52 -12Q23 8 -1 11Q-27 14 -48 5L-77 32L-70 16Z"/>
+      <path d="M-24 -1Q-54 -16 -77 -60Q-55 -51 -29 -51Q-8 -50 12 -10Z"/>
+      <path d="M-29 4Q-54 22 -44 53Q-17 33 -6 31L24 0Z"/>
+      <path d="M-17 -13L-32 -34L-2 -14ZM-16 7L-30 29L3 6Z" fill="#fa9262"/>
+      <circle cx="42" cy="-18" r="2.6" fill="#fff5d5"/>
+    </g>
+    <g id="page">
+      <path d="M0 30Q103 -8 195 23V167Q103 140 0 176Z" fill="#ffe5aa" stroke="#8d4856" stroke-width="6"/>
+      <path d="M10 40Q96 7 181 34" fill="none" stroke="#f6bb73" stroke-width="4"/>
+      <path d="M55 95V73A38 38 0 0 1 131 73V95Z" fill="#653a71" stroke="#cd755e" stroke-width="4"/>
+      <path d="M62 144V130A31 24 0 0 1 124 130V144Z" fill="#653a71" stroke="#cd755e" stroke-width="4"/>
+      <use xlink:href="#star" x="95" y="126"/>
+    </g>
+    <marker id="arrow" markerWidth="5" markerHeight="5" refX="4.7" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#fff3bf"/></marker>
+  </defs>
+  <rect width="1200" height="1086" rx="20" fill="#10192d"/>
+  <g transform="translate(0 0)">
+    <text x="28" y="42" font-size="27" fill="#fff3d1"><tspan fill="#69dcd6">01</tspan>　風を縫う二台</text>
+    <text x="1172" y="41" font-size="21" fill="#acbfd6" text-anchor="end">二人で操るもの　／　帆の位置と幅</text>
+    <g clip-path="url(#crop)" transform="translate(24 62)">
+      <use xlink:href="#window"/>
+      <g stroke="#fff7c4" fill="none" stroke-width="4">
+        <path d="M-5 55Q84 53 177 21T275 51M-5 74Q97 59 154 38M383 39Q441 31 512 68"/>
+      </g>
+      <use xlink:href="#sail" x="276"/>
+      <use xlink:href="#cart" x="126" y="173" fill="#ff9654"/>
+      <use xlink:href="#cart" x="426" y="173" fill="#49e1d5"/>
+      <path d="M88 157H25M464 157H527" stroke="#fff3bf" marker-end="url(#arrow)" stroke-width="5" fill="none"/>
+      <path d="M228 17Q289 17 277 60" fill="none" stroke="#fffbd5" stroke-width="4" stroke-dasharray="6 7"/>
+      <use xlink:href="#star" x="195" y="88"/><use xlink:href="#star" x="343" y="77"/>
+    </g>
+    <g clip-path="url(#crop)" transform="translate(624 62)">
+      <use xlink:href="#window"/>
+      <path d="M0 0H552V196H381V47L361 22H191L171 47V196H0Z" fill="#995351"/>
+      <path d="M0 176H156V44L184 10H368L396 44V176H552" fill="none" stroke="#f2bc73" stroke-width="8"/>
+      <path d="M8 28H117M433 28H544M13 82H142M410 82H540" stroke="#784045" stroke-width="4" stroke-dasharray="9 9"/>
+      <use xlink:href="#sail" transform="translate(276 38) scale(.37 .79)"/>
+      <path d="M246 88L248 156M256 83L259 155M295 83L293 155M305 88L305 154" stroke="#b96532" stroke-width="4" fill="none"/>
+      <use xlink:href="#cart" x="220" y="173" fill="#ff9654"/>
+      <use xlink:href="#cart" x="332" y="173" fill="#49e1d5"/>
+      <path d="M58 134H170M494 134H382" stroke="#fff3bf" marker-end="url(#arrow)" stroke-width="5" fill="none"/>
+    </g>
+    <path d="M589 179H610M602 170L611 179L602 188" stroke="#58ccc6" stroke-width="4" fill="none"/>
+    <g fill="#eaeef8" text-anchor="middle" font-size="21">
+      <text x="300" y="332">風の筋へ二人で寄り、左右に帆を開く</text>
+      <text x="900" y="332">窓の手前で、二台の間を狭める</text>
+    </g>
+  </g>
+  <g transform="translate(0 362)">
+    <text x="28" y="42" font-size="27" fill="#fff3d1"><tspan fill="#69dcd6">02</tspan>　星あかりの夜行便</text>
+    <text x="1172" y="41" font-size="21" fill="#acbfd6" text-anchor="end">二人で操るもの　／　音の長さと渡す時機</text>
+    <g clip-path="url(#crop)" transform="translate(24 62)">
+      <use xlink:href="#darkRoom"/>
+      <use xlink:href="#chain" opacity=".5"/>
+      <path d="M239 193L59 154L110 51L156 73" fill="none" stroke="#fff397" stroke-width="4"/>
+      <use xlink:href="#lit" x="59" y="154"/><use xlink:href="#lit" x="110" y="51"/>
+      <use xlink:href="#star" x="157" y="74"/>
+      <circle cx="184" cy="86" r="13" stroke="#ffc064" stroke-width="3" fill="#523350"/>
+      <use xlink:href="#bulb" x="493" y="154"/><use xlink:href="#bulb" x="442" y="51"/>
+      <circle cx="368" cy="86" r="13" stroke="#89b8c6" stroke-dasharray="4 5" fill="#1d2446" stroke-width="3"/>
+      <path d="M394 32Q369 21 362 64" stroke="#fff3bf" marker-end="url(#arrow)" stroke-width="3" fill="none"/>
+      <use xlink:href="#wheel" opacity=".55" x="276" y="87"/>
+    </g>
+    <g clip-path="url(#crop)" transform="translate(624 62)">
+      <use xlink:href="#darkRoom"/>
+      <circle cx="276" cy="84" r="147" fill="url(#light)"/>
+      <path d="M150 0L276 86L407 0M211 0L276 86L344 0" fill="none" stroke="#ffe187" stroke-width="2" opacity=".45"/>
+      <use xlink:href="#chain"/>
+      <use xlink:href="#lit" x="59" y="154"/><use xlink:href="#lit" x="110" y="51"/><use xlink:href="#lit" x="184" y="86"/>
+      <use xlink:href="#lit" x="493" y="154"/><use xlink:href="#lit" x="442" y="51"/><use xlink:href="#lit" x="368" y="86"/>
+      <use xlink:href="#wheel" transform="translate(276 87) rotate(42)"/>
+      <path d="M221 87A55 55 0 0 1 264 33M331 87A55 55 0 0 1 288 141" stroke="#fff4c9" stroke-width="3" fill="none"/>
+      <g fill="#ffed82">
+        <use xlink:href="#star" x="34" y="73"/><use xlink:href="#star" x="65" y="19"/><use xlink:href="#star" x="189" y="31"/><use xlink:href="#star" x="276" y="20"/>
+        <use xlink:href="#star" x="359" y="38"/><use xlink:href="#star" x="406" y="17"/><use xlink:href="#star" x="507" y="72"/><use xlink:href="#star" x="525" y="30"/>
+      </g>
+    </g>
+    <path d="M589 179H610M602 170L611 179L602 188" stroke="#58ccc6" stroke-width="4" fill="none"/>
+    <g fill="#eaeef8" text-anchor="middle" font-size="21">
+      <text x="300" y="332">あと一つ拾うか、今の二つでつなぐか</text>
+      <text x="900" y="332">光が風車を渡り、天井に星が咲く</text>
+    </g>
+  </g>
+  <g transform="translate(0 724)">
+    <text x="28" y="42" font-size="27" fill="#fff3d1"><tspan fill="#69dcd6">03</tspan>　飛び出す影絵列車</text>
+    <text x="1172" y="41" font-size="21" fill="#acbfd6" text-anchor="end">二人で操るもの　／　次のページでの動き</text>
+    <g clip-path="url(#crop)" transform="translate(24 62)">
+      <rect width="552" height="234" fill="url(#sunset)"/>
+      <path d="M0 198L96 134L280 125L462 134L556 198V238H0Z" fill="#442341"/>
+      <use xlink:href="#page" transform="translate(81 0)"/>
+      <use xlink:href="#page" transform="translate(471 0) scale(-1 1)"/>
+      <path d="M124 240L151 121M188 240L191 121M428 240L401 121M364 240L361 121" stroke="#91435d" stroke-width="9"/>
+      <path d="M146 206L175 73M406 206L377 73" stroke="#7f3457" stroke-width="10" fill="none"/>
+      <path d="M146 206L175 73M406 206L377 73" stroke="#fff3bf" stroke-dasharray="4 8" stroke-width="4" marker-end="url(#arrow)" fill="none"/>
+      <use xlink:href="#cart" x="143" y="198" fill="#ff9654"/>
+      <use xlink:href="#cart" x="409" y="198" fill="#49e1d5"/>
+      <use xlink:href="#star" x="37" y="45"/><use xlink:href="#star" x="502" y="103"/>
+    </g>
+    <g clip-path="url(#crop)" transform="translate(624 62)">
+      <rect width="552" height="234" fill="url(#sunset)"/>
+      <circle cx="152" cy="113" r="88" fill="#ffe19a"/>
+      <path d="M0 204Q46 185 88 210T266 198L268 242H0Z" fill="#482843"/>
+      <use xlink:href="#bird" transform="translate(157 118) rotate(-9) scale(1.18)" fill="#302543"/>
+      <path d="M307 0H552V234H253Z" fill="url(#night)"/>
+      <path d="M308 0L254 234" stroke="#fff0bd" stroke-width="3"/>
+      <path d="M303 104Q364 23 459 69Q513 95 577 29M281 145Q364 232 449 157Q511 114 567 147" fill="none" stroke="#deb2ca" stroke-width="2" stroke-dasharray="4 6"/>
+      <use xlink:href="#bird" transform="translate(391 63) scale(.58)" fill="#ffbb64"/>
+      <use xlink:href="#bird" transform="translate(364 177) scale(.56)" fill="#72e6de"/>
+      <use xlink:href="#star" x="456" y="68"/><use xlink:href="#star" x="496" y="73"/><use xlink:href="#star" x="532" y="64"/>
+      <use xlink:href="#star" x="428" y="170"/><use xlink:href="#star" x="465" y="146"/><use xlink:href="#star" x="501" y="135"/>
+    </g>
+    <path d="M589 179H610M602 170L611 179L602 188" stroke="#58ccc6" stroke-width="4" fill="none"/>
+    <g fill="#eaeef8" text-anchor="middle" font-size="21">
+      <text x="300" y="332">二台で同じ高さの窓を狙う</text>
+      <text x="900" y="332">同じ窓なら一羽、違う窓なら二羽で飛ぶ</text>
+    </g>
+  </g>
+</svg>
