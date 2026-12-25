@@ -2,7 +2,9 @@
 
 2026-12-23 に[三ジャンルの分析](../research/genre-interactions.md)から検討した現行案と A〜G に、12月25日に独立案 H を追加。**9コンセプト・10具体案** を収録する。「現行」は[当初の試作](../../../../../games/tandem-rails/VISION.md)を指す。G-1X・G-2X は G の派生試作として扱う。
 
-**新案**　[H　反撃特急](h-counter.md) は一台の左右で衝撃を回す協力アクション。未実装・未試遊。[Thumper と6作品の比較](../research/music-action-games.md)から、重いカーブと一瞬の反撃を組み合わせた。
+**検討中**　[6作品の画面と操作](../research/six-rhythm-actions.md)を読み直し、[二人で帆を張る、光を渡す、影で飛ぶ三つの遊び](../comparisons/rhythm-action-directions.md)を比較した。正式な案名を付ける前の検討なので、上の件数には含めていない。
+
+**H の着想**　[H　反撃特急](h-counter.md) は一台の左右で衝撃を回す協力アクション。未実装・未試遊。[Thumper と6作品の比較](../research/music-action-games.md)から、重いカーブと一瞬の反撃を組み合わせた。
 
 **試遊済み**　[G-1・G-2 で分かったこと](../research/rhythm-cooperation.md) · [地形で協力する G-1X・G-2X の試遊記録](../../playtest/reports/action-rides.md)
 

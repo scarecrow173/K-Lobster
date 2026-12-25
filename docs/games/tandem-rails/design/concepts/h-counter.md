@@ -1,6 +1,6 @@
 # H　反撃特急｜相棒が耐えたカーブを、僕の一撃に変える
 
-[全案の比較](README.md) · [Thumper と6作品の調査](../research/music-action-games.md) · [G-1X・G-2X の試遊記録](../../playtest/reports/action-rides.md)
+[全案の比較](README.md) · [Thumper と6作品の調査](../research/music-action-games.md) · [G-1X・G-2X の試遊記録](../../playtest/reports/action-rides.md) · [同じ急降下を別の遊びにする三つの案](../comparisons/rhythm-action-directions.md)
 
 2026-12-25　G-1・G-2 と並べて検討する独立案。Greybox 用の企画で、未実装・未試遊。以下の数値は最初の試遊に使う仮の値。
 
