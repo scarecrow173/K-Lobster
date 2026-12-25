@@ -2,6 +2,8 @@
 
 [音楽時間とコースの同期](../../../architecture/music-driven-course.md) · [共通オーディオ企画書](audio.md) · [全案の比較](../README.md) · [Gの共通仕様と比較試験](README.md) · [もう一つの方式](g2-shared.md)
 
+発展形の [G-1X のシーソーリレー](../../research/rhythm-cooperation.md)も別モードで試作した。二台を保ち、自分の着地で相棒を跳ね上げる。[試遊手順](../../../playtest/guides/action-rides.md)を参照。
+
 Greyboxの比較候補。操作、画面、失敗時の処理は試作用の仮案。プレイシーンは想定例で、仮説は未検証。
 
 ## 1. コンセプト

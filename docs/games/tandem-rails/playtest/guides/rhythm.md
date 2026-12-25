@@ -1,5 +1,7 @@
 # G-1・G-2 のプレイテスト
 
+シーソーやバネで跳ぶ新モードは [G-1X・G-2X の遊び方](action-rides.md)へ。
+
 [操作と判定](../../design/concepts/g-rhythm-action/prototype.md) · [実行経路](../../architecture/playtest-execution.md) · [プレイテスト一覧](../README.md)
 
 G-1 は二台で並走し、左の P1（`Front`）は赤い丸、右の P2（`Rear`）は青いひし形を打つ。G-2 は一台に乗り、P1 が方向、P2 が打撃を担当する。どちらも一つの画面と時計を共有する。リズム試作の猫は演出のみ。
