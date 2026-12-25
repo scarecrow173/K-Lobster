@@ -4,7 +4,7 @@
 local parts = require(script.Parent.Parts)
 local cf, v = CFrame.new, Vector3.new
 local wood, metal, neon = Enum.Material.Wood, Enum.Material.Metal, Enum.Material.Neon
-local capacity = 36 -- 18 beats at two stations per beat, a whole number of lamp cycles
+local capacity = 48 -- 24 beats, including the bend visible past the lip and the racks behind the car
 
 type Join = (Part, Vector3, Vector3, Vector3) -> ()
 
@@ -36,7 +36,7 @@ local function station(parent: Instance, edge: number, slot: number, join: Join)
 				"Reflector",
 				v(x + side * reach * 0.31, height * 0.31, 0.1),
 				v(top, height - 1, -1.51),
-				0.46,
+				0.70,
 				"ffd985",
 				neon
 			)
@@ -100,7 +100,7 @@ return function(parent: Instance, edge: number, drops: { number }, join: Join)
 		local first = math.floor(beat * 2) - 5
 		for slot = first, first + capacity - 1 do
 			local d = slot / 2 - beat
-			local strength = if slots[slot] and not reduced and d > -2.35 then math.clamp((14 - d) / 4, 0, 1) else 0
+			local strength = if slots[slot] and not reduced and d > -2.35 then math.clamp((20 - d) / 4, 0, 1) else 0
 			pieces[slot % capacity](d, strength, at)
 		end
 	end

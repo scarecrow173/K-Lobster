@@ -53,13 +53,13 @@ local function path(clock: Transport.Clock)
 			rise += reveal * (0.53 * math.min(0, y - y0) * (1 - 0.92 * m.chase) * (1 - 0.84 * m.load) + p.Y * 0.16)
 			local bankAhead = m.chase * (1 - 0.88 * m.load) * smooth((s - 4.02) / 4.7) * math.exp(-((s - 9) / 10.5) ^ 2)
 			rise += depth * 0.165 * bankAhead
-			limit = depth * (0.30 + 0.19 * m.peek + 0.04 * m.chase)
-			pitch += 0.087 * m.peek - 0.026 * m.chase + 0.032 * m.load
+			limit = depth * (0.30 + 0.22 * m.peek + 0.04 * m.chase)
+			pitch += 0.17 * m.peek - 0.026 * m.chase + 0.032 * m.load
 		end
 		local fall = pitch * (depth - 11 * (1 - math.exp(-depth / 11)))
 		local swing = if reduced
 			then 0
-			else (0.86 * m.peek + 0.56 * m.chase) * (1 - 0.68 * m.load) * smooth((s - horizon) / 9.5)
+			else (1.68 * m.peek + 0.56 * m.chase) * (1 - 0.68 * m.load) * smooth((s - horizon) / 7.8)
 		return v(
 			p.X * bend * (1 + swing),
 			rise / (1 + math.abs(rise) / limit) - fall,

@@ -145,7 +145,7 @@ local function burst(parent: Instance, origin: CFrame, cat: (CFrame) -> (), rim:
 		end
 	end
 	local active = false
-	return function(age: number, dt: number, reduced: boolean)
+	return function(age: number, dt: number, reduced: boolean, hang: number)
 		local playing = age < 0.76 and not reduced
 		if not playing and not active then
 			return
@@ -162,9 +162,12 @@ local function burst(parent: Instance, origin: CFrame, cat: (CFrame) -> (), rim:
 			end
 		else
 			local fade = math.clamp((age - 0.48) / 0.28, 0, 1)
+			-- Keep the reward sparks, but let the car leave the crest before
+			-- a successful pair can paint speed lines through the hold.
+			local strength = (1 - hang) * (1 - fade)
 			for _, line in streaks do
 				local u = (age * 1.93 + line.phase) % 1
-				line.part.Transparency = 1 - (1 - fade) * 0.88 * math.sin(u * math.pi)
+				line.part.Transparency = 1 - strength * 0.88 * math.sin(u * math.pi)
 				line.part.CFrame = origin * cf(line.x, line.y, 58 * u - 50)
 			end
 			for _, spark in sparks do
@@ -191,7 +194,7 @@ return function(scene: Instance, origin: CFrame, kitten: (CFrame) -> (), layout:
 	local duet = if layout.split then join(folder, origin, layout.laneX - layout.axle) else nil
 	local rush = burst(folder, origin, kitten, outside)
 	local last: number? = nil
-	return function(t: number, state: Feedback.State)
+	return function(t: number, state: Feedback.State, hang: number)
 		local dt = if last then math.max(0, t - last) else 0
 		last = t
 		local reduced = GuiService.ReducedMotionEnabled
@@ -205,6 +208,6 @@ return function(scene: Instance, origin: CFrame, kitten: (CFrame) -> (), layout:
 		local relay = state.relay
 		local fraction = if relay.arrival > relay.at then (t - relay.at) / (relay.arrival - relay.at) else 1
 		pass(fraction, relay.from, reduced)
-		rush(if state.team.kind == "burst" then age else math.huge, dt, reduced)
+		rush(if state.team.kind == "burst" then age else math.huge, dt, reduced, hang)
 	end
 end

@@ -48,7 +48,7 @@ return function(
 		local burstAt = if state.team.kind == "burst" then state.team.at else nil
 		local motion, distance = stage.draw(visual, burstAt)
 		move(t, visual, state, motion, distance)
-		cooperate(t, state)
+		cooperate(t, state, if motion then motion.hang else 0)
 		overlay.draw(t, state)
 	end
 	local function finish(result: any)
