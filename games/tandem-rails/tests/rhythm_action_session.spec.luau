@@ -39,28 +39,31 @@ local function checkReplay(result: any, seed: number)
 end
 
 return function(test: (string, () -> ()) -> ())
-	for mode in Map.songs do
-		test(mode .. " is traversable from visible props at different frame rates, including both inserts", function()
-			for i, route in { "continue", "boss", "cupboard", "shuffle" } do
-				local seed = if i % 2 == 0 then 3 else 1
-				local session = Session(Bus, Journal, {
-					variant = mode,
-					route = route,
-					seed = seed,
-					controllers = { Front = "fixed-policy", Rear = "cpu" },
-				})
-				local hz = if route == "continue" then 60 else 23
-				for tick = -hz, math.ceil(session.round.clock.duration * hz) do
-					session.step(tick / hz)
+	for mode, main in Map.songs do
+		for _, song in { main, "common" } do
+			test(mode .. "/" .. song .. " is traversable from visible props, including both inserts", function()
+				for i, route in { "continue", "boss", "cupboard", "shuffle" } do
+					local seed = if i % 2 == 0 then 3 else 1
+					local session = Session(Bus, Journal, {
+						variant = mode,
+						song = song,
+						route = route,
+						seed = seed,
+						controllers = { Front = "fixed-policy", Rear = "cpu" },
+					})
+					local hz = if song == "common" then 20 elseif route == "continue" then 60 else 23
+					for tick = -hz, math.ceil(session.round.clock.duration * hz) do
+						session.step(tick / hz)
+					end
+					local out = session.result()
+					assert(
+						out.score == out.maxScore and out.bumps == 0 and out.cheese >= 20,
+						route .. " missed a clearance"
+					)
+					checkReplay(out, seed)
 				end
-				local out = session.result()
-				assert(
-					out.score == out.maxScore and out.bumps == 0 and out.cheese >= 20,
-					route .. " missed a clearance"
-				)
-				checkReplay(out, seed)
-			end
-		end)
+			end)
+		end
 	end
 	test("A solo CPU jumps for itself when its human partner never uses the seesaw", function()
 		local run = Session(Bus, Journal, { variant = "G-1X", controllers = { Front = "human", Rear = "cpu" } })

@@ -96,10 +96,11 @@ local function new(mode: string, clock: Transport.Clock, emit: Event?)
 		s.launched = true
 		local c = cars[s.side]
 		c.stamp = beat
-		if split then
-			jump(3 - s.side, beat, true)
-		else
-			jump(1, beat, true)
+		local passenger = if split then 3 - s.side else 1
+		-- A cart that jumped off the far end doesn't get dragged back
+		-- down to the plank or credited with a second launch.
+		if cars[passenger].down <= beat then
+			jump(passenger, beat, true)
 		end
 	end
 	local function land(beat: number)
@@ -214,22 +215,27 @@ local function new(mode: string, clock: Transport.Clock, emit: Event?)
 				return
 			end
 			local plate = board(side, beat)
-			if plate then
-				if plate.armed then
-					return
-				end
+			if plate and plate.armed then
+				return
+			end
+			local airborne = beat < c.down
+			if airborne then
+				-- A second press dives. It can land on a rocker, but cannot
+				-- extend the flight or press a plank that's already behind us.
+				c.height = above(c, beat)
+				c.up, c.down, c.plunge = beat, math.min(c.down, beat + 0.42), true
+				sound(side, "dive", beat, nil)
+			end
+			if plate and (not airborne or c.down <= plate.beat) then
 				plate.armed = true
 				c.stamp = beat
+				if not airborne then
+					sound(side, "stamp", beat, nil)
+				end
 				if beat >= plate.beat then
 					stamp(plate, beat)
 				end
-			elseif beat < c.down then
-				-- A second press in free flight dives. A reflex small jump
-				-- after a partner launch can therefore hit the spool.
-				c.height = above(c, beat)
-				c.up, c.down, c.plunge = beat, beat + 0.42, true
-				sound(side, "dive", beat, nil)
-			else
+			elseif not airborne then
 				jump(side, beat, false)
 			end
 		elseif side == 1 then

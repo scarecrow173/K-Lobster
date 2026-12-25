@@ -4,12 +4,11 @@
 local Transport = require("./RhythmTransport")
 local Course = {
 	songs = { ["G-1X"] = "g1", ["G-2X"] = "g2" } :: { [string]: string },
-	revision = "workshop-v1",
+	revision = "workshop-v2",
 	sight = 7,
 	low = 2.65,
 	fence = 5.25,
 	clearance = 1.35,
-	lane = 7.6,
 }
 export type Station = {
 	beat: number,
@@ -59,9 +58,11 @@ local shared: { Strip } = {
 	{ { 1, "ramp", -1 }, { 7, "ramp", 1 }, { 14, "paw", 0 } },
 }
 -- The chase and the cupboard use opposite rhythms after the junction.
+-- Leave four beats from a launch to the next rocker, and space to land
+-- after jumping the paw on the last beat of strip 8.
 local inserts = {
-	boss = { 4, 5, 12, 6, 8, 11, 3, 7 },
-	cupboard = { 7, 3, 10, 9, 6, 4, 11, 8 },
+	boss = { 4, 5, 12, 6, 11, 7, 3, 8 },
+	cupboard = { 10, 7, 3, 4, 6, 11, 8, 9 },
 }
 function Course.make(mode: string, clock: Transport.Clock): { Station }
 	assert(Course.songs[mode] and clock.track, "action rides require a music program")
