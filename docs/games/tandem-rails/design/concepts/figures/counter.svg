@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="466" viewBox="0 0 1200 466" role="img" aria-labelledby="title desc" font-family="Yu Gothic, Meiryo, Noto Sans CJK JP, sans-serif" font-weight="bold" stroke-linejoin="round" stroke-linecap="round">
+  <title id="title">反撃特急｜右で踏ん張り、左ではじき、反動が右に戻る</title>
+  <desc id="desc">一台のネズミ列車を後ろから見た連続図。左カーブの外壁を右の板で擦ると、力が左のばねに渡る。左の板を突き出して猫の前脚をはね返すと鈴が鳴り、右のばねが縮む。金色が蓄えた力。</desc>
+  <defs>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop stop-color="#482856"/><stop offset=".4" stop-color="#252443"/><stop offset="1" stop-color="#0d172a"/>
+    </linearGradient>
+    <linearGradient id="road" x2="0" y2="1">
+      <stop stop-color="#77617b"/><stop offset=".32" stop-color="#483952"/><stop offset="1" stop-color="#231f34"/>
+    </linearGradient>
+    <linearGradient id="body" x2="0" y2="1">
+      <stop stop-color="#ffe1a2"/><stop offset=".36" stop-color="#e48a4a"/><stop offset="1" stop-color="#853b34"/>
+    </linearGradient>
+    <linearGradient id="pawFur" x1=".3" y1="0" x2=".6" y2="1">
+      <stop stop-color="#fff0d9"/><stop offset=".7" stop-color="#f8bc91"/><stop offset="1" stop-color="#d67b70"/>
+    </linearGradient>
+    <radialGradient id="flash">
+      <stop stop-color="#fff6a9"/><stop offset=".33" stop-color="#ffb430" stop-opacity=".7"/><stop offset="1" stop-color="#ff7422" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="scene"><rect width="376" height="292" rx="15"/></clipPath>
+    <g id="room">
+      <rect width="376" height="292" fill="url(#night)"/>
+      <path fill="#161a32" d="M0 0H25V55H43V147H0ZM376 0H310V125H376ZM58 0H70V109H58ZM264 0H276V100H264Z"/>
+      <path d="M3 80L82 22M4 104L76 51M376 16L300 84M376 77L312 125" stroke="#765170" stroke-width="4" opacity=".65"/>
+      <path d="M0 151L83 102M0 204L98 135M376 156L290 106M376 219L264 129" stroke="#ab6586" stroke-width="3"/>
+      <path d="M8 273L48 222M38 310L110 200M354 302L312 235M384 254L300 179" stroke="#f6aecb" opacity=".6" stroke-width="2"/>
+      <path d="M0 282L44 237M325 212L376 266" stroke="#ffb777" stroke-width="5"/>
+    </g>
+    <g id="straight">
+      <use xlink:href="#room"/>
+      <path d="M166 -10H210L362 308H14Z" fill="url(#road)"/>
+      <path d="M150 36H226M140 58H236M128 83H248M112 116H264M90 162H286M64 216H312M37 277H339" fill="none" stroke="#201b2d" stroke-width="12"/>
+      <path d="M150 32H226M140 54H236M128 79H248M112 112H264M90 158H286M64 212H312M37 273H339" fill="none" stroke="#9d6d70" stroke-width="4"/>
+      <path d="M170 -4L34 300M206 -4L342 300" stroke="#261d30" stroke-width="15"/>
+      <path d="M170 -4L34 300M206 -4L342 300" stroke="#d4a4a3" stroke-width="6"/>
+      <path d="M173 -4L39 300M203 -4L337 300" stroke="#ffdbad" stroke-width="2"/>
+    </g>
+    <g id="curve">
+      <use xlink:href="#room"/>
+      <path d="M-20 12C174 5 243 104 353 303H13C166 117 147 76 -20 36Z" fill="url(#road)"/>
+      <path d="M53 28L33 52M95 40L68 68M137 61L95 91M177 86L113 119M217 119L109 154M263 166L95 194M315 237L55 249M344 289H28" fill="none" stroke="#271f33" stroke-width="10"/>
+      <path d="M-20 13C174 8 242 103 346 305M-20 36C146 76 167 117 30 304" fill="none" stroke="#241b2b" stroke-width="15"/>
+      <path d="M-20 13C174 8 242 103 346 305M-20 36C146 76 167 117 30 304" fill="none" stroke="#ffd2ac" stroke-width="5"/>
+      <path d="M-15 5C164 -15 269 43 390 223V280C269 58 168 11 -15 14Z" fill="#834041"/>
+      <path d="M-15 14C168 11 269 58 390 280" fill="none" stroke="#ff8b54" stroke-width="8"/>
+      <path d="M-15 14C168 11 269 58 390 280" fill="none" stroke="#ffedbd" stroke-width="3"/>
+      <path d="M160 12L147 26M209 28L189 42M254 57L235 77M303 101L276 118M345 158L319 185" stroke="#301d31" stroke-width="5"/>
+      <path d="M70 116L16 148M80 86L29 104M66 136L-4 192" stroke="#ffb45f" stroke-width="3"/>
+    </g>
+    <g id="paw" stroke="#482039" stroke-width="4">
+      <path d="M-50 -142L-59 -45Q-88 4 -59 22L-43 31Q-22 65 22 57Q65 52 63 13L69 -4L43 -118Z" fill="url(#pawFur)"/>
+      <path d="M-52 -76L43 -94L51 -69L-56 -48Z" fill="#c54e48"/>
+      <path d="M-42 -41C-16 -61 17 -64 34 -44" stroke="#e9997a" fill="none" stroke-width="6"/>
+      <ellipse cx="-47" cy="21" rx="26" ry="32" fill="url(#pawFur)" transform="rotate(32 -47 21)"/>
+      <ellipse cx="-7" cy="40" rx="28" ry="32" fill="url(#pawFur)"/>
+      <ellipse cx="38" cy="30" rx="28" ry="32" fill="url(#pawFur)" transform="rotate(-20 38 30)"/>
+      <path d="M-41 -3Q-38 -16 -20 -14Q-3 -43 16 -21Q47 -14 32 5Q23 13 5 7Q-11 3 -23 10Q-41 15 -41 -3Z" fill="#e37877" stroke-width="3"/>
+      <g fill="#d96a68" stroke-width="2.5">
+        <ellipse cx="-49" cy="25" rx="13" ry="15"/><ellipse cx="-7" cy="44" rx="14" ry="16"/><ellipse cx="39" cy="34" rx="14" ry="16"/>
+      </g>
+    </g>
+    <g id="bell">
+      <path d="M-43 -80L-13 -28H13L43 -80" fill="none" stroke="#aa3b42" stroke-width="14"/>
+      <circle r="31" fill="url(#body)" stroke="#481b2c" stroke-width="4"/>
+      <circle r="26" fill="#ffbe4e" stroke="#ffe49b" stroke-width="3"/>
+      <path d="M-32 -6H32" stroke="#7f3f30" stroke-width="9"/>
+      <path d="M-31 -8H31" stroke="#fff097" stroke-width="4"/>
+      <circle cy="12" r="7" fill="#632f33"/>
+      <path d="M0 12V27" stroke="#632f33" stroke-width="4"/>
+      <path d="M-15 -16L-10 -20" stroke="white" stroke-width="5"/>
+    </g>
+    <g id="rider" stroke="#231b30" stroke-width="4">
+      <circle cx="-21" cy="-16" r="15" fill="#ac5a44"/><circle cx="21" cy="-16" r="15" fill="#ac5a44"/>
+      <g fill="#fba37e" stroke="none"><circle cx="-21" cy="-16" r="9"/><circle cx="21" cy="-16" r="9"/></g>
+      <path d="M-28 41V26Q0 4 28 26V41Z"/>
+      <circle r="24" fill="#8f4639"/>
+      <path d="M-25 -4Q-25 -28 0 -28Q25 -28 25 -4L28 3H-28Z"/>
+      <path d="M-13 -16Q-7 -22 0 -22" fill="none" stroke="#fff9ca" stroke-width="3"/>
+    </g>
+    <g id="car" stroke="#221b2c" stroke-width="4">
+      <ellipse cx="188" cy="267" rx="104" ry="18" fill="#101020" stroke="none" opacity=".85"/>
+      <rect x="112" y="233" width="27" height="43" rx="9" fill="#52374a"/>
+      <rect x="237" y="233" width="27" height="43" rx="9" fill="#52374a"/>
+      <path d="M97 223L112 178Q116 172 128 172H248Q260 172 264 178L279 223Z" fill="#e89957"/>
+      <rect x="115" y="182" width="146" height="48" rx="10" fill="#452c42"/>
+      <use xlink:href="#rider" x="149" y="187" fill="#39ced4"/>
+      <use xlink:href="#rider" x="227" y="187" fill="#ff8845"/>
+      <path d="M94 220L107 211H269L282 220L275 254L264 265H112L101 254Z" fill="url(#body)"/>
+      <path d="M111 216H265" stroke="#fff4b6"/>
+      <rect x="107" y="224" width="162" height="27" rx="11" fill="#382332"/>
+      <path d="M118 238H258" stroke="#a9897d" stroke-width="4"/>
+      <path d="M188 263C210 277 191 289 201 300" fill="none" stroke="#602a43" stroke-width="13"/>
+      <path d="M188 263C210 277 191 289 201 300" fill="none" stroke="#ff9d90" stroke-width="7"/>
+      <path d="M113 257H151M225 257H263" stroke="#372336" stroke-width="5"/>
+      <path d="M115 237L121 230L129 245L137 230L145 245L153 230L161 237M215 237L221 230L229 245L237 230L245 245L253 230L261 237" stroke="#9e97a4" stroke-width="3" fill="none"/>
+    </g>
+    <g id="spring">
+      <ellipse rx="54" ry="36" fill="url(#flash)"/>
+      <rect x="-21" y="-11" width="42" height="22" rx="6" fill="#a64927" stroke="#ffe46d" stroke-width="2"/>
+      <path d="M-15 6L-12 -6L-8 6L-4 -6L0 6L4 -6L8 6L12 -6L16 6" fill="none" stroke="#ffffc7" stroke-width="3"/>
+    </g>
+    <g id="pass" stroke="#ffed84" fill="#ffed84">
+      <path d="M10 0H-16" stroke-width="4"/>
+      <path d="M8 -7L20 0L8 7Z" stroke-width="2"/>
+    </g>
+    <g id="burst" fill="#fffcd1">
+      <circle r="79" fill="url(#flash)"/>
+      <path d="M0 -42L6 -11L35 -29L17 -5L51 3L14 8L26 35L2 14L-18 45L-9 11L-55 19L-14 2L-43 -13L-7 -8Z"/>
+      <path d="M-21 -23L-40 -40M33 -19L61 -35M24 28L41 49M-29 27L-40 39" fill="none" stroke="#ffc04b" stroke-width="4"/>
+    </g>
+  </defs>
+  <rect width="1200" height="466" rx="20" fill="#11172a"/>
+  <g fill="#fff4d9" font-size="26">
+    <text x="32" y="44"><tspan fill="#ffa562">01</tspan>　右で踏ん張る</text>
+    <text x="424" y="44"><tspan fill="#66e3ee">02</tspan>　左ではじく</text>
+    <text x="816" y="44"><tspan fill="#ffa562">03</tspan>　反動が右へ戻る</text>
+  </g>
+  <g transform="translate(20 62)" clip-path="url(#scene)">
+    <use xlink:href="#curve"/>
+    <path d="M238 211L302 160" stroke="#412034" stroke-width="36"/>
+    <path d="M238 211L302 160" stroke="#ffa05a" stroke-width="23"/>
+    <path d="M269 128L286 119L342 197L319 209Z" fill="url(#body)" stroke="#572838" stroke-width="4"/>
+    <path d="M282 128L332 199" stroke="#ffe179" stroke-width="5"/>
+    <path d="M308 158L363 250M319 176L353 206M310 178L323 242M290 163L302 204" stroke="#ffb541" stroke-width="4"/>
+    <use xlink:href="#burst" transform="translate(303 154) scale(.77)"/>
+    <use xlink:href="#car"/>
+    <use xlink:href="#spring" x="238" y="237"/>
+    <use xlink:href="#pass" transform="translate(187 237) scale(-1 1)"/>
+  </g>
+  <g transform="translate(412 62)" clip-path="url(#scene)">
+    <use xlink:href="#straight"/>
+    <use xlink:href="#bell" transform="translate(188 48) scale(.73)"/>
+    <path d="M27 47L65 109M14 72L36 110M164 91L177 125" stroke="#ffb3a7" stroke-width="4"/>
+    <use xlink:href="#paw" transform="translate(91 82) rotate(-18)"/>
+    <path d="M142 221L78 160" stroke="#231932" stroke-width="36"/>
+    <path d="M142 221L78 160" stroke="#30c6ce" stroke-width="24"/>
+    <path d="M45 191L114 129L132 142L60 211Z" fill="#91f8f1" stroke="#15516f" stroke-width="4"/>
+    <path d="M44 201L19 178M58 169L20 144M102 198L84 181" stroke="#5beaff" stroke-width="4"/>
+    <use xlink:href="#car"/>
+    <use xlink:href="#spring" x="138" y="237"/>
+    <use xlink:href="#burst" transform="translate(85 150) scale(1.08)"/>
+  </g>
+  <g transform="translate(804 62)" clip-path="url(#scene)">
+    <use xlink:href="#straight"/>
+    <use xlink:href="#paw" transform="translate(88 32) scale(.68) rotate(-56)"/>
+    <path d="M43 136Q61 108 88 89M58 145Q97 104 126 95" fill="none" stroke="#f4a485" stroke-width="4"/>
+    <use xlink:href="#paw" transform="translate(311 22) rotate(24) scale(.9)"/>
+    <path d="M307 107L296 137M328 97L322 114" stroke="#ffceb5" stroke-width="4"/>
+    <circle cx="188" cy="56" r="91" fill="url(#flash)"/>
+    <use xlink:href="#bell" transform="translate(188 56) rotate(-20)"/>
+    <path d="M147 34Q131 63 156 84M229 27Q250 45 239 72M134 28Q114 70 147 93M242 18Q266 43 254 80" fill="none" stroke="#fff399" stroke-width="4"/>
+    <use xlink:href="#car"/>
+    <use xlink:href="#pass" x="188" y="237"/>
+    <use xlink:href="#spring" x="238" y="237"/>
+    <path d="M283 229L300 213M287 241L309 238M281 254L299 267" stroke="#ffe276" stroke-width="4"/>
+  </g>
+  <g text-anchor="middle">
+    <g fill="#fff6de" font-size="22">
+      <text x="208" y="396">外壁に板を押し当てる</text>
+      <text x="600" y="396">猫の手に板をぶつける</text>
+      <text x="992" y="396">鈴が鳴り、右のばねが縮む</text>
+    </g>
+    <g fill="#c0cce1" font-size="18">
+      <text x="208" y="429">左カーブを抜けると、力は左へ</text>
+      <text x="600" y="429">ばねを解放して前脚をはね上げる</text>
+      <text x="992" y="429">次は右が打ち返せる</text>
+    </g>
+  </g>
+</svg>
