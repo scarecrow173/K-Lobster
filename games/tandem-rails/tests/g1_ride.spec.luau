@@ -87,7 +87,7 @@ return function(test: (string, () -> ()) -> ())
 	test("G-1 relay light targets the next player's actual beat, including a repeated hit in the cupboard", function()
 		local f, session, step, tap = rig("g1", "cupboard")
 		local clock = session.round.clock
-		local passes, repeats, short = 0, 0, 0
+		local passes, repeats, short, earlyEnd = 0, 0, 0, 0
 		for i, n in session.round.notes do
 			if n.link ~= "relay" then
 				continue
@@ -95,11 +95,14 @@ return function(test: (string, () -> ()) -> ())
 			local t = clock.slot(n.slot)
 			tap(n.side, t)
 			step(t)
-			if n.slot % 8 == 6 then
+			local nextNote = session.round.notes[i + 1]
+			if not nextNote or math.floor(n.slot / 8) ~= math.floor(nextNote.slot / 8) then
+				if n.slot % 8 < 6 then
+					earlyEnd += 1
+				end
 				assert(f.relay.at < t, "crossed into the next phrase")
 				continue
 			end
-			local nextNote = session.round.notes[i + 1]
 			if nextNote.side == n.side then
 				repeats += 1
 				assert(f.relay.at < t, "repeat sent to the wrong cart")
@@ -115,6 +118,7 @@ return function(test: (string, () -> ()) -> ())
 			end
 		end
 		assert(passes > 0 and repeats > 0 and short > 0, "did not exercise the short handoff")
+		assert(earlyEnd > 0, "did not exercise the rest at the end of a short relay")
 	end)
 	test("G-1 links the two carts only after a scored pair and keeps both individual judgments", function()
 		local f, _, step, tap = rig()

@@ -112,6 +112,8 @@ def prepare_program(args, trial):
         raise ValueError(plan["error"])
     # Omit default fields so earlier song-only and pre-D-pad journals still match.
     if song:
+        if plan.get("chart") and (not path or "chart" in original):
+            context["chart"] = plan["chart"]
         if plan["route"] != "continue":
             context["route"] = plan["route"]
         if options.get("mix") == "full":
@@ -192,6 +194,8 @@ class Exchange:
                 payload[key] = context[key]
         if trial["variant"] == "G-2" and trial["controllers"]["Front"] == "recorded" and "steering" not in context:
             payload["legacyChord"] = True
+        if context.get("song") == "g1" and "chart" not in context and "recorded" in trial["controllers"].values():
+            payload["legacyPattern"] = True
         if "presentation" in trial:
             payload["presentation"] = trial["presentation"]
         if "recording" in trial:
@@ -230,7 +234,8 @@ class Exchange:
                                     or result.get("mix") != payload.get("mix", "adaptive")
                                     or abs(result["elapsed"] - self.plan["duration"]) > 1e-6):
             raise ValueError("rhythm session returned the wrong program, check the build and Rojo connection")
-        if result.get("mode") != trial["variant"]:
+        if (result.get("mode") != trial["variant"]
+                or result.get("chart") != trial.get("recordingContext", {}).get("chart")):
             raise ValueError("rhythm session returned the wrong chart")
         inputs = validate_inputs(result["acceptedInputs"], ROLES)
         for role in ROLES:

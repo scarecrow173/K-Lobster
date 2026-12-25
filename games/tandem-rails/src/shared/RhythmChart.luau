@@ -1,6 +1,7 @@
 --!strict
 -- Eight slots per bar. d = hold button, l/r = hold direction, </> = switch, u = lift.
 local transport = require("./RhythmTransport")
+local spool = require("./RhythmSpool")
 local paws = require("./RhythmPaws")
 local detour = require("./RhythmDetours")
 local Chart = {}
@@ -48,7 +49,8 @@ local function pattern(mode: string, bar: number): (string, string, string?)
 end
 
 -- Fail at the authoring boundary, before a malformed hold can reach either renderer.
-function Chart.validateRow(mode: string, a: string, b: string, kind: string?)
+function Chart.validateRow(mode: string, a: string, b: string, kind: string?, pair: number?)
+	local pairedColumn = if kind == "sync" or kind == "burst" then pair or 7 else nil
 	assert(
 		not kind or kind == "overlap" or kind == "interlock" or kind == "sync" or kind == "relay" or kind == "burst",
 		"unknown cooperation"
@@ -82,13 +84,21 @@ function Chart.validateRow(mode: string, a: string, b: string, kind: string?)
 			end
 		end
 		assert(held == "", "missing release")
-		if kind == "sync" or kind == "burst" then
-			assert(line:sub(7, 7) ~= ".", "missing paired action")
+		if pairedColumn then
+			local action = line:sub(pairedColumn, pairedColumn)
+			assert(action ~= "" and action ~= ".", "missing paired action")
 		end
 	end
+	return pairedColumn
 end
 
-local function expand(mode: string, clock: transport.Clock): { Note }
+-- Only the G-1 main song has two chart generations. Absence of a revision
+-- in a recording of that song identifies the original practice pattern.
+function Chart.revision(song: string?): string?
+	return if song == "g1" then spool.id else nil
+end
+
+local function expand(mode: string, clock: transport.Clock, revision: string?): { Note }
 	local song = clock.song
 	assert(mode == "G-1" or mode == "G-2", "unknown chart")
 	assert(
@@ -98,16 +108,18 @@ local function expand(mode: string, clock: transport.Clock): { Note }
 	local notes: { Note } = {}
 	for bar = 1, clock.beats / 4 do
 		local source, measure = clock.sourceBar(bar)
-		local a, b, kind
+		local a, b, kind, pair
 		if source and source ~= song then
 			a, b, kind = detour(mode, source, measure)
+		elseif revision == spool.id then
+			a, b, kind, pair = spool.row(measure)
 		elseif mode == "G-2" and song == "g2" then
 			local row = paws[measure]
 			a, b, kind = row[1], row[2], row[3]
 		else
 			a, b, kind = pattern(mode, measure)
 		end
-		Chart.validateRow(mode, a, b, kind)
+		local pairedColumn = Chart.validateRow(mode, a, b, kind, pair)
 		for i = 1, 8 do
 			for side, line in { a, b } do
 				local key = line:sub(i, i)
@@ -115,7 +127,7 @@ local function expand(mode: string, clock: transport.Clock): { Note }
 					continue
 				end
 				local linked = kind
-				if (kind == "sync" or kind == "burst") and i ~= 7 then
+				if pairedColumn and i ~= pairedColumn then
 					linked = nil
 				end
 				if kind == "overlap" and i > 5 then
@@ -137,7 +149,7 @@ local function expand(mode: string, clock: transport.Clock): { Note }
 	return notes
 end
 function Chart.make(mode: string, song: string?, route: string?, seed: number?): { Note }
-	return expand(mode, transport(song, route, seed))
+	return expand(mode, transport(song, route, seed), Chart.revision(song))
 end
 
 -- The reference score and the two seats use the same gauge and bonus rules.
@@ -153,9 +165,18 @@ local function bonus(kind: string, gauge: number): (number, number)
 end
 
 -- Separate judging from the quantized audio response.
-function Chart.run(mode: string, rules: any, song: string?, onMiss: ((Note) -> ())?, route: string?, seed: number?)
+function Chart.run(
+	mode: string,
+	rules: any,
+	song: string?,
+	onMiss: ((Note) -> ())?,
+	route: string?,
+	seed: number?,
+	legacyPattern: boolean?
+)
 	local clock = transport(song, route, seed)
-	local notes = expand(mode, clock)
+	local revision = if legacyPattern then nil else Chart.revision(song)
+	local notes = expand(mode, clock, revision)
 	local holds: { [number]: Note } = {}
 	local groups: { [number]: { Note } } = {}
 	for _, n in notes do
@@ -331,6 +352,7 @@ function Chart.run(mode: string, rules: any, song: string?, onMiss: ((Note) -> (
 			return holds[side] ~= nil
 		end,
 		mode = mode,
+		revision = revision,
 		clock = clock,
 		notes = notes,
 		stats = stats,

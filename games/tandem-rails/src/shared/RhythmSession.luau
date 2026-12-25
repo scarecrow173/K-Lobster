@@ -22,6 +22,7 @@ type Trial = {
 	route: string?,
 	seed: number?,
 	legacyChord: boolean?,
+	legacyPattern: boolean?,
 	controllers: { [string]: string },
 	recording: { Row }?,
 	players: { [string]: any }?,
@@ -63,7 +64,13 @@ local function new(
 	onControl: Control?,
 	onMiss: ((Chart.Note) -> ())?
 )
-	local round = Chart.run(trial.variant, R, trial.song, onMiss, trial.route, trial.seed)
+	if trial.legacyPattern then
+		assert(
+			trial.song == "g1" and (trial.controllers.Front == "recorded" or trial.controllers.Rear == "recorded"),
+			"the old Spool pattern is for recorded G-1 inputs only"
+		)
+	end
+	local round = Chart.run(trial.variant, R, trial.song, onMiss, trial.route, trial.seed, trial.legacyPattern)
 	local clock = round.clock
 	assert(clock.track or not trial.mix, "a rhythm mix requires a song")
 	local arrangement = if clock.track then Arrangement(clock, round.bars, trial.mix or "adaptive") else nil
@@ -254,6 +261,7 @@ local function new(
 			return a.elapsed < b.elapsed or (a.elapsed == b.elapsed and a.sequence < b.sequence)
 		end)
 		local out = summarize(round, trial.variant, entries)
+		out.chart = round.revision
 		if arrangement then
 			out.route = clock.track.route
 			out.courseLayout = clock.track.layout

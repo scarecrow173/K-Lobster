@@ -73,12 +73,12 @@ return function(test: (string, () -> ()) -> ())
 	test("a calibrated final eighth can still score before the mix commits", function()
 		local live = Session(Bus, Journal, {
 			variant = "G-1",
-			song = "g1",
+			song = "common",
 			controllers = { Front = "human", Rear = "human" },
 		})
 		local clock = live.round.clock
 		local boundary = clock.time(80)
-		-- Bars 17–20 end at 187.5 BPM. Leave the last eighth for the
+		-- The shared exercise ends bar 20 on P2 at 187.5 BPM. Leave the last eighth for the
 		-- second player, whose pad timestamp is corrected by 100 ms.
 		for _, note in live.round.notes do
 			if note.slot >= 128 and note.slot < 159 then
@@ -102,7 +102,7 @@ return function(test: (string, () -> ()) -> ())
 		local result = live.result()
 		local copy = Session(Bus, Journal, {
 			variant = "G-1",
-			song = "g1",
+			song = "common",
 			controllers = { Front = "recorded", Rear = "recorded" },
 			recording = result.acceptedInputs,
 		}).result()

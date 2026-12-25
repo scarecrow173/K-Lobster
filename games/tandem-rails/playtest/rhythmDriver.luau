@@ -8,10 +8,12 @@ local Journal = require("../../../packages/action-bus/src/InputJournal")
 local trial = serde.decode("json", io.readLine())
 if trial.planOnly then
 	local transport = require("../src/shared/RhythmTransport")
+	local chart = require("../src/shared/RhythmChart")
 	local ok, clock = pcall(transport, trial.song, trial.route, trial.seed)
 	local result = if ok
 		then {
 			duration = clock.duration,
+			chart = chart.revision(trial.song),
 			beats = clock.beats,
 			route = if clock.track then clock.track.route else nil,
 			layout = if clock.track then clock.track.layout else nil,

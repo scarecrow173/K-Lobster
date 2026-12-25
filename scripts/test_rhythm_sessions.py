@@ -58,6 +58,8 @@ class RhythmTest(unittest.TestCase):
                 context = {"song": song}
                 if mode == "G-2":
                     context["steering"] = "dpad"
+                elif song == "g1":
+                    context["chart"] = "spool-v1"
                 self.assertEqual(playtest.read(original / "inputs.json")["context"], context)
                 self.assertEqual(playtest.read(original / "result.json")["song"], song)
                 replay = dict(FIXED, seats={r: {"controller": "recorded"} for r in FIXED["seats"]},
@@ -68,6 +70,28 @@ class RhythmTest(unittest.TestCase):
                     self.run_fixed(mode, "other", replay)
         with self.assertRaisesRegex(ValueError, "match the variant"):
             self.run_fixed("G-1", "wrong", FIXED, "g2")
+
+    def test_old_spool_recordings_keep_the_exercise_on_both_seats(self):
+        compare = runpy.run_path(str(FOLDER / "compare_rhythm.py"))
+        # Pre-Spool journals carried no chart revision. Play one recorded
+        # seat and check that the partner still sees the same old prompts.
+        source = self.run_fixed("G-1", "practice", FIXED, "common")
+        record = playtest.read(source / "inputs.json")
+        record["context"] = {"song": "g1"}
+        old = self.root / "before.json"
+        old.write_text(json.dumps(record), encoding="utf-8")
+        replay = dict(FIXED, seats={"Front": {"controller": "recorded"}, "Rear": {"controller": "cpu"}},
+                      recording=str(old))
+        previous = self.run_fixed("G-1", "previous", replay, "g1")
+        result = playtest.read(previous / "result.json")
+        self.assertEqual((result["score"], result["FrontNotes"], result["RearNotes"]), (40400, 178, 178))
+        self.assertNotIn("chart", result)
+        self.assertEqual(compare["program_context"](result), {"song": "g1"})
+        self.assertEqual(playtest.read(previous / "inputs.json")["context"], record["context"])
+        record["context"]["chart"] = "unknown"
+        old.write_text(json.dumps(record), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "context mismatch"):
+            self.run_fixed("G-1", "invalid-revision", replay, "g1")
 
     def test_detour_replay_checks_resolved_route_layout_and_every_mix_boundary(self):
         verify = runpy.run_path(str(FOLDER / "compare_rhythm.py"))["verify_replay"]

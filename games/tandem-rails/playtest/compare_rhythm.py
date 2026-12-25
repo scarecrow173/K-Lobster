@@ -26,6 +26,10 @@ def trial_path(path, kinds=("agent",)):
 def program_context(result):
     song = result.get("song")
     context = {"song": song} if song else {}
+    if "chart" in result:
+        if result.get("mode") != "G-1" or song != "g1" or result["chart"] != "spool-v1":
+            raise ValueError("unknown rhythm chart")
+        context["chart"] = result["chart"]
     # Legacy exercises and pre-arrangement captures have no program fields.
     if not any(key in result for key in ("route", "mix", "legs", "arrangement", "courseLayout")):
         return context
@@ -83,7 +87,7 @@ def replay_data(folder, *, replay):
     chart = f"{mode}/{song}" if song else mode
     if "steering" in context:
         chart += "/dpad"
-    for key in ("route", "mix", "seed"):
+    for key in ("chart", "route", "mix", "seed"):
         if key in context:
             chart += "/" + str(context[key])
     timeline = {k: result[k] for k in ("courseLayout", "legs", "arrangement") if k in result}
