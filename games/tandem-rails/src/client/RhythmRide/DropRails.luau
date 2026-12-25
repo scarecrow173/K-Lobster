@@ -6,12 +6,12 @@ local cf, v = CFrame.new, Vector3.new
 local wood, metal, neon = Enum.Material.Wood, Enum.Material.Metal, Enum.Material.Neon
 local capacity = 48 -- 24 beats, including the bend visible past the lip and the racks behind the car
 
+type Move = (Part, CFrame) -> ()
 type Join = (Part, Vector3, Vector3, Vector3) -> ()
 
-local function station(parent: Instance, edge: number, slot: number, join: Join)
-	local frame = Instance.new("Model")
+local function station(parent: Instance, edge: number, slot: number, move: Move, join: Join)
+	local frame = Instance.new("Folder")
 	frame.Name = "DropFins"
-	frame.WorldPivot = cf()
 	local p = parts(frame, cf())
 	local tall, short = slot % 4 == 3, slot % 4 == 1
 	local lamp = tall or short
@@ -44,6 +44,16 @@ local function station(parent: Instance, edge: number, slot: number, join: Join)
 		end
 	end
 	local members = frame:GetChildren()
+	local fixed = {}
+	for _, child in members do
+		local part = child :: Part
+		table.insert(fixed, { part = part, offset = part.CFrame })
+	end
+	local function mount(plane: CFrame)
+		for _, item in fixed do
+			move(item.part, plane * item.offset)
+		end
+	end
 	local guards = {}
 	local deck = parts(parent, cf())
 	for _, side in { -1, 1 } do
@@ -68,17 +78,20 @@ local function station(parent: Instance, edge: number, slot: number, join: Join)
 			-- Clear the old curve when a rack leaves the pool window or the
 			-- player switches to a stationary scene in the middle of a turn.
 			if strength == 0 then
-				frame:PivotTo(cf())
+				mount(cf())
 				for _, bar in guards do
-					bar.rib.CFrame, bar.cap.CFrame = cf(), cf()
+					move(bar.rib, cf())
+					move(bar.cap, cf())
 				end
 			end
 		end
 		if strength == 0 then
 			return
 		end
-		frame:PivotTo(at(offset))
-		local a, b = at(offset - 0.25), at(offset + 0.25)
+		-- Each guard runs from this post to the next. The rail and the
+		-- two adjacent guards share the same half-beat endpoints.
+		local a, b = at(offset), at(offset + 0.5)
+		mount(a)
 		for _, bar in guards do
 			join(bar.rib, a * v(bar.x, -0.27, 0), b * v(bar.x, -0.27, 0), a.UpVector)
 			join(bar.cap, a * v(bar.x, 0.59, 0), b * v(bar.x, 0.59, 0), a.UpVector)
@@ -86,7 +99,7 @@ local function station(parent: Instance, edge: number, slot: number, join: Join)
 	end
 end
 
-return function(parent: Instance, edge: number, drops: { number }, join: Join)
+return function(parent: Instance, edge: number, drops: { number }, move: Move, join: Join)
 	local slots, pieces = {}, {}
 	for _, drop in drops do
 		for slot = 2 * (drop + 3), 2 * (drop + 25) do
@@ -94,7 +107,7 @@ return function(parent: Instance, edge: number, drops: { number }, join: Join)
 		end
 	end
 	for i = 0, capacity - 1 do
-		pieces[i] = station(parent, edge, i, join)
+		pieces[i] = station(parent, edge, i, move, join)
 	end
 	return function(beat: number, at: (number) -> CFrame, reduced: boolean)
 		local first = math.floor(beat * 2) - 5

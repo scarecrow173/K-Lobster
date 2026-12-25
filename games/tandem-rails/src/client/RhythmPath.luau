@@ -81,7 +81,12 @@ local function path(clock: Transport.Clock)
 			-depth + (depth + p.Z) * bend * 0.85
 		)
 	end
+	-- Ties, guards, lights and notes often ask for the same section.
+	-- A pose is valid only until the next sample, even at the same time
+	-- (the anchor or the motion setting may have changed).
+	local poses: { [number]: CFrame } = {}
 	local function update(seconds: number, line: CFrame, still: boolean?, burstAt: number?)
+		table.clear(poses)
 		local m = sample(seconds, burstAt)
 		ride.motion = m
 		beat, anchor, reduced = m.beat, line, still == true
@@ -99,14 +104,24 @@ local function path(clock: Transport.Clock)
 		end
 		return beat
 	end
-	local function at(s: number): CFrame
+	local function plane(s: number): CFrame
 		if s <= 0 then
 			return anchor * cf(position(s))
 		end
 		local p = position(s)
 		local tangent = position(s + 0.025) - position(s - 0.025)
-		local bank = if reduced then 0 else -math.rad(14) * course.turn(beat + s) * smooth((s - horizon) / 4)
+		local bank = if reduced or s <= horizon
+			then 0
+			else -math.rad(14) * course.turn(beat + s) * smooth((s - horizon) / 4)
 		return anchor * CFrame.lookAt(p, p + tangent) * angles(0, 0, bank)
+	end
+	local function at(s: number): CFrame
+		local pose = poses[s]
+		if not pose then
+			pose = plane(s)
+			poses[s] = pose
+		end
+		return pose
 	end
 	return { course = course, update = update, at = at, ride = ride }
 end

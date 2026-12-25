@@ -173,7 +173,7 @@ return function(parent: Instance, layout: Layout.CrossSection, clock: Transport.
 	local beacons = signals(parent, edge, clock, route.course.drops)
 	local bridges = gantry(parent, edge, clock)
 	local move, flush = batch()
-	local reflectors = dropRails(parent, edge, route.course.drops, function(part, a, b, up)
+	local reflectors = dropRails(parent, edge, route.course.drops, move, function(part, a, b, up)
 		beam(move, part, a, b, up)
 	end)
 	local function pool(total: number, beats: number)
