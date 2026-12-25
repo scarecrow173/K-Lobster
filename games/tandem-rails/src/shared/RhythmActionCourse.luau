@@ -4,7 +4,7 @@
 local Transport = require("./RhythmTransport")
 local Course = {
 	songs = { ["G-1X"] = "g1", ["G-2X"] = "g2" } :: { [string]: string },
-	revision = "workshop-v2",
+	revisions = { ["G-1X"] = "workshop-v2", ["G-2X"] = "workshop-v3" } :: { [string]: string },
 	sight = 7,
 	low = 2.65,
 	fence = 5.25,
@@ -23,7 +23,8 @@ export type Station = {
 -- Each strip covers four bars. Positive/negative posts belong to red/blue in
 -- the twin ride. On the shared ride they mark the right/left side of the bed.
 -- A rocker launches the OTHER car over a spool two beats later.
--- A ramp points at the low arch. The cheese is over the opposite fence.
+-- Each spring faces the fence and cheese. A low hop can take the other
+-- lane, or turn there after landing.
 type Strip = { { any } }
 local twin: { Strip } = {
 	{ { 5, "spool", 1 }, { 8, "spool", -1 }, { 12, "spool", 0 } },
@@ -99,7 +100,7 @@ function Course.make(mode: string, clock: Transport.Clock): { Station }
 				add(beat, kind, 1, sign)
 				if kind == "ramp" then
 					add(beat + 1, "rail", 1, 0)
-					add(beat + 3, "arch", 1, sign)
+					add(beat + 3, "arch", 1, -sign)
 				end
 			end
 		end

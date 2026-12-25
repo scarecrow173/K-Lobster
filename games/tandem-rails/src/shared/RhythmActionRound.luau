@@ -83,6 +83,11 @@ local function new(mode: string, clock: Transport.Clock, emit: Event?)
 	end
 	local function jump(side: number, beat: number, high: boolean)
 		local c = cars[side]
+		if not split then
+			-- Stop even an unfinished lane change at the axle's actual position.
+			local x = across(c, beat)
+			c.from, c.turnAt, c.lane = x, beat, x
+		end
 		c.up, c.down = beat, beat + (if high then 4 else 2)
 		c.height = if high then 8.8 else 4.4
 		c.brace, c.plunge, c.load = false, false, nil
@@ -239,7 +244,7 @@ local function new(mode: string, clock: Transport.Clock, emit: Event?)
 				jump(side, beat, false)
 			end
 		elseif side == 1 then
-			if key == "A" or not down then
+			if key == "A" or not down or beat < c.down then
 				return
 			end
 			local lane = if key == "L" then -1 else 1
@@ -296,7 +301,7 @@ local function new(mode: string, clock: Transport.Clock, emit: Event?)
 			song = clock.song,
 			elapsed = clock.duration,
 			clear = true,
-			chart = Map.revision,
+			chart = Map.revisions[mode],
 			score = stats.points,
 			maxScore = maximum,
 			scoreRate = stats.points / maximum,

@@ -17,7 +17,7 @@ if trial.planOnly then
 	local result = if ok
 		then {
 			duration = clock.duration,
-			chart = if actionSong then ActionMap.revision else chart.revision(trial.song),
+			chart = if actionSong then ActionMap.revisions[trial.variant] else chart.revision(trial.song),
 			beats = clock.beats,
 			route = if clock.track then clock.track.route else nil,
 			layout = if clock.track then clock.track.layout else nil,

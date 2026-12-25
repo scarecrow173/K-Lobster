@@ -1,6 +1,6 @@
 --!strict
--- Work from the same visible props and car motion as a pad player. In
--- particular, the arch has no good lane until we have seen the takeoff.
+-- Work from the same visible props and car motion as a pad player.
+-- A missed launch leaves time to steer to the arch after a short hop.
 local Action = require("./RhythmActionRound")
 type Scene = Action.Scene
 return function(split: boolean, side: number, reaction: number?)
@@ -43,7 +43,7 @@ return function(split: boolean, side: number, reaction: number?)
 					end
 				end
 			elseif side == 1 then
-				if d > 1.44 then
+				if car.airborne or d > 1.44 then
 					continue
 				end
 				local target = 0
@@ -52,7 +52,7 @@ return function(split: boolean, side: number, reaction: number?)
 				elseif k == "ramp" then
 					target = if focus == "Link" then prop.lane else -prop.lane
 				elseif k == "arch" then
-					target = if car.boosted then -prop.lane else prop.lane
+					target = prop.lane
 				end
 				if target ~= 0 then
 					if target * car.x < 0.72 then

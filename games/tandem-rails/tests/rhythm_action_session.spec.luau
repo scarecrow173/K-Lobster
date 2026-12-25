@@ -57,6 +57,10 @@ return function(test: (string, () -> ()) -> ())
 					end
 					local out = session.result()
 					assert(
+						out.chart == (if mode == "G-2X" then "workshop-v3" else "workshop-v2"),
+						"wrong replay version"
+					)
+					assert(
 						out.score == out.maxScore and out.bumps == 0 and out.cheese >= 20,
 						route .. " missed a clearance"
 					)
@@ -74,7 +78,7 @@ return function(test: (string, () -> ()) -> ())
 		assert(run.round.stats.recoveries >= 1 and scene.cheese >= 1, "missing fallback jump or return launch")
 		assert(#scene.cars == 2 and not (scene :: any).lanes, "the motor received hidden symbols")
 	end)
-	test("The motor changes landing lanes when the other seat switches from a tap to a full charge", function()
+	test("The driver commits on the ground and can recover after a short leap", function()
 		local function play(focus: string)
 			local run = Session(Bus, Journal, {
 				variant = "G-2X",
@@ -89,8 +93,8 @@ return function(test: (string, () -> ()) -> ())
 		end
 		local high, boosted = play("Link")
 		local low, safe = play("Steady")
-		assert(boosted.cheese == 1 and high.cars[1].x > 0.9, "high route steered into the lintel")
-		assert(safe.tunnels == 1 and low.cars[1].x < -0.9, "low route missed the opening")
+		assert(boosted.cheese == 1 and high.cars[1].x < -0.9, "driver left the launch lane")
+		assert(safe.tunnels == 1 and low.cars[1].x > 0.9, "missed the opening after landing")
 		local _, idle = play("Wait")
 		assert(idle.collisions > safe.collisions, "a waiting seat should not get automatic lifts")
 	end)
@@ -108,6 +112,17 @@ return function(test: (string, () -> ()) -> ())
 		assert(run.round.stats.tosses == 0, "contact before the second pad could arrive")
 		run.step(6.51, { -30, 90 })
 		assert(run.round.stats.tosses == 1, "missed the ramp")
+		local other = if lane == "L" then "R" else "L"
+		local takeoff = run.view(6.51).cars[1].x
+		assert(run.send(1, lane, false, 6.55))
+		assert(run.send(1, other, true, 6.6))
+		run.step(8.15, { -30, 90 })
+		assert(run.view(8.15).cars[1].x == takeoff, "held input changed the lane on landing")
+		assert(run.round.stats.cheese == 1, "an airborne turn forfeited the cheese")
+		assert(run.send(1, other, false, 8.2))
+		assert(run.send(1, other, true, 8.25))
+		run.step(8.65, { -30, 90 })
+		assert(run.view(8.65).cars[1].x == -takeoff, "fresh ground input was lost")
 		local out = run.result()
 		assert(out.acceptedInputs[1].seat == "Front", "incorrect timestamp order")
 		checkReplay(out, 1)

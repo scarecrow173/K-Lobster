@@ -15,12 +15,14 @@ local function firstRelay(sender: boolean, receiver: boolean)
 	return round
 end
 
-local function gate(enter: string, charge: boolean, exit: string)
+local function gate(enter: string, charge: boolean, turn: number?)
 	local round = Action("G-2X", Clock("g2"))
 	round.control(1, enter, true, 14)
 	round.control(2, "A", true, if charge then 14.9 else 15.9)
 	round.control(2, "A", false, 16.1)
-	round.control(1, exit, true, 18)
+	if turn then
+		round.control(1, "R", true, turn)
+	end
 	round.advance(19)
 	return round
 end
@@ -61,17 +63,42 @@ return function(test: (string, () -> ()) -> ())
 		end
 		assert(dive(15.45) == 1 and dive(15.92) == 0, "an airborne sender must actually reach the plank")
 	end)
-	test("Both the axle and spring load decide which side of the arch is traversable", function()
-		local high = gate("L", true, "R")
-		assert(high.stats.cheese == 1 and high.stats.tosses == 1, "charge and alignment should reach the cheese")
-		assert(gate("L", true, "L").stats.collisions == high.stats.collisions + 1, "hit the lintel")
-		local low = gate("L", false, "L")
-		assert(low.stats.tunnels == 1 and low.stats.cheese == 0, "short jump should fit under the arch")
-		assert(gate("L", false, "R").stats.collisions == low.stats.collisions + 1, "hit the fence")
-		assert(gate("R", true, "L").stats.tunnels == 1, "a loaded car missing the ramp should still take the tunnel")
+	test("A high jump clears the fence straight ahead and a low jump can turn only after landing", function()
+		local high = gate("L", true, nil)
+		assert(high.stats.cheese == 1 and high.stats.tosses == 1, "the spring must point at the cheese")
+		local attempted = gate("L", true, 18)
+		assert(attempted.stats.cheese == 1 and attempted.view(19).cars[1].x == -1, "steered in a high arc")
+		local low = gate("R", false, nil)
+		assert(low.stats.tunnels == 1 and low.stats.cheese == 0, "a short jump should fit under the arch")
+		assert(gate("R", true, nil).stats.tunnels == 1, "missing the spring should leave the low route open")
+		assert(gate("L", false, nil).stats.collisions == high.stats.collisions + 1, "hit the fence")
+		assert(gate("L", false, 17.99).stats.tunnels == 0, "an airborne press was queued on landing")
+		assert(gate("L", false, 18).stats.tunnels == 1, "steering should return the instant the wheels land")
 		high.control(2, "A", true, 19.5)
 		high.advance(20)
 		assert(high.stats.cushions == 1 and high.cars[1].cushioned, "holding on descent should cushion the landing")
+	end)
+	test("Takeoff freezes an unfinished turn at the axle position without snapping or buffering", function()
+		local turns = 0
+		local round = Action("G-2X", Clock("g2"), function(_, kind)
+			if kind == "turn" then
+				turns += 1
+			end
+		end)
+		round.control(1, "R", true, 10)
+		round.control(2, "A", true, 10.1)
+		local x = round.view(10.3).cars[1].x
+		assert(x > 0 and x < 1, "expected to be part way through the turn")
+		round.control(2, "A", false, 10.3)
+		round.control(1, "L", true, 10.3)
+		round.control(1, "R", true, 11.7)
+		for _, t in { 10.3, 10.7, 11.7, 12.29, 12.3, 12.9 } do
+			round.advance(t)
+			assert(round.view(t).cars[1].x == x, "flight drifted, snapped to a rail or resumed a stale turn")
+		end
+		assert(turns == 1, "rejected inputs should not sound like a turn")
+		round.control(1, "R", true, 13)
+		assert(round.view(13.7).cars[1].x == 1, "a fresh turn must finish the last stretch after landing")
 	end)
 	test("A clearance is a range of trajectories, and lateral motion cannot teleport", function()
 		for _, start in { 3.55, 4, 4.48 } do

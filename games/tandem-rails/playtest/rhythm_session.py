@@ -19,8 +19,9 @@ RIDES = {"G-1X": "g1", "G-2X": "g2"}
 RIDE_RULES = {
     "G-1X": "Two cars: Front drives red (1), Rear blue (2). A rocker on your side launches your partner. "
             "Jump low if they miss. Diving early while airborne can strike a spool.",
-    "G-2X": "One car: Front steers, Rear compresses the spring. Align and charge for height. "
-            "Steer through the arch if low or across to the opposite fence if high.",
+    "G-2X": "One car: Front steers on the ground, Rear jumps. Choose a lane before takeoff. "
+            "Charge on the spring to clear the fence straight ahead. A low hop can use the other lane "
+            "or turn to the arch after landing. The car cannot steer in the air.",
 }
 RIDE_FOCUS = {
     "Steady": "Take the low route and jump independently. Avoid starting a launch.",
@@ -60,8 +61,10 @@ def request(role, frame):
     """Pass only the visible playfield and HUD, never the course plan or input record."""
     if frame["mode"] in RIDES:
         view = {k: frame[k] for k in ("mode", "song", "beat", "elapsed", "bpm", "cheese", "bumps")}
-        view["cars"] = [{k: car[k] for k in ("x", "height", "boosted", "charging", "braced")}
-                        for car in frame["cars"]]
+        fields = ("x", "height", "boosted", "charging", "braced")
+        if frame["mode"] == "G-2X":
+            fields += ("airborne",)
+        view["cars"] = [{k: car[k] for k in fields} for car in frame["cars"]]
         view["obstacles"] = [{k: prop[k] for k in ("kind", "distance", "side", "lane")}
                              for prop in frame["obstacles"]]
         return dict(role=role, event="rhythmFocus", view=view, actions=list(RIDE_FOCUS),

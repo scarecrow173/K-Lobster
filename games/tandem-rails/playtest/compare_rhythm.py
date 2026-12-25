@@ -28,7 +28,10 @@ def program_context(result):
     song = result.get("song")
     context = {"song": song} if song else {}
     if result["mode"] in RIDES:
-        if result.get("chart") not in ("workshop-v1", "workshop-v2") or song not in ("common", RIDES[result["mode"]]):
+        revisions = {"workshop-v1", "workshop-v2"}
+        if result["mode"] == "G-2X":
+            revisions.add("workshop-v3")
+        if result.get("chart") not in revisions or song not in ("common", RIDES[result["mode"]]):
             raise ValueError("unknown action course or song")
         context["chart"] = result["chart"]
     elif "chart" in result:
