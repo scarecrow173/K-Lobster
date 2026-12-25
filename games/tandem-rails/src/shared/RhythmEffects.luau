@@ -14,6 +14,7 @@ local grades = {
 	GOOD = { 0.48, 0.78 },
 }
 local Effects = {}
+local cruiseWind, rushWind = 0.19, 0.45
 export type Voice = { gain: number?, rate: number }
 
 function Effects.bank(track: any, mode: string)
@@ -43,7 +44,7 @@ function Effects.bank(track: any, mode: string)
 		end
 	end
 	add("joint", 2, 0.29)
-	for name, level in { wind = 0.19, wheel = 0.13, flange = 0.04 } do
+	for name, level in { wind = rushWind, wheel = 0.13, flange = 0.04 } do
 		add(name, 1, level)
 		bank[name].continuous = true
 	end
@@ -119,7 +120,10 @@ function Effects.new(
 			beat += 1
 		end
 		local m = motion(t, burstAt)
-		audio.mix("wind", m.air, 0.88 + 0.24 * m.air)
+		-- A short gust as the car accelerates. The long descent keeps its
+		-- original level and pitch so the next phrase stays audible.
+		local wind = cruiseWind + (rushWind - cruiseWind) * m.surge
+		audio.mix("wind", m.air * wind / rushWind, 0.88 + 0.24 * m.air)
 		audio.mix("wheel", m.roll, m.speed / (rail.studsPerBeat / R.beat))
 		audio.mix("flange", m.friction, 0.86 + 0.12 * m.load + 0.15 * math.abs(m.turn))
 	end

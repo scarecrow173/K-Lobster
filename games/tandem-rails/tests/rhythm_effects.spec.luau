@@ -256,7 +256,8 @@ return function(test: (string, () -> ()) -> ())
 			assert(
 				sampled[63].wind < 0.01
 					and sampled[64].metal < 0.01
-					and sampled[65].wind > 0.75
+					and bank.wind.gain * sampled[65].wind > 0.3
+					and sampled[65].wind > 2 * sampled[76].wind
 					and sampled[65].wheel > 10 * sampled[63].wheel,
 				"the lift should breathe for one beat and roar on the next"
 			)
