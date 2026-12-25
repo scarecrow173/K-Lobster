@@ -17,5 +17,6 @@
 | 猫を人が動かすと何が変わるか | [非対称対戦](research/asymmetric.md) |
 | 三つの遊びがどこで助け合い、衝突するか | [ジャンル間の相互作用](research/genre-interactions.md) |
 | 地形への対処がリズムになり、相棒の動きで次の手を変えるには | [G-1X・G-2X の設計仮説](research/rhythm-cooperation.md) |
+| 曲に合わせて手を動かす場面と、手の動きが曲になる場面をどう作り分けるか | [Thumper と6作品の操作・音楽・協力の比較](research/music-action-games.md) |
 
 企画書には試作で確かめたい仮説を残す。現在の狙いは [VISION](../../../../games/tandem-rails/VISION.md)、すでに行った測定は[プレイテスト記録](../playtest/README.md)を参照。
