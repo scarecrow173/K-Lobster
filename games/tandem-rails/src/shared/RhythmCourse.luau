@@ -91,6 +91,7 @@ local function new(clock: Transport.Clock)
 	-- tangent must be scaled by the length of the span being traversed.
 	local steps = clock.beats * resolution
 	local stations = { [0] = 0 }
+	local valleys: { number } = {}
 	local forward, height, lateral = { [0] = 0 }, { [0] = 0 }, { [0] = 0 }
 	local pitch, yaw = { [0] = 0 }, { [0] = 0 }
 	local dz, dy, dx = { [0] = 1 }, { [0] = 0 }, { [0] = 0 }
@@ -98,6 +99,13 @@ local function new(clock: Transport.Clock)
 		stations[i] = travel.at(i / resolution)
 		local step = stations[i] - stations[i - 1]
 		pitch[i], yaw[i] = tangent(stations[i])
+		-- The first level tangent after each plunge marks the bottom. Pounce
+		-- pulls out within its phrase, not at a music section boundary.
+		local drop = travel.drops[#valleys + 1]
+		if drop and i / resolution > drop and pitch[i - 1] < 0 and pitch[i] >= 0 then
+			local u = -pitch[i - 1] / (pitch[i] - pitch[i - 1])
+			table.insert(valleys, clock.time((i - 1 + u) / resolution))
+		end
 		local grade, heading = (pitch[i - 1] + pitch[i]) / 2, (yaw[i - 1] + yaw[i]) / 2
 		local direction = math.cos(pitch[i])
 		dz[i], dy[i], dx[i] = direction * math.cos(yaw[i]), math.sin(pitch[i]), direction * math.sin(yaw[i])
@@ -106,6 +114,7 @@ local function new(clock: Transport.Clock)
 		height[i] = height[i - 1] + step * math.sin(grade)
 		lateral[i] = lateral[i - 1] + horizontal * math.sin(heading)
 	end
+	assert(#valleys == #travel.drops, "a drop needs a pull-out")
 	local function point(beat: number): (number, number, number, number, number)
 		-- Continue straight through the count-in and beyond the finish.
 		if beat <= 0 then
@@ -148,6 +157,7 @@ local function new(clock: Transport.Clock)
 	return {
 		studsPerBeat = studsPerBeat,
 		drops = travel.drops,
+		valleys = table.freeze(valleys),
 		atBeat = travel.at,
 		distance = function(t: number): number
 			return (travel.at(clock.at(t)))

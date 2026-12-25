@@ -39,14 +39,32 @@ local function path(clock: Transport.Clock)
 		-- Restore the silhouettes of the hills beyond the last readable cue.
 		local bend = 0.31 + 0.69 * smooth((s - 3.7) / 7.5)
 		local relief = 0.025 + 0.82 * smooth((s - horizon) / 7)
-		local pitch = if reduced then 0.08 else 0.075 - 0.055 * ride.motion.climb + 0.03 * ride.motion.dive
+		local m = ride.motion
+		local pitch = if reduced then 0.08 else 0.075 - 0.055 * m.climb + 0.03 * m.dive
 		-- Keep some of the world-space drop in the distance so the pull-out
 		-- can be seen below the crest before the cart itself pitches over.
 		local plunge = math.min(y - y0, 0) * 0.24 * smooth((s - horizon) / 7)
 		local rise = p.Y * relief + plunge
 		local limit = 0.30 * depth
+		if not reduced then
+			-- Open the far side of the valley below the reading window.
+			-- Let the bend rise into view again as the lens catches up.
+			local reveal = smooth((s - 3.75) / 5.85)
+			rise += reveal * (0.53 * math.min(0, y - y0) * (1 - 0.92 * m.chase) * (1 - 0.84 * m.load) + p.Y * 0.16)
+			local bankAhead = m.chase * (1 - 0.88 * m.load) * smooth((s - 4.02) / 4.7) * math.exp(-((s - 9) / 10.5) ^ 2)
+			rise += depth * 0.165 * bankAhead
+			limit = depth * (0.30 + 0.19 * m.peek + 0.04 * m.chase)
+			pitch += 0.087 * m.peek - 0.026 * m.chase + 0.032 * m.load
+		end
 		local fall = pitch * (depth - 11 * (1 - math.exp(-depth / 11)))
-		return v(p.X * bend, rise / (1 + math.abs(rise) / limit) - fall, -depth + (depth + p.Z) * bend * 0.85)
+		local swing = if reduced
+			then 0
+			else (0.86 * m.peek + 0.56 * m.chase) * (1 - 0.68 * m.load) * smooth((s - horizon) / 9.5)
+		return v(
+			p.X * bend * (1 + swing),
+			rise / (1 + math.abs(rise) / limit) - fall,
+			-depth + (depth + p.Z) * bend * 0.85
+		)
 	end
 	local function update(seconds: number, line: CFrame, still: boolean?, burstAt: number?)
 		local m = sample(seconds, burstAt)

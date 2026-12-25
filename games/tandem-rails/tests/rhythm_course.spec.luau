@@ -142,6 +142,36 @@ return function(test: (string, () -> ()) -> ())
 			end
 		end
 	end)
+	test("a rider leads the lens over the edge, then settles at the actual valley", function()
+		local clock = Transport("g1", "boss")
+		local course = Course(clock)
+		local sample = Motion(clock, course)
+		near(course.valleys[1], clock.time(96))
+		for i, drop in course.drops do
+			local lip, bottom = clock.time(drop), course.valleys[i]
+			local pair = clock.time(drop - 1)
+			for _, t in { pair, pair + 0.18, lip, lip + 0.14 } do
+				local frame = sample(t, pair)
+				near(frame.peek, 1)
+				near(frame.chase, 0)
+				assert(frame.airtime > 0.3 and frame.compression == 0, "no float over the edge")
+			end
+			near(sample(lip + 0.18).airtime, 1)
+			assert(sample(lip + 0.55).chase > 0.4 and sample(lip + 1).chase > 0.99, "camera did not catch up")
+			near(sample(lip + 1).airtime, 0)
+			near(sample(bottom - 0.05).compression, 0)
+			near(sample(bottom + 0.025).compression, 1)
+			near(sample(bottom + 0.14).compression, 0)
+			local _, _, pitch = course.point(clock.at(bottom))
+			near(pitch, 0)
+			for _, t in { lip, bottom } do
+				local a, b = sample(t - 1e-7), sample(t + 1e-7)
+				for _, key in { "peek", "chase", "load", "lookBeats", "energy" } do
+					assert(math.abs(a[key] - b[key]) < 1e-5, "camera snapped at " .. key)
+				end
+			end
+		end
+	end)
 	test("incoming lights anticipate just the tempo changes by two bars", function()
 		local clock = Transport("g2")
 		local course = Course(clock)

@@ -9,6 +9,36 @@ local function smooth(x: number)
 	return u * u * (3 - 2 * u)
 end
 
+-- Beat-relative anticipation follows the score. The body, lens and short
+-- landing pulse use seconds so their phase difference survives a BPM change.
+local function rollover(
+	clock: Transport.Clock,
+	course: Course.Course,
+	beat: number,
+	seconds: number,
+	crest: number,
+	dive: number
+)
+	local hang, airtime, chase, compression = 0, 0, dive, 0
+	for i, drop in course.drops do
+		local offset = beat - drop
+		if offset >= -7 and offset <= 9 then
+			local age = seconds - clock.time(drop)
+			local approach = smooth((offset + 3) / 2)
+			local depart = smooth((age - 0.15) / 0.87)
+			local window = smooth((offset + 7) / 3) * (1 - smooth((offset - 6) / 3))
+			crest = crest * (1 - window) + approach * (1 - smooth((offset - 3) / 1.5))
+			hang = approach * (1 - smooth(age / 0.23))
+			airtime = approach * (0.33 + 0.67 * smooth(age / 0.18)) * (1 - smooth((age - 0.22) / 0.55))
+			local blend = approach * (1 - smooth((offset - 3.25) / 2))
+			chase = dive + (depart - dive) * blend
+		end
+		local bottom = seconds - course.valleys[i]
+		compression = math.max(compression, smooth((bottom + 0.045) / 0.07) * (1 - smooth((bottom - 0.025) / 0.11)))
+	end
+	return crest, hang, airtime, chase, compression
+end
+
 local function new(clock: Transport.Clock, course: Course.Course)
 	local function sample(seconds: number, burstAt: number?)
 		local beat = clock.at(seconds)
@@ -25,16 +55,19 @@ local function new(clock: Transport.Clock, course: Course.Course)
 			+ change * multiplier * 6 * u * (1 - u) / 0.8
 		local _, _, before = course.point(beat - 4)
 		local _, _, after = course.point(beat + 4)
-		local crest = smooth((before - after - math.rad(22)) / math.rad(30))
+		local curvatureCue = smooth((before - after - math.rad(22)) / math.rad(30))
 		local climb = smooth(pitch / math.rad(32))
 		local dive = smooth(-pitch / math.rad(43))
+		local crest, hang, airtime, chase, compression = rollover(clock, course, beat, seconds, curvatureCue, dive)
 		local turn = course.turn(beat)
-		-- Pull-out pressure increases with speed squared and upward curvature.
+		-- Ease the perceived tempo step so the view does not snap at the
+		-- valley. Only the actual (unsmoothed) speed drives wheel rotation.
+		local felt = speed - change * multiplier * (1 - smooth((seconds - section.seconds) / 0.60))
 		local curvature = (after - before) / (course.atBeat(beat + 4) - course.atBeat(beat - 4))
-		local load = smooth(speed * speed * curvature / 12)
+		local load = smooth(felt * felt * curvature / 12)
 		local age = if burstAt then seconds - burstAt else math.huge
 		local burst = smooth(age / 0.18) * (1 - smooth((age - 0.18) / 0.58))
-		local tempoEnergy = smooth((speed / course.studsPerBeat - 2) / 1.125)
+		local tempoEnergy = smooth((felt / course.studsPerBeat - 2) / 1.125)
 		-- Fade the section cue instead of stepping the running sounds on a key change.
 		local prior = previous.energy or 2
 		local cue = prior + ((section.energy or 2) - prior) * smooth(u)
@@ -59,6 +92,11 @@ local function new(clock: Transport.Clock, course: Course.Course)
 			climb = climb,
 			dive = dive,
 			crest = crest,
+			hang = hang,
+			airtime = airtime,
+			chase = chase,
+			peek = crest * (1 - chase),
+			compression = compression,
 			load = load,
 			speed = speed,
 			acceleration = acceleration,

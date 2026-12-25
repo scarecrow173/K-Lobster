@@ -86,13 +86,15 @@ return function(coaches: { Cart.Coach }, riders: { Model }, receivers: { [number
 		local reduced = GuiService.ReducedMotionEnabled
 		local scale = if reduced then 0.22 else 1
 		local m = if reduced then nil else motion
+		local float = if m then m.airtime else 0
+		local compression = if m then m.compression else 0
 		local turn, pitch = if m then m.turn else 0, if m then m.pitch else 0
 		local accel = if m then math.clamp(m.acceleration / 43, -1, 1) else 0
-		suspension:setGoal(if m then 0.22 * m.crest - 0.17 * m.load else 0)
+		suspension:setGoal(if m then 0.22 * m.peek - 0.17 * m.load else 0)
 		tail:setGoal(turn)
 		local travel = suspension:step(dt)
 		local sway = tail:step(dt)
-		local lift = if reduced then 0 else travel
+		local lift = if reduced then 0 else travel + float * 0.12 - compression * 0.18
 		local front = state.hands[1]
 		local tilt = 0
 		if not split then
@@ -107,7 +109,7 @@ return function(coaches: { Cart.Coach }, riders: { Model }, receivers: { [number
 			receiver(receivers[1], front, 1, t, orange)
 		end
 		local flutter = if m then 0.12 * m.air * math.sin(visual * 17) else 0
-		local weight = 0.058 * accel + 0.25 * lift
+		local weight = 0.058 * accel + 0.25 * lift + 0.075 * float - 0.10 * compression
 		for _, car in cars do
 			local coach, side = car.coach, car.side
 			local hand = state.hands[side]
@@ -123,7 +125,7 @@ return function(coaches: { Cart.Coach }, riders: { Model }, receivers: { [number
 				* angles(pitch * 0.17 + 0.026 * accel, -0.036 * turn, -tilt * coach.lean - coach.bank * turn)
 			coach.body:PivotTo(pose)
 			coach.tail.model:PivotTo(
-				pose * coach.tail.pivot * angles(-lift * 0.8 + flutter, if m then -0.49 * sway else 0, 0)
+				pose * coach.tail.pivot * angles(-lift * 0.8 - 0.26 * float + flutter, if m then -0.49 * sway else 0, 0)
 			)
 			for sign, ear in coach.ears do
 				local active, echo, glow = bounce, 0, hit
@@ -143,7 +145,7 @@ return function(coaches: { Cart.Coach }, riders: { Model }, receivers: { [number
 					pose
 						* ear.pivot
 						* angles(
-							-0.32 * lift + 0.45 * flutter,
+							-0.32 * lift - 0.18 * float + 0.45 * flutter,
 							0,
 							-sign * active * Layout.earAngle + lift * 0.17 * sign
 						)
@@ -154,7 +156,9 @@ return function(coaches: { Cart.Coach }, riders: { Model }, receivers: { [number
 				ear.velvet.Color = car.velvet:Lerp(car.accent, glow)
 				ear.light.Brightness = 1.65 + 2.65 * glow
 			end
-			local seated = pose * cf(0, lift * 0.56, 0)
+			-- Decorative travel only. Wheels, note positions and judgments
+			-- stay on the shared rail, even while the rider is airborne.
+			local seated = pose * cf(0, lift * 0.56 + 0.42 * float - 0.16 * compression, 0)
 			if not split then
 				riders[1]:PivotTo(seated * positions[1] * angles(weight, 0, -tilt * 0.04 + 0.054 * turn))
 			end
