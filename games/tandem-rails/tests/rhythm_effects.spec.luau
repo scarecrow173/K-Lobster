@@ -171,6 +171,49 @@ return function(test: (string, () -> ()) -> ())
 			end
 		end
 	end)
+	test("a missed first Spool pair still lets the partners pass, refill and burst", function()
+		local clock = transport("g1")
+		local sounds: { [string]: number } = {}
+		local now = 0
+		local fx = Effects.new(clock, {
+			position = function()
+				return now
+			end,
+			immediate = function(key)
+				sounds[key] = (sounds[key] or 0) + 1
+				return true
+			end,
+			mix = function() end,
+		}, function(key, at)
+			assert(at > now, "team reply without time for the pickup")
+			sounds[key] = (sounds[key] or 0) + 1
+		end)
+		local round = Chart.run("G-1", R, "g1", fx.miss)
+		for _, note in round.notes do
+			now = clock.slot(note.slot)
+			local bar = math.floor(note.slot / 8) + 1
+			if bar == 4 and note.link == "sync" and note.side == 2 then
+				continue
+			end
+			local hit, kind = round.input(note.side, "down", "", now)
+			assert(hit, "lost the following attack")
+			fx.hit(note.side, "down", hit, kind)
+			if bar == 5 and note.slot % 8 == 6 then
+				assert(kind == "relay" and sounds["g1-pass"] == 1, "next bar should still answer")
+			elseif bar == 16 and note.link == "burst" and note.side == 2 then
+				assert(round.stats.gauge == 95 and not sounds["g1-burst"], "unearned first burst")
+			end
+		end
+		assert(
+			sounds["g1-left"] == 132 and sounds["g1-right"] == 131 and sounds["g1-miss"] == 1,
+			"wrong feedback for missed pair"
+		)
+		assert(
+			sounds["g1-together"] == 28 and sounds["g1-pass"] == 20 and sounds["g1-burst"] == 3,
+			"wrong response after recovery"
+		)
+		assert(round.stats.points == round.maximum - 500, "lost more than a hit, a sync and the first burst")
+	end)
 	test("rolling audio follows each score and the lift lands on its authored quarters", function()
 		for _, song in { "g1", "g2", "common" } do
 			local clock = transport(song)
