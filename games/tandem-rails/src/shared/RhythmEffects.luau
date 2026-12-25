@@ -160,7 +160,15 @@ function Effects.new(
 			play(sound, if kind == "jump" then 0.56 else 0.41, if kind == "cheese" then 1.15 else 1)
 		end
 		if link then
-			reply(link, beatAt * 2, at)
+			-- Contact is known only after the axle crosses the obstacle. If
+			-- the next downbeat is over half a bar away, answer with the
+			-- next-beat chord while the pair is still completing this jump.
+			if link == "burst" and beatAt % 4 < 2 then
+				burstAt = at
+				reply("cooperation", beatAt * 2, at)
+			else
+				reply(link, beatAt * 2, at)
+			end
 		end
 	end
 	local function hit(side: number, action: string, note: Chart.Note, link: string?)

@@ -11,6 +11,38 @@ return function(test: (string, () -> ()) -> ())
 		assert(not pcall(Chart.run, "G-2", R, "g1"), "shared cart accepted Relay")
 		assert(not pcall(Chart.run, "G-2", R, "boss"), "branch without a chart was playable")
 	end)
+	test("Action pickups answer within two beats even when the fourth cheese lands on a downbeat", function()
+		for _, song in { "g1", "g2", "common" } do
+			local clock = transport(song)
+			local beat, clicks, answers = 0, 0, 0
+			local audio = {
+				immediate = function()
+					clicks += 1
+					return true
+				end,
+				position = function()
+					return clock.time(beat) + 0.02
+				end,
+			}
+			local effects = Effects.new(clock, audio, function(key, impact, _, requested)
+				answers += 1
+				local untilBar = 4 - beat % 4
+				local kind = if untilBar <= 2 then "burst" else "cooperation"
+				local goal = beat + (if untilBar <= 2 then untilBar else 1)
+				local palette = Music.tracks[clock.section(impact).song]
+				assert(key == palette[kind] and clicks == answers, "wrong response or no instant pickup")
+				assert(
+					math.abs(impact - clock.time(goal)) < 1e-6 and requested == impact,
+					"late echo after the landing"
+				)
+			end)
+			for _, b in { 40, 41, 42, 43, 62, 63, 64, 120 } do
+				beat = b
+				effects.action(1, "cheese", b, "burst")
+			end
+			assert(answers == 8, "missing response")
+		end
+	end)
 	test("cooperation schedules the impact at the next playable beat or bar, including on a tempo edge", function()
 		local clock = transport("g2")
 		for _, kind in { "relay", "cooperation", "burst" } do
