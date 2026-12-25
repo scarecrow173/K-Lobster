@@ -24,6 +24,21 @@ local function path(clock: Transport.Clock)
 	local reduced = false
 	local spring = Spring.new(1, 2, 0, 0)
 	local previous: number? = nil
+	-- At 30% speed the last two hits can project onto one another on an
+	-- almost level track. Round the visible shoulder under the ties and
+	-- cues together, easing it out at the line and past the reading window.
+	local function shoulder(s: number): number
+		if s < horizon + 1.7 then
+			for _, drop in course.drops do
+				local start = beat - drop + 2.5
+				if start < 3 and start + s > 0 then
+					local rise = smooth((start + s) / 3) - smooth(start / 3)
+					return 5.5 * rise * smooth(s / 0.8) * (1 - smooth((s - horizon) / 1.7))
+				end
+			end
+		end
+		return 0
+	end
 	local function position(s: number)
 		-- Offsets are musical beats so the reading window never shrinks.
 		-- Both ends of every rail span and hold use the same arc map, even
@@ -49,7 +64,7 @@ local function path(clock: Transport.Clock)
 		if not reduced then
 			-- Open the far side of the valley below the reading window.
 			-- Let the bend rise into view again as the lens catches up.
-			local reveal = smooth((s - 3.75) / 5.85)
+			local reveal = smooth((s - 3.75 - (horizon - 3.75) * m.peek) / 5.85)
 			rise += reveal * (0.53 * math.min(0, y - y0) * (1 - 0.92 * m.chase) * (1 - 0.84 * m.load) + p.Y * 0.16)
 			local bankAhead = m.chase * (1 - 0.88 * m.load) * smooth((s - 4.02) / 4.7) * math.exp(-((s - 9) / 10.5) ^ 2)
 			rise += depth * 0.165 * bankAhead
@@ -62,7 +77,7 @@ local function path(clock: Transport.Clock)
 			else (1.68 * m.peek + 0.56 * m.chase) * (1 - 0.68 * m.load) * smooth((s - horizon) / 7.8)
 		return v(
 			p.X * bend * (1 + swing),
-			rise / (1 + math.abs(rise) / limit) - fall,
+			rise / (1 + math.abs(rise) / limit) - fall + shoulder(s),
 			-depth + (depth + p.Z) * bend * 0.85
 		)
 	end

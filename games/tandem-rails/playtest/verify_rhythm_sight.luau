@@ -10,6 +10,45 @@ local horizon = require(shared.Rhythm).horizon
 local Layout = require(preview.Layout)
 local chase = require(preview.Chase)
 local base = CFrame.new(0, 2600, 0)
+
+-- A clear ray to both notes is not enough. Two successive hits on one
+-- rail can look like a single mark when little track passes in a beat.
+-- Project the leading and trailing edges of the actual pooled markers.
+local function checkSpacing(cues: Instance, camera: CFrame, beat: number)
+	local spans = {}
+	local pairsChecked = 0
+	local function height(point: Vector3)
+		local p = camera:PointToObjectSpace(point)
+		return p.Y / -p.Z
+	end
+	for _, model in cues:GetChildren() do
+		if not model:IsA("Model") then
+			continue
+		end
+		local face = model:FindFirstChild("Circle")
+			or model:FindFirstChild("Direction")
+			or model:FindFirstChild("Diamond")
+		if not face or not face:IsA("BasePart") then
+			continue
+		end
+		local radius = face.Size.Z / 2 * (if face.Name == "Diamond" then math.sqrt(2) else 1)
+		local halfHeight = (if face.Name == "Circle" then face.Size.X else face.Size.Y) / 2
+		local pivot = model:GetPivot()
+		local near = height(pivot * Vector3.new(0, -halfHeight, radius))
+		local far = height(pivot * Vector3.new(0, halfHeight, -radius))
+		local lane = model.Name:gsub("Relay$", "")
+		assert(far > near, ("reversed %s at beat %.2f"):format(lane, beat))
+		for _, other in spans do
+			if lane == other.lane then
+				assert(far < other.near or near > other.far, ("merged %s at beat %.2f"):format(lane, beat))
+				pairsChecked += 1
+			end
+		end
+		table.insert(spans, { lane = lane, near = near, far = far })
+	end
+	return pairsChecked
+end
+
 local function verify(mode: string, choice: string?, seed: number?)
 	local layout = Layout.forMode(mode)
 	local song = if layout.split then "g1" else "g2"
@@ -50,7 +89,7 @@ local function verify(mode: string, choice: string?, seed: number?)
 			end
 		end
 
-		local rays, dives = 0, 0
+		local rays, dives, pairsChecked = 0, 0, 0
 		local function sample(beat: number, reduced: boolean)
 			local t = clock.time(beat)
 			rail.draw(t, rail.course.distance(t), reduced)
@@ -69,6 +108,11 @@ local function verify(mode: string, choice: string?, seed: number?)
 			local camera, field = chase(base, rail.ride, 1.7, reduced, layout)
 			local eye = camera.Position
 			local half = math.tan(math.rad(field / 2))
+			for _, drop in rail.course.drops do
+				if beat >= drop - horizon and beat <= drop + 1 then
+					pairsChecked += checkSpacing(scene.Cues, camera, beat)
+				end
+			end
 			if reduced then
 				assert(math.abs(field - 49) < 0.001, "reduced-motion lens moved")
 			elseif beat == 63 or beat == 63.5 or beat == 64 then
@@ -133,7 +177,8 @@ local function verify(mode: string, choice: string?, seed: number?)
 			end
 		end
 		rail.close()
-		return { rays = rays, dropSamplesWithWind = dives }
+		assert(pairsChecked > 0, "no consecutive crest hits exercised")
+		return { rays = rays, dropSamplesWithWind = dives, pairsChecked = pairsChecked }
 	end
 	local ok, result = pcall(check)
 	scene:Destroy()
