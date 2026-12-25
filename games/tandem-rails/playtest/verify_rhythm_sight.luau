@@ -11,6 +11,25 @@ local Layout = require(preview.Layout)
 local chase = require(preview.Chase)
 local base = CFrame.new(0, 2600, 0)
 
+-- Follow the actual half-beat joints, including the span crossing the line.
+-- A second uphill ramp can separate two markers yet buckle both rails.
+local function checkCrest(at: (number) -> CFrame, beat: number): number
+	local slot = math.floor(beat * 2)
+	local previous = at(slot / 2 - beat).Position
+	local grade, peak = 0, 0
+	for i = slot + 1, math.floor((beat + horizon) * 2) do
+		local point = at(i / 2 - beat).Position
+		local span = point - previous
+		local angle = math.atan2(span.Y, -span.Z)
+		local bend = math.deg(math.abs(angle - grade))
+		assert(span.Z < 0 and span.Y <= 0.001, ("second crest at beat %.3f, slot %d"):format(beat, i))
+		assert(bend < 10, ("rail kink of %.2f degrees at beat %.3f, slot %d"):format(bend, beat, i))
+		peak = math.max(peak, bend)
+		previous, grade = point, angle
+	end
+	return peak
+end
+
 -- A clear ray to both notes is not enough. Two successive hits on one
 -- rail can look like a single mark when little track passes in a beat.
 -- Project the leading and trailing edges of the actual pooled markers.
@@ -90,8 +109,15 @@ local function verify(mode: string, choice: string?, seed: number?)
 		end
 
 		local rays, dives, pairsChecked = 0, 0, 0
+		local peakBend = 0
 		local hidden: { BasePart } = {}
+		local yieldAt = os.clock() + 0.1
 		local function sample(beat: number, reduced: boolean)
+			-- Keep Studio responsive during the dense pass over both crests.
+			if os.clock() >= yieldAt then
+				run.Heartbeat:Wait()
+				yieldAt = os.clock() + 0.1
+			end
 			local t = clock.time(beat)
 			rail.draw(t, rail.course.distance(t), reduced)
 			draw(rail.ride.motion, rail.at, reduced)
@@ -112,6 +138,9 @@ local function verify(mode: string, choice: string?, seed: number?)
 			for _, drop in rail.course.drops do
 				if beat >= drop - horizon and beat <= drop + 1 then
 					pairsChecked += checkSpacing(scene.Cues, camera, beat)
+					if beat <= drop + 0.5 then
+						peakBend = math.max(peakBend, checkCrest(rail.at, beat))
+					end
 				end
 			end
 			if reduced then
@@ -150,10 +179,10 @@ local function verify(mode: string, choice: string?, seed: number?)
 					end
 					if hit then
 						error(
-							("Beat %.1f lane %.2f offset %.1f hidden by %s"):format(
+							("Beat %.3f lane %.2f offset %.3f hidden by %s"):format(
 								beat,
 								x,
-								i / 2,
+								math.min(i / 2, horizon),
 								hit.Instance:GetFullName()
 							)
 						)
@@ -179,6 +208,17 @@ local function verify(mode: string, choice: string?, seed: number?)
 			sample(slot / 2, false)
 		end
 		assert(dives > 0, "missing drop streaks")
+		-- Between beats the white line can lie inside the shortest span.
+		for _, drop in rail.course.drops do
+			for i = -math.floor(horizon * 8), 4 do
+				if i % 4 ~= 0 then
+					sample(drop + i / 8, false)
+				end
+				if i % 16 ~= 0 then
+					sample(drop + i / 8, true)
+				end
+			end
+		end
 		sample(76, false)
 		sample(76, true)
 		local still = shelf:GetPivot()
@@ -192,7 +232,7 @@ local function verify(mode: string, choice: string?, seed: number?)
 		end
 		rail.close()
 		assert(pairsChecked > 0, "no consecutive crest hits exercised")
-		return { rays = rays, dropSamplesWithWind = dives, pairsChecked = pairsChecked }
+		return { rays = rays, dropSamplesWithWind = dives, pairsChecked = pairsChecked, peakBendDegrees = peakBend }
 	end
 	local ok, result = pcall(check)
 	scene:Destroy()

@@ -24,29 +24,29 @@ local function path(clock: Transport.Clock)
 	local reduced = false
 	local spring = Spring.new(1, 2, 0, 0)
 	local previous: number? = nil
-	-- At 30% speed the last two hits can project onto one another on an
-	-- almost level track. Round the visible shoulder under the ties and
-	-- cues together, easing it out at the line and past the reading window.
-	local function shoulder(s: number): number
-		if s < horizon + 1.7 then
-			for _, drop in course.drops do
-				local start = beat - drop + 2.5
-				if start < 3 and start + s > 0 then
-					local rise = smooth((start + s) / 3) - smooth(start / 3)
-					return 5.5 * rise * smooth(s / 0.8) * (1 - smooth((s - horizon) / 1.7))
-				end
-			end
+	-- At coasting speed two consecutive hits can overlap in projection.
+	-- Give the whole track more depth there. Raising just the crest puts
+	-- a second hill under the notes as the last few sleepers reach the line.
+	local tolerance = course.studsPerBeat / 4
+	local function projectedDepth(s: number, arc: number): number
+		local deficit = s * course.studsPerBeat - arc
+		if deficit <= tolerance or s >= 2 * horizon then
+			return arc
 		end
-		return 0
+		-- Ease in beyond a quarter beat of lost spacing, with zero slope
+		-- at the threshold. Leave the wheels and distant valley on the arc.
+		local weight = smooth(s / 3) * (1 - smooth((s - horizon) / horizon))
+		return arc + weight * (deficit - tolerance) ^ 2 / deficit
 	end
 	local function position(s: number)
 		-- Offsets are musical beats so the reading window never shrinks.
 		-- Both ends of every rail span and hold use the same arc map, even
 		-- behind the line while the cart is crossing a change of speed.
-		local depth = course.atBeat(beat + s) - ride.motion.distance
+		local arc = course.atBeat(beat + s) - ride.motion.distance
 		if s <= 0 then
-			return v(0, 0, -depth)
+			return v(0, 0, -arc)
 		end
+		local depth = projectedDepth(s, arc)
 		local z, y, _, x = course.point(beat + s)
 		local p = toLocal * v(x - x0, y - y0, z0 - z)
 		-- Flatten vertical curvature only in the playable window. At a sharp
@@ -75,11 +75,8 @@ local function path(clock: Transport.Clock)
 		local swing = if reduced
 			then 0
 			else (1.68 * m.peek + 0.56 * m.chase) * (1 - 0.68 * m.load) * smooth((s - horizon) / 7.8)
-		return v(
-			p.X * bend * (1 + swing),
-			rise / (1 + math.abs(rise) / limit) - fall + shoulder(s),
-			-depth + (depth + p.Z) * bend * 0.85
-		)
+		local foreshortening = (arc + p.Z) * bend * 0.85
+		return v(p.X * bend * (1 + swing), rise / (1 + math.abs(rise) / limit) - fall, -depth + foreshortening)
 	end
 	-- Ties, guards, lights and notes often ask for the same section.
 	-- A pose is valid only until the next sample, even at the same time
