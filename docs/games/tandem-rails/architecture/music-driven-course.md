@@ -10,14 +10,14 @@
 
 | 段階 | G-1・G-2で共有するもの | 今回の到達点 |
 |---|---|---|
-| A　音源 | [制作データの照合と配置](../../../../games/tandem-rails/audio/greybox/interactive/README.md)と[再生](../../../../games/tandem-rails/src/client/RhythmAudio.luau) | Studio は選んだ曲の3ステムと効果音を先に読み、ミキサーの同一時刻に3本を開始する。Lune は音を出さない |
+| A　音源 | [制作データの照合と配置](../../../../games/tandem-rails/audio/greybox/interactive/README.md)と[再生](../../../../games/tandem-rails/src/client/RhythmAudio.luau) | Studio は確定した経路の各曲の3ステムと、選んだモードで使う効果音を先に読み、ミキサーの同一時刻に3本を開始する。Lune は音を出さない |
 | B　時計 | [拍と秒の変換](../../../../games/tandem-rails/src/shared/RhythmTransport.luau)と[試合進行](../../../../games/tandem-rails/src/shared/RhythmSession.luau) | 判定、AI、2D・3D表示、記録再生が同じ変換を使う。曲頭が0秒、予備拍は負時刻 |
-| C　操作譜面 | [展開と協力判定](../../../../games/tandem-rails/src/shared/RhythmChart.luau) | [「猫の足音」の操作列](../../../../games/tandem-rails/src/shared/RhythmPaws.luau)は G-2 専用。G-1 と共通曲には各方式の練習パターンを使う |
+| C　操作譜面 | [展開と協力判定](../../../../games/tandem-rails/src/shared/RhythmChart.luau) | G-1 の[「糸巻きリレー」](../../../../games/tandem-rails/src/shared/RhythmSpool.luau)と G-2 の[「猫の足音」](../../../../games/tandem-rails/src/shared/RhythmPaws.luau)にそれぞれ専用の56小節を用意。共通曲は各方式の練習パターンを使う |
 | D　走行 | [弧長・勾配・予告](../../../../games/tandem-rails/src/shared/RhythmCourse.luau) | 弧長から三次元の中心線と進行方向を取り出せる。G-1 は二台、G-2 は一台を同じ3Dコースで追う |
-| E　手応え | [即時音と拍同期の返答](../../../../games/tandem-rails/src/shared/RhythmEffects.luau)と4段階の判定 | 個人の打撃と協力成功を分ける。G-2 は保持中の相棒の成功も耳と中央ランプに返す |
+| E　手応え | [即時音と拍同期の返答](../../../../games/tandem-rails/src/shared/RhythmEffects.luau)と4段階の判定 | 個人の打音はそのノーツの曲、協力音は衝撃点のある曲から選ぶ。G-2 は保持中の相棒の成功も耳と中央ランプに返す |
 | F　編成 | [4小節ごとの集計](../../../../games/tandem-rails/src/shared/RhythmArrangement.luau)と[音量の制御](../../../../games/tandem-rails/src/client/RhythmStems.luau) | 基本・伴奏・装飾の3段階。全編成に固定した同じ譜面とも比較できる |
 | G　曲の接続 | [区間の連結](../../../../games/tandem-rails/src/shared/RhythmProgram.luau)と[場面専用の操作列](../../../../games/tandem-rails/src/shared/RhythmDetours.luau) | 32小節の寄り道を挿入して本線33小節目に戻る。曲、テンポ、調、譜面、打音が同じ境界で切り替わる |
-| H　経路の再現 | [進路選択](../../../../games/tandem-rails/src/client/RhythmHost.luau)・[背景配置](../../../../games/tandem-rails/src/client/RhythmRide/Workshop.luau)・[再生照合](../../../../games/tandem-rails/playtest/compare_rhythm.py) | 選択または抽選した進路とシードを入力に対応付け、同じ試合を再構成する。両モードで左右反転、二つの場面の背景と立体コースも試せる |
+| H　経路の再現 | [進路選択](../../../../games/tandem-rails/src/client/RhythmHost.luau)・[背景配置](../../../../games/tandem-rails/src/client/RhythmRide/Workshop.luau)・[再生照合](../../../../games/tandem-rails/playtest/compare_rhythm.py) | 選択または抽選した進路とシード、G-1 専用曲の譜面の版を入力に対応付け、同じ試合を再構成する。両モードで左右反転、二つの場面の背景と立体コースも試せる |
 
 ## 1回の走行で何が変わるか
 
