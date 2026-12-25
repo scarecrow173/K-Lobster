@@ -2,18 +2,22 @@
 local serde = require("@lune/serde")
 local io = require("@lune/stdio")
 local R = require("../src/shared/Rhythm")
-local Session = require("../src/shared/RhythmSession")
+local ActionMap = require("../src/shared/RhythmActionCourse")
 local Bus = require("../../../packages/action-bus/src")
 local Journal = require("../../../packages/action-bus/src/InputJournal")
 local trial = serde.decode("json", io.readLine())
+local actionSong = ActionMap.songs[trial.variant]
+local Session = if actionSong
+	then require("../src/shared/RhythmActionSession")
+	else require("../src/shared/RhythmSession")
 if trial.planOnly then
 	local transport = require("../src/shared/RhythmTransport")
 	local chart = require("../src/shared/RhythmChart")
-	local ok, clock = pcall(transport, trial.song, trial.route, trial.seed)
+	local ok, clock = pcall(transport, trial.song or actionSong, trial.route, trial.seed)
 	local result = if ok
 		then {
 			duration = clock.duration,
-			chart = chart.revision(trial.song),
+			chart = if actionSong then ActionMap.revision else chart.revision(trial.song),
 			beats = clock.beats,
 			route = if clock.track then clock.track.route else nil,
 			layout = if clock.track then clock.track.layout else nil,

@@ -323,4 +323,5 @@ local function new(mode: string, clock: Transport.Clock, emit: Event?)
 	}
 end
 export type Round = typeof(new("G-1X", Transport("g1")))
+export type Scene = typeof(new("G-1X", Transport("g1")).view(0))
 return new
