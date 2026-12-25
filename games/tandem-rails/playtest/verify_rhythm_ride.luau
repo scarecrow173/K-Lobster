@@ -38,7 +38,11 @@ local function restored()
 		return state().rhythm.status == "Idle"
 	end, "idle")
 	assert(
-		course.Parent == workspace and not workspace:FindFirstChild("G2Ride") and not workspace:FindFirstChild("G1Ride"),
+		course.Parent == workspace
+			and not workspace:FindFirstChild("G2Ride")
+			and not workspace:FindFirstChild("G1Ride")
+			and not workspace:FindFirstChild("G1XRide")
+			and not workspace:FindFirstChild("G2XRide"),
 		"Course did not return"
 	)
 	assert(gui.TandemRailsHud.Enabled and not gui:FindFirstChild("RhythmTrial"), "HUD left behind")
@@ -84,9 +88,7 @@ local function loadFailure()
 	restored()
 end
 
-local function ready()
-	local hud = gui.RhythmTrial
-	local cards = { hud.Guide, hud.Track, hud.Score, hud.Front, hud.Rear, hud.Rear.StopRhythm }
+local function checkPanels(cards: { GuiObject })
 	for i, card in cards do
 		if not card.Visible then
 			continue
@@ -163,6 +165,56 @@ local function grades(split: boolean)
 	restored()
 end
 
+local function actionRide(split: boolean)
+	local mode = if split then "G-1X" else "G-2X"
+	local action = if split then "StartG1X" else "StartG2X"
+	local folder = if split then "G1XRide" else "G2XRide"
+	local armed = {
+		variant = mode,
+		controllers = if split then { Front = "human", Rear = "cpu" } else { Front = "cpu", Rear = "human" },
+	}
+	assert(endpoint:Invoke("arm", id, armed), "Cannot arm " .. mode)
+	waitFor(function()
+		local hud = gui:FindFirstChild("RhythmTrial")
+		local card = hud and hud:FindFirstChild("Instructions")
+		if card then
+			for _, label in card:GetChildren() do
+				if label:IsA("TextLabel") and label.Text:find("出発", 1, true) then
+					return true
+				end
+			end
+		end
+		return false
+	end, mode .. " instructions")
+	assert(state().rhythm.pad == (if split then 1 else 2), "Wrong action seat")
+	local hud = gui.RhythmTrial
+	checkPanels({ hud.Instructions, hud.Course, hud.Pair, hud.Back })
+	assert(not bridge:Invoke("dispatch", if split then "A1" else "A2", true), "Agent reached a human seat")
+	assert(endpoint:Invoke("cancel", id), "Cannot cancel action ride")
+	restored()
+
+	press(action)
+	waitFor(function()
+		local now = state().rhythm.elapsed
+		return now ~= nil and now >= 0.12
+	end, mode .. " scenery")
+	local frame = state().rhythm
+	assert(frame.mode == mode and frame.song == (if split then "g1" else "g2"), "Wrong music program")
+	assert(#frame.cars == (if split then 2 else 1) and frame.obstacles[1], "No visible obstacle")
+	local scene = assert(workspace:FindFirstChild(folder))
+	local field = assert(scene:FindFirstChild("Playfield"))
+	assert(
+		not scene:FindFirstChild("Cues") and not gui.RhythmTrial:FindFirstChild("FrontGrade"),
+		"Chart in action view"
+	)
+	local prop = assert(field:FindFirstChild(frame.obstacles[1].kind)) :: Model
+	assert(prop:GetPivot().Position.Y > 0, "First obstacle still parked")
+	hud = gui.RhythmTrial
+	checkPanels({ hud.Course, hud.Collection, hud.Coach, hud.Pair, hud.Back })
+	press("StopRhythm")
+	restored()
+end
+
 local function verify()
 	loadFailure()
 	assert(endpoint:Invoke("arm", id, trial), "Could not arm")
@@ -180,7 +232,8 @@ local function verify()
 			"Expected P1 on rails"
 		)
 		assert(not bridge:Invoke("dispatch", "A1", true), "External input reached human")
-		ready()
+		local hud = gui.RhythmTrial
+		checkPanels({ hud.Guide, hud.Track, hud.Score, hud.Front, hud.Rear, hud.Rear.StopRhythm })
 		assert(endpoint:Invoke("cancel", id), "Cannot cancel at pad wait")
 		restored()
 		grades(option[1] == "G-1")
@@ -208,7 +261,9 @@ local function verify()
 		press("StopRhythm")
 		restored()
 	end
-	return "PASS preload failure, cancel while loading, G-1 and G-2 guides, four grades on both layouts, 2D and 3D starts, course restoration"
+	actionRide(true)
+	actionRide(false)
+	return "PASS preload failure, cancel, original 2D/3D rides and four grades, G-1X and G-2X guides, terrain, restoration"
 end
 
 local ok, result = pcall(verify)
